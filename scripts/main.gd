@@ -18,6 +18,7 @@ var gems=0
 var keys=0
 var drag_from=""
 var drag_to=Vector2.ZERO
+var drag_target_key=""
 var drag_active=false
 var ui_font:Font
 var scale_factor=1.0
@@ -106,7 +107,16 @@ func _key(ci,si):return "%d:%d"%(ci,si)
 func _draw():
  var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_draw_buses();_draw_bus_button(s);_draw_upgrade_panel(s);_footer(s)
  if drag_active:
-  var a=_pos_key(drag_from);var col=PREVIEW if _road_cost(a,drag_to)<=money else BAD;draw_line(a,drag_to,col,7*scale_factor,true);draw_circle(drag_to,9*scale_factor,col)
+  var a=_pos_key(drag_from)
+  var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
+  var cost=_road_cost(a,target_pos)
+  var valid=drag_target_key!="" and drag_target_key!=drag_from and not _exists(drag_from,drag_target_key) and cost<=money
+  var col=PREVIEW if valid else BAD
+  draw_line(a,target_pos,col,7*scale_factor,true)
+  draw_circle(target_pos,9*scale_factor,col)
+  var label="%s تومان"%_money(cost)
+  if cost>money:label="پول کافی نیست  •  "+label
+  draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
 func _header(s):
  var y=s.y*.035
  _pill(Rect2(s.x*.035,y,s.x*.25,s.y*.052),"$ "+_money(money),Color("#e7a72e"))
@@ -376,14 +386,24 @@ func _start(pos):
   if money>=station_cost:money-=station_cost;stations[hit]=true
   queue_redraw();return
  drag_from=hit;drag_to=pos;drag_active=true;queue_redraw()
-func _move(pos):if drag_active:drag_to=pos;queue_redraw()
+func _move(pos):
+ if not drag_active:return
+ drag_to=pos
+ drag_target_key=_nearest(pos,34*scale_factor)
+ if drag_target_key==drag_from:drag_target_key=""
+ queue_redraw()
 func _end(pos):
  if not drag_active:return
- var target=_nearest(pos,30*scale_factor)
- if target!="" and target!=drag_from and stations.has(target):
-  var a=_pos_key(drag_from);var b=_pos_key(target);var cost=_road_cost(a,b)
-  if cost<=money and not _exists(drag_from,target):money-=cost;roads.append({"a":drag_from,"b":target})
- drag_active=false;drag_from="";queue_redraw()
+ var target=_nearest(pos,34*scale_factor)
+ if target!="" and target!=drag_from and stations.has(target) and not _exists(drag_from,target):
+  var cost=_road_cost(_pos_key(drag_from),_pos_key(target))
+  if cost<=money:
+   money-=cost
+   roads.append({"a":drag_from,"b":target})
+ drag_active=false
+ drag_from=""
+ drag_target_key=""
+ queue_redraw()
 func _nearest(pos,radius):
  var best="";var bd=radius
  for ci in range(city_defs.size()):
