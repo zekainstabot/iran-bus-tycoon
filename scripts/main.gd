@@ -32,7 +32,7 @@ var selected_city=-1
 var city_stats=[]
 var passenger_clock=0.0
 var passenger_spawn_interval=5.0
-var city_defs=[{"n":"تبریز","p":Vector2(46.29,38.08),"slots":6},{"n":"مرند","p":Vector2(45.77,38.43),"slots":3},{"n":"اهر","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","p":Vector2(46.12,37.92),"slots":1},{"n":"اردبیل","p":Vector2(48.29,38.25),"slots":3},{"n":"پارس‌آباد","p":Vector2(47.92,39.65),"slots":1},{"n":"مشگین‌شهر","p":Vector2(47.68,38.40),"slots":2},{"n":"خلخال","p":Vector2(48.53,37.62),"slots":1},{"n":"ارومیه","p":Vector2(45.07,37.55),"slots":3},{"n":"خوی","p":Vector2(44.95,38.55),"slots":2},{"n":"سلماس","p":Vector2(44.77,38.20),"slots":1},{"n":"مهاباد","p":Vector2(45.72,36.76),"slots":2},{"n":"میاندوآب","p":Vector2(46.10,36.97),"slots":1},{"n":"زنجان","p":Vector2(48.50,36.67),"slots":3},{"n":"ابهر","p":Vector2(49.22,36.15),"slots":2},{"n":"خرمدره","p":Vector2(49.19,36.21),"slots":1}]
+var city_defs=[{"n":"تبریز","province":"آذربایجان شرقی","p":Vector2(46.29,38.08),"slots":6},{"n":"مرند","province":"آذربایجان شرقی","p":Vector2(45.77,38.43),"slots":3},{"n":"اهر","province":"آذربایجان شرقی","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","province":"آذربایجان شرقی","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","province":"آذربایجان شرقی","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","province":"آذربایجان شرقی","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","province":"آذربایجان شرقی","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","province":"آذربایجان شرقی","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","province":"آذربایجان شرقی","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","province":"آذربایجان شرقی","p":Vector2(46.12,37.92),"slots":1},{"n":"اردبیل","province":"اردبیل","p":Vector2(48.29,38.25),"slots":3},{"n":"پارس‌آباد","province":"اردبیل","p":Vector2(47.92,39.65),"slots":1},{"n":"مشگین‌شهر","province":"اردبیل","p":Vector2(47.68,38.40),"slots":2},{"n":"خلخال","province":"اردبیل","p":Vector2(48.53,37.62),"slots":1},{"n":"ارومیه","province":"آذربایجان غربی","p":Vector2(45.07,37.55),"slots":3},{"n":"خوی","province":"آذربایجان غربی","p":Vector2(44.95,38.55),"slots":2},{"n":"سلماس","province":"آذربایجان غربی","p":Vector2(44.77,38.20),"slots":1},{"n":"مهاباد","province":"آذربایجان غربی","p":Vector2(45.72,36.76),"slots":2},{"n":"میاندوآب","province":"آذربایجان غربی","p":Vector2(46.10,36.97),"slots":1},{"n":"زنجان","province":"زنجان","p":Vector2(48.50,36.67),"slots":3},{"n":"ابهر","province":"زنجان","p":Vector2(49.22,36.15),"slots":2},{"n":"خرمدره","province":"زنجان","p":Vector2(49.19,36.21),"slots":1}]
 func _ready():
  ui_font=ThemeDB.fallback_font
  _load_boundaries()
@@ -109,12 +109,13 @@ func _draw():
  if drag_active:
   var a=_pos_key(drag_from)
   var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
-  var cost=_road_cost(a,target_pos)
+  var cost=_road_cost_keys(drag_from,drag_target_key)
   var valid=drag_target_key!="" and drag_target_key!=drag_from and not _exists(drag_from,drag_target_key) and cost<=money
   var col=PREVIEW if valid else BAD
   draw_line(a,target_pos,col,7*scale_factor,true)
   draw_circle(target_pos,9*scale_factor,col)
-  var label="%s تومان"%_money(cost)
+  var cross_province=drag_target_key!="" and city_defs[int(drag_from.split(":")[0])].province!=city_defs[int(drag_target_key.split(":")[0])].province
+  var label=("%s تومان  •  بین‌استانی"%_money(cost)) if cross_province else ("%s تومان"%_money(cost))
   if cost>money:label="پول کافی نیست  •  "+label
   draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
 func _header(s):
@@ -396,7 +397,7 @@ func _end(pos):
  if not drag_active:return
  var target=_nearest(pos,34*scale_factor)
  if target!="" and target!=drag_from and stations.has(target) and not _exists(drag_from,target):
-  var cost=_road_cost(_pos_key(drag_from),_pos_key(target))
+  var cost=_road_cost_keys(drag_from,target)
   if cost<=money:
    money-=cost
    roads.append({"a":drag_from,"b":target})
@@ -413,6 +414,13 @@ func _nearest(pos,radius):
  return best
 func _pos_key(k):var a=k.split(":");return _city_point(int(a[0]),int(a[1]))
 func _road_cost(a,b):return max(250,int(a.distance_to(b)/scale_factor*1.4))
+func _road_cost_keys(from_key:String,to_key:String):
+ var from_city=int(from_key.split(":")[0])
+ var to_city=int(to_key.split(":")[0])
+ var base=_road_cost(_pos_key(from_key),_pos_key(to_key))
+ if city_defs[from_city].province!=city_defs[to_city].province:
+  return int(ceil(base*1.5))
+ return base
 func _exists(a,b):
  for r in roads:if (r.a==a and r.b==b) or (r.a==b and r.b==a):return true
  return false
