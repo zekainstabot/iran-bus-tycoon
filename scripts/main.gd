@@ -368,10 +368,20 @@ func _footer(s):
  var hint="شهر را انتخاب کن، سپس انگشت را تا شهر مقصد بکش؛ اتوبوس‌ها خودکار حرکت می‌کنند"
  draw_string(ui_font,Vector2(s.x*.07,s.y*.855),hint,HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,16*scale_factor,Color("#ffffff"))
 func _input(e):
- if e is InputEventScreenTouch:if e.pressed:_start(e.position);else:_end(e.position)
- elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:if e.pressed:_start(e.position);else:_end(e.position)
- elif e is InputEventScreenDrag:_move(e.position)
- elif e is InputEventMouseMotion and drag_active:_move(e.position)
+ if e is InputEventScreenTouch:
+  if e.pressed:
+   _start(e.position)
+  else:
+   _end(e.position)
+ elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+  if e.pressed:
+   _start(e.position)
+  else:
+   _end(e.position)
+ elif e is InputEventScreenDrag:
+  _move(e.position)
+ elif e is InputEventMouseMotion and drag_active:
+  _move(e.position)
 func _start(pos):
  if upgrade_tab_rect.has_point(pos):
   upgrade_mode=not upgrade_mode
