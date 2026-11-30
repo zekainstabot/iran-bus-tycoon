@@ -103,7 +103,7 @@ func _map_xy(lon,lat):
 func _city_point(ci,si=0):
  var c=city_defs[ci];var offsets=[Vector2(-16,-9),Vector2(0,0),Vector2(16,9),Vector2(-9,17),Vector2(9,-17),Vector2(0,24)]
  return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
-func _key(ci,si):return "%d:%d"%(ci,si)
+func _key(ci,si):return "%d:%d" % [ci, si]
 func _draw():
  var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_draw_buses();_draw_upgrade_panel(s);_footer(s)
  if drag_active:
