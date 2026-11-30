@@ -3,6 +3,11 @@ const BG=Color("#83d8ed");const LOCKED=Color("#93aec9");const ACTIVE=Color("#c4d
 var provinces=[];var stations={}
 var roads:Array[Dictionary]=[]
 var buses:Array[Dictionary]=[]
+var routes:Array[Dictionary]=[]
+var route_mode=false
+var route_first=""
+var route_tab_rect=Rect2()
+var route_colors=[Color("#e46f50"),Color("#8c65c7"),Color("#279b9a"),Color("#d18b32"),Color("#557dc1")]
 var money=5000
 var station_cost=1000
 var bus_cost=2500
@@ -40,21 +45,33 @@ func _process(delta):
  var changed=false
  if passenger_clock>=passenger_spawn_interval:
   passenger_clock=0.0
-  for i in range(city_stats.size()):
-   if _city_has_station(i):
-    city_stats[i].passengers=min(999,int(city_stats[i].passengers)+2+int(city_stats[i].level)*2)
-    changed=true
+  _generate_passengers()
+  changed=true
  for bus in buses:
+  var ri=int(bus.route)
+  if ri<0 or ri>=routes.size():
+   continue
+  var path=routes[ri].path
+  if path.size()<2:
+   continue
   bus.t=float(bus.t)+delta*bus_speed
   if bus.t>=1.0:
    bus.t=0.0
-   bus.reverse=not bus.reverse
-   var road=roads[int(bus.road)]
-   var endpoint=road.a if bus.reverse else road.b
-   money+=_collect_fare(endpoint)
+   if not bus.reverse:
+    bus.segment+=1
+    if bus.segment>=path.size()-1:
+     bus.segment=path.size()-2
+     bus.reverse=true
+     money+=_collect_route_passengers(routes[ri],false)
+   else:
+    bus.segment-=1
+    if bus.segment<0:
+     bus.segment=0
+     bus.reverse=false
+     money+=_collect_route_passengers(routes[ri],true)
    changed=true
- if changed:queue_redraw()
- if not buses.is_empty():queue_redraw()
+ if changed or not buses.is_empty():
+  queue_redraw()
 func _load_boundaries():
  var f=FileAccess.open("res://data/provinces.json",FileAccess.READ)
  if f:
@@ -79,6 +96,7 @@ func _update_layout():
  bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
+ route_tab_rect=Rect2(s.x*.225,s.y*.898,s.x*.18,s.y*.058)
 func _map_xy(lon,lat):
  return map_rect.position+Vector2((lon-bounds.x)/bounds.w*map_rect.size.x,(bounds.y+bounds.h-lat)/bounds.h*map_rect.size.y)
 func _city_point(ci,si=0):
@@ -113,7 +131,16 @@ func _draw_provinces():
    draw_colored_polygon(poly,ACTIVE if active else LOCKED)
    for i in range(poly.size()):draw_line(poly[i],poly[(i+1)%poly.size()],BORDER,1.5*scale_factor,true)
 func _draw_roads():
- for r in roads:var a=_pos_key(r.a);var b=_pos_key(r.b);draw_line(a,b,Color("#6b665b"),11*scale_factor,true);draw_line(a,b,ROAD,5*scale_factor,true)
+ for r in roads:
+  var a=_pos_key(r.a)
+  var b=_pos_key(r.b)
+  draw_line(a,b,Color("#6b665b"),11*scale_factor,true)
+  draw_line(a,b,ROAD,5*scale_factor,true)
+ for ri in range(routes.size()):
+  var route=routes[ri]
+  var col=route_colors[ri%route_colors.size()]
+  for j in range(route.path.size()-1):
+   draw_line(_pos_key(route.path[j]),_pos_key(route.path[j+1]),col,7*scale_factor,true)
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
   var c=city_defs[ci]
@@ -124,25 +151,127 @@ func _draw_city_nodes():
   draw_string(ui_font,_city_point(ci,0)+Vector2(12,-14)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,17*scale_factor,TEXT)
 func _draw_buses():
  for bus in buses:
-  if roads.is_empty():continue
-  var road=roads[int(bus.road)]
-  var a=_pos_key(road.a)
-  var b=_pos_key(road.b)
+  var ri=int(bus.route)
+  if ri<0 or ri>=routes.size():
+   continue
+  var path=routes[ri].path
+  if path.size()<2:
+   continue
+  var seg=clampi(int(bus.segment),0,path.size()-2)
+  var a=_pos_key(path[seg])
+  var b=_pos_key(path[seg+1])
   var p=a.lerp(b,float(bus.t)) if not bus.reverse else b.lerp(a,float(bus.t))
   draw_circle(p,13*scale_factor,Color("#ffffff"))
   draw_circle(p,8*scale_factor,Color("#168e9b"))
   draw_rect(Rect2(p-Vector2(4,3)*scale_factor,Vector2(8,6)*scale_factor),Color("#f5d66b"))
 func _city_has_station(ci):
  for si in range(city_defs[ci].slots):
-  if stations.has(_key(ci,si)):return true
+  if stations.has(_key(ci,si)):
+   return true
  return false
-func _collect_fare(endpoint):
- var ci=int(endpoint.split(":")[0])
- var st=city_stats[ci]
- var served=min(int(st.passengers),3+int(st.level)*2)
- st.passengers-=served
- st.total_served+=served
+
+func _city_station_key(ci):
+ for si in range(city_defs[ci].slots):
+  var k=_key(ci,si)
+  if stations.has(k):
+   return k
+ return ""
+
+func _find_path(start_key:String,end_key:String):
+ var queue=[start_key]
+ var previous={start_key:""}
+ var found=false
+ while not queue.is_empty():
+  var current=queue.pop_front()
+  if current==end_key:
+   found=true
+   break
+  for road in roads:
+   var next_key=""
+   if road.a==current:
+    next_key=road.b
+   elif road.b==current:
+    next_key=road.a
+   if next_key!="" and not previous.has(next_key):
+    previous[next_key]=current
+    queue.append(next_key)
+ if not found:
+  return []
+ var path=[]
+ var cursor=end_key
+ while cursor!="":
+  path.push_front(cursor)
+  cursor=previous[cursor]
+ return path
+
+func _create_route(start_key:String,end_key:String):
+ var path=_find_path(start_key,end_key)
+ if path.size()<2:
+  return false
+ for existing in routes:
+  if (existing.from==start_key and existing.to==end_key) or (existing.from==end_key and existing.to==start_key):
+   return false
+ routes.append({"from":start_key,"to":end_key,"path":path})
+ _assign_idle_buses()
+ return true
+
+func _assign_idle_buses():
+ for ri in range(routes.size()):
+  var has_bus=false
+  for bus in buses:
+   if int(bus.route)==ri:
+    has_bus=true
+    break
+  if has_bus:
+   continue
+  for bus in buses:
+   if int(bus.route)<0:
+    bus.route=ri
+    bus.segment=0
+    bus.t=0.0
+    bus.reverse=false
+    break
+
+func _generate_passengers():
+ for origin in range(city_defs.size()):
+  var from_key=_city_station_key(origin)
+  if from_key=="":
+   continue
+  for destination in range(city_defs.size()):
+   if destination==origin:
+    continue
+   var to_key=_city_station_key(destination)
+   if to_key=="":
+    continue
+   var path=_find_path(from_key,to_key)
+   if path.size()<2:
+    continue
+   var waiting=city_stats[origin].get("waiting",{})
+   var dest_key=str(destination)
+   waiting[dest_key]=min(999,int(waiting.get(dest_key,0))+1+int(city_stats[origin].level))
+   city_stats[origin].waiting=waiting
+
+func _collect_route_passengers(route:Dictionary, from_start:bool):
+ var origin_key=route.from if from_start else route.to
+ var destination_key=route.to if from_start else route.from
+ var origin=int(origin_key.split(":")[0])
+ var destination=int(destination_key.split(":")[0])
+ var waiting=city_stats[origin].get("waiting",{})
+ var dest_key=str(destination)
+ var available=int(waiting.get(dest_key,0))
+ var capacity=12+int(city_stats[origin].level)*3
+ var served=min(available,capacity)
+ waiting[dest_key]=available-served
+ city_stats[origin].waiting=waiting
+ city_stats[origin].total_served+=served
  return served*bus_fare_income
+
+func _waiting_total(ci):
+ var total=0
+ for count in city_stats[ci].get("waiting",{}).values():
+  total+=int(count)
+ return total
+
 func _upgrade_selected_city():
  if selected_city<0:return
  var st=city_stats[selected_city]
@@ -162,7 +291,7 @@ func _draw_upgrade_panel(s):
   var st=city_stats[selected_city]
   var cost=1500*int(st.level)
   draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+35),city_defs[selected_city].n+"  •  سطح "+str(st.level),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+66),"مسافران منتظر: "+str(st.passengers)+"   |   جابه‌جا‌شده: "+str(st.total_served),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,14*scale_factor,Color("#547084"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+66),"مسافران منتظر: "+str(_waiting_total(selected_city))+"   |   جابه‌جا‌شده: "+str(st.total_served),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,14*scale_factor,Color("#547084"))
   var col=Color("#27836c") if money>=cost else Color("#a64c4c")
   draw_rect(upgrade_button_rect,col,true,10*scale_factor)
   draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای شهر  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,18*scale_factor,TEXT)
@@ -175,32 +304,38 @@ func _draw_bus_button(s):
  if not ready_to_buy:label="ابتدا دو ایستگاه را با جاده متصل کن"
  draw_string(ui_font,bus_button_rect.position+Vector2(14, bus_button_rect.size.y*.64),label,HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-28,19*scale_factor,TEXT)
 func _buy_bus():
- if roads.is_empty() or money<bus_cost:return
+ if routes.is_empty() or money<bus_cost:
+  return
  money-=bus_cost
- var selected_road=0
- var min_count=999
- for ri in range(roads.size()):
-  var count=0
-  for existing in buses:
-   if int(existing.road)==ri:count+=1
-  if count<min_count:min_count=count;selected_road=ri
- buses.append({"road":selected_road,"t":0.0,"reverse":false})
+ buses.append({"route":-1,"segment":0,"t":0.0,"reverse":false})
+ _assign_idle_buses()
  queue_redraw()
 func _footer(s):
  var y=s.y*.89
  draw_rect(Rect2(s.x*.025,y,s.x*.95,s.y*.075),Color("#d7e5f3"),true,12*scale_factor)
- var labels=["نقشه","اتوبوس‌ها","ارتقا","فروشگاه","تنظیمات"]
+ var labels=["نقشه","خطوط","ارتقا","فروشگاه","تنظیمات"]
  for i in range(labels.size()):
   var w=s.x*.18;var x=s.x*.035+i*s.x*.19
-  draw_rect(Rect2(x,y+s.y*.008,w,s.y*.058),Color("#aec8e2"),true,8*scale_factor)
+  var tint=Color("#aec8e2")
+  if i==1 and route_mode:
+   tint=Color("#5b9b91")
+  if i==2 and upgrade_mode:
+   tint=Color("#5b9b91")
+  draw_rect(Rect2(x,y+s.y*.008,w,s.y*.058),tint,true,8*scale_factor)
   draw_string(ui_font,Vector2(x+4,y+s.y*.045),labels[i],HORIZONTAL_ALIGNMENT_CENTER,w-8,16*scale_factor,Color("#456783"))
- draw_string(ui_font,Vector2(s.x*.07,s.y*.855),"برای ساخت ایستگاه نقطه شهر را لمس کن؛ برای جاده بین دو ایستگاه بکش",HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,16*scale_factor,Color("#ffffff"))
+ draw_string(ui_font,Vector2(s.x*.07,s.y*.855),("خطوط: دو ایستگاه متصل را انتخاب کن" if route_mode else "برای ساخت ایستگاه نقطه شهر را لمس کن؛ برای جاده بین دو ایستگاه بکش"),HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,16*scale_factor,Color("#ffffff"))
 func _input(e):
  if e is InputEventScreenTouch:if e.pressed:_start(e.position);else:_end(e.position)
  elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:if e.pressed:_start(e.position);else:_end(e.position)
  elif e is InputEventScreenDrag:_move(e.position)
  elif e is InputEventMouseMotion and drag_active:_move(e.position)
 func _start(pos):
+ if route_tab_rect.has_point(pos):
+  route_mode=not route_mode
+  route_first=""
+  upgrade_mode=false
+  queue_redraw()
+  return
  if upgrade_tab_rect.has_point(pos):
   upgrade_mode=not upgrade_mode
   selected_city=-1
@@ -208,6 +343,19 @@ func _start(pos):
   return
  if upgrade_mode and upgrade_button_rect.has_point(pos):
   _upgrade_selected_city()
+  return
+ if route_mode:
+  var route_hit=_nearest(pos,32*scale_factor)
+  if route_hit=="" or not stations.has(route_hit):
+   return
+  if route_first=="":
+   route_first=route_hit
+  elif route_hit!=route_first:
+   if _create_route(route_first,route_hit):
+    route_first=""
+   else:
+    route_first=route_hit
+  queue_redraw()
   return
  if upgrade_mode:
   var city_hit=_nearest(pos,32*scale_factor)
