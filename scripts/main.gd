@@ -17,23 +17,41 @@ var drag_active=false
 var ui_font:Font
 var scale_factor=1.0
 var map_rect=Rect2()
-var bounds=Rect4(44.0,25.0,64.0,40.0)
+var bounds=Rect2(44.0,25.0,20.0,15.0)
 var bus_button_rect=Rect2()
+var upgrade_button_rect=Rect2()
+var upgrade_tab_rect=Rect2()
+var upgrade_mode=false
+var selected_city=-1
+var city_stats=[]
+var passenger_clock=0.0
+var passenger_spawn_interval=5.0
 var city_defs=[{"n":"تبریز","p":Vector2(46.29,38.08),"slots":3},{"n":"مرند","p":Vector2(45.77,38.43),"slots":2},{"n":"اهر","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","p":Vector2(46.12,37.92),"slots":2}]
 func _ready():
  ui_font=ThemeDB.fallback_font
  _load_boundaries()
  _update_layout()
+ for i in range(city_defs.size()):
+  city_stats.append({"level":1,"passengers":0,"total_served":0})
  set_process(true)
  queue_redraw()
 func _process(delta):
+ passenger_clock+=delta
  var changed=false
+ if passenger_clock>=passenger_spawn_interval:
+  passenger_clock=0.0
+  for i in range(city_stats.size()):
+   if _city_has_station(i):
+    city_stats[i].passengers=min(999,int(city_stats[i].passengers)+2+int(city_stats[i].level)*2)
+    changed=true
  for bus in buses:
   bus.t=float(bus.t)+delta*bus_speed
   if bus.t>=1.0:
    bus.t=0.0
    bus.reverse=not bus.reverse
-   money+=bus_fare_income
+   var road=roads[int(bus.road)]
+   var endpoint=road.a if bus.reverse else road.b
+   money+=_collect_fare(endpoint)
    changed=true
  if changed:queue_redraw()
  if not buses.is_empty():queue_redraw()
@@ -47,23 +65,28 @@ func _load_boundaries():
     for xy in ring:
      min_lon=min(min_lon,xy[0]);max_lon=max(max_lon,xy[0]);min_lat=min(min_lat,xy[1]);max_lat=max(max_lat,xy[1])
   # Slight padding around the country; keep bounds in lon/lat order.
-  bounds=Rect4(min_lon-0.25,min_lat-0.25,max_lon+0.25,max_lat+0.25)
-func _notification(what):if what==NOTIFICATION_WM_SIZE_CHANGED:_update_layout();queue_redraw()
+  bounds=Rect2(min_lon-0.25,min_lat-0.25,(max_lon-min_lon)+0.5,(max_lat-min_lat)+0.5)
+func _notification(what):
+ if what==NOTIFICATION_WM_SIZE_CHANGED:
+  _update_layout()
+  queue_redraw()
 func _update_layout():
  var s=get_viewport_rect().size;scale_factor=min(s.x/1080.0,s.y/1920.0);var map_w=s.x*.90
- var map_h=map_w*((bounds.w-bounds.y)/(bounds.z-bounds.x))
+ var map_h=map_w*(bounds.h/bounds.w)
  if map_h>s.y*.72:
-  map_h=s.y*.72;map_w=map_h*((bounds.z-bounds.x)/(bounds.w-bounds.y))
+  map_h=s.y*.72;map_w=map_h*(bounds.w/bounds.h)
  map_rect=Rect2(Vector2((s.x-map_w)*.5,(s.y-map_h)*.48),Vector2(map_w,map_h))
  bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
+ upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
+ upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
 func _map_xy(lon,lat):
- return map_rect.position+Vector2((lon-bounds.x)/(bounds.z-bounds.x)*map_rect.size.x,(bounds.w-lat)/(bounds.w-bounds.y)*map_rect.size.y)
+ return map_rect.position+Vector2((lon-bounds.x)/bounds.w*map_rect.size.x,(bounds.y+bounds.h-lat)/bounds.h*map_rect.size.y)
 func _city_point(ci,si=0):
  var c=city_defs[ci];var offsets=[Vector2(-16,-9),Vector2(0,0),Vector2(16,9),Vector2(-9,17),Vector2(9,-17),Vector2(0,24)]
  return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
 func _key(ci,si):return "%d:%d"%(ci,si)
 func _draw():
- var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_draw_buses();_draw_bus_button(s);_footer(s)
+ var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_draw_buses();_draw_bus_button(s);_draw_upgrade_panel(s);_footer(s)
  if drag_active:
   var a=_pos_key(drag_from);var col=PREVIEW if _road_cost(a,drag_to)<=money else BAD;draw_line(a,drag_to,col,7*scale_factor,true);draw_circle(drag_to,9*scale_factor,col)
 func _header(s):
@@ -109,7 +132,42 @@ func _draw_buses():
   draw_circle(p,13*scale_factor,Color("#ffffff"))
   draw_circle(p,8*scale_factor,Color("#168e9b"))
   draw_rect(Rect2(p-Vector2(4,3)*scale_factor,Vector2(8,6)*scale_factor),Color("#f5d66b"))
+func _city_has_station(ci):
+ for si in range(city_defs[ci].slots):
+  if stations.has(_key(ci,si)):return true
+ return false
+func _collect_fare(endpoint):
+ var ci=int(endpoint.split(":")[0])
+ var st=city_stats[ci]
+ var served=min(int(st.passengers),3+int(st.level)*2)
+ st.passengers-=served
+ st.total_served+=served
+ return served*bus_fare_income
+func _upgrade_selected_city():
+ if selected_city<0:return
+ var st=city_stats[selected_city]
+ var cost=1500*int(st.level)
+ if money<cost:return
+ money-=cost
+ st.level+=1
+ queue_redraw()
+func _draw_upgrade_panel(s):
+ if not upgrade_mode:return
+ var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
+ draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
+ if selected_city<0:
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+48),"یک شهر دارای ایستگاه را انتخاب کن",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+82),"شهرها هر ۵ ثانیه مسافر تولید می‌کنند.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
+ else:
+  var st=city_stats[selected_city]
+  var cost=1500*int(st.level)
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+35),city_defs[selected_city].n+"  •  سطح "+str(st.level),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+66),"مسافران منتظر: "+str(st.passengers)+"   |   جابه‌جا‌شده: "+str(st.total_served),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,14*scale_factor,Color("#547084"))
+  var col=Color("#27836c") if money>=cost else Color("#a64c4c")
+  draw_rect(upgrade_button_rect,col,true,10*scale_factor)
+  draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای شهر  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,18*scale_factor,TEXT)
 func _draw_bus_button(s):
+ if upgrade_mode:return
  var ready_to_buy=not roads.is_empty()
  var col=Color("#237d70") if ready_to_buy and money>=bus_cost else Color("#526b78")
  draw_rect(bus_button_rect,col,true,12*scale_factor)
@@ -143,6 +201,21 @@ func _input(e):
  elif e is InputEventScreenDrag:_move(e.position)
  elif e is InputEventMouseMotion and drag_active:_move(e.position)
 func _start(pos):
+ if upgrade_tab_rect.has_point(pos):
+  upgrade_mode=not upgrade_mode
+  selected_city=-1
+  queue_redraw()
+  return
+ if upgrade_mode and upgrade_button_rect.has_point(pos):
+  _upgrade_selected_city()
+  return
+ if upgrade_mode:
+  var city_hit=_nearest(pos,32*scale_factor)
+  if city_hit!="":
+   var ci=int(city_hit.split(":")[0])
+   if _city_has_station(ci):selected_city=ci
+   queue_redraw()
+  return
  if bus_button_rect.has_point(pos):
   _buy_bus()
   return
