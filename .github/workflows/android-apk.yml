@@ -8,9 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  GODOT_VERSION: "4.3"
-
 jobs:
   build-android:
     runs-on: ubuntu-24.04
@@ -31,6 +28,29 @@ jobs:
             cp -a /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
           fi
 
+      - name: Configure shared Android release signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -eu
+          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing secret: ANDROID_KEYSTORE_BASE64"; exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing secret: ANDROID_KEYSTORE_PASSWORD"; exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "Missing secret: ANDROID_KEY_ALIAS"; exit 1)
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/zeka-release.keystore
+          test -s /tmp/zeka-release.keystore
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path("export_presets.cfg")
+          s = p.read_text()
+          s += '\nkeystore/release="/tmp/zeka-release.keystore"\n'
+          s += 'keystore/release_user="' + os.environ["ANDROID_KEY_ALIAS"].replace('"', '') + '"\n'
+          s += 'keystore/release_password="' + os.environ["ANDROID_KEYSTORE_PASSWORD"].replace('"', '') + '"\n'
+          p.write_text(s)
+          PY
+
       - name: Verify project and Android export preset
         run: |
           test -f project.godot
@@ -41,16 +61,16 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --quit
 
-      - name: Export Android APK
-        run: godot --headless --path . --export-debug "Android" build/IranBusTycoon.apk
+      - name: Export signed Android APK
+        run: godot --headless --path . --export-release "Android" build/IranBusTycoon.apk
 
       - name: Check APK
         run: test -s build/IranBusTycoon.apk
 
-      - name: Upload installable APK
+      - name: Upload signed installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: IranBusTycoon-Android-APK
+          name: IranBusTycoon-Android-Release-APK
           path: build/IranBusTycoon.apk
           if-no-files-found: error
           retention-days: 14
