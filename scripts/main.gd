@@ -7,7 +7,10 @@ var money=5000
 var station_cost=1000
 var bus_cost=2500
 var bus_fare_income=180
-var bus_speed=0.22
+var bus_speed=0.18
+var level=1
+var gems=0
+var keys=0
 var drag_from=""
 var drag_to=Vector2.ZERO
 var drag_active=false
@@ -36,7 +39,8 @@ func _update_layout():
  var map_h=map_w*((bounds.w-bounds.y)/(bounds.z-bounds.x))
  if map_h>s.y*.72:
   map_h=s.y*.72;map_w=map_h*((bounds.z-bounds.x)/(bounds.w-bounds.y))
- map_rect=Rect2(Vector2((s.x-map_w)*.5,(s.y-map_h)*.48),Vector2(map_w,map_h))\n bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
+ map_rect=Rect2(Vector2((s.x-map_w)*.5,(s.y-map_h)*.48),Vector2(map_w,map_h))
+ bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
 func _map_xy(lon,lat):
  return map_rect.position+Vector2((lon-bounds.x)/(bounds.z-bounds.x)*map_rect.size.x,(bounds.w-lat)/(bounds.w-bounds.y)*map_rect.size.y)
 func _city_point(ci,si=0):
@@ -48,10 +52,22 @@ func _draw():
  if drag_active:
   var a=_pos_key(drag_from);var col=PREVIEW if _road_cost(a,drag_to)<=money else BAD;draw_line(a,drag_to,col,7*scale_factor,true);draw_circle(drag_to,9*scale_factor,col)
 func _header(s):
- draw_string(ui_font,Vector2(s.x*.07,s.y*.065),"IRAN BUS TYCOON",HORIZONTAL_ALIGNMENT_LEFT,-1,32*scale_factor,TEXT);draw_string(ui_font,Vector2(s.x*.07,s.y*.105),"شبکه اتوبوس‌رانی بین‌شهری",HORIZONTAL_ALIGNMENT_LEFT,-1,22*scale_factor,MUTED);draw_rect(Rect2(s.x*.67,s.y*.035,s.x*.26,s.y*.075),Color("#1b2a34"));draw_string(ui_font,Vector2(s.x*.70,s.y*.083),"%s تومان"%_money(money),HORIZONTAL_ALIGNMENT_LEFT,-1,23*scale_factor,STATION);draw_string(ui_font,Vector2(s.x*.07,s.y*.145),"استان شروع: آذربایجان شرقی",HORIZONTAL_ALIGNMENT_LEFT,-1,24*scale_factor,TEXT)
+ var y=s.y*.035
+ _pill(Rect2(s.x*.035,y,s.x*.25,s.y*.052),"$ "+_money(money),Color("#e7a72e"))
+ _pill(Rect2(s.x*.30,y,s.x*.18,s.y*.052),"◆ "+str(gems),Color("#a95be0"))
+ _pill(Rect2(s.x*.495,y,s.x*.18,s.y*.052),"▣ "+str(buses.size()),Color("#2799bc"))
+ _pill(Rect2(s.x*.69,y,s.x*.25,s.y*.052),"KEY "+str(keys),Color("#d38c37"))
+ draw_rect(Rect2(s.x*.04,s.y*.105,s.x*.30,s.y*.065),Color("#f1f5f8"),true,10*scale_factor)
+ draw_string(ui_font,Vector2(s.x*.065,s.y*.148),"LEVEL  "+str(level),HORIZONTAL_ALIGNMENT_LEFT,-1,22*scale_factor,Color("#4c6f8d"))
+ draw_rect(Rect2(s.x*.39,s.y*.105,s.x*.56,s.y*.065),Color("#d7e4f0"),true,10*scale_factor)
+ draw_string(ui_font,Vector2(s.x*.42,s.y*.148),"IRAN MAP  •  استان آذربایجان شرقی",HORIZONTAL_ALIGNMENT_LEFT,-1,18*scale_factor,Color("#47799b"))
+func _pill(rect:Rect2,label:String,tint:Color):
+ draw_rect(rect,Color("#f6f7f8"),true,9*scale_factor)
+ draw_circle(rect.position+Vector2(20,rect.size.y*.5)*scale_factor,15*scale_factor,tint)
+ draw_string(ui_font,rect.position+Vector2(42*scale_factor,rect.size.y*.66),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-45*scale_factor,18*scale_factor,Color("#53697b"))
 func _draw_provinces():
  for p in provinces:
-  var active=p.name=="آذربایجان شرقی" or p.name=="آذربایجان شرقی\u200e"
+  var active=p.name=="آذربایجان شرقی" or p.name=="East Azerbaijan" or p.name=="آذربایجان شرقی\u200e"
   for ring in p.rings:
    var poly=PackedVector2Array()
    for xy in ring:poly.append(_map_xy(xy[0],xy[1]))
@@ -70,6 +86,7 @@ func _draw_city_nodes():
   draw_string(ui_font,_city_point(ci,0)+Vector2(12,-14)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,17*scale_factor,TEXT)
 func _draw_buses():
  for bus in buses:
+  if roads.is_empty():continue
   var road=roads[int(bus.road)]
   var a=_pos_key(road.a)
   var b=_pos_key(road.b)
@@ -87,16 +104,33 @@ func _draw_bus_button(s):
 func _buy_bus():
  if roads.is_empty() or money<bus_cost:return
  money-=bus_cost
- buses.append({"road":0,"t":0.0,"reverse":false})
+ var selected_road=0
+ var min_count=999
+ for ri in range(roads.size()):
+  var count=0
+  for existing in buses:
+   if int(existing.road)==ri:count+=1
+  if count<min_count:min_count=count;selected_road=ri
+ buses.append({"road":selected_road,"t":0.0,"reverse":false})
  queue_redraw()
 func _footer(s):
- var y=s.y*.88;draw_rect(Rect2(s.x*.05,y,s.x*.90,s.y*.075),Color("#1b2a34"));draw_string(ui_font,Vector2(s.x*.08,y+s.y*.046),"ایستگاه: لمس نقطه  |  جاده: کشیدن بین ایستگاه‌ها",HORIZONTAL_ALIGNMENT_LEFT,s.x*.84,17*scale_factor,TEXT)
+ var y=s.y*.89
+ draw_rect(Rect2(s.x*.025,y,s.x*.95,s.y*.075),Color("#d7e5f3"),true,12*scale_factor)
+ var labels=["نقشه","اتوبوس‌ها","ارتقا","فروشگاه","تنظیمات"]
+ for i in range(labels.size()):
+  var w=s.x*.18;var x=s.x*.035+i*s.x*.19
+  draw_rect(Rect2(x,y+s.y*.008,w,s.y*.058),Color("#aec8e2"),true,8*scale_factor)
+  draw_string(ui_font,Vector2(x+4,y+s.y*.045),labels[i],HORIZONTAL_ALIGNMENT_CENTER,w-8,16*scale_factor,Color("#456783"))
+ draw_string(ui_font,Vector2(s.x*.07,s.y*.855),"برای ساخت ایستگاه نقطه شهر را لمس کن؛ برای جاده بین دو ایستگاه بکش",HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,16*scale_factor,Color("#ffffff"))
 func _input(e):
  if e is InputEventScreenTouch:if e.pressed:_start(e.position);else:_end(e.position)
  elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:if e.pressed:_start(e.position);else:_end(e.position)
  elif e is InputEventScreenDrag:_move(e.position)
  elif e is InputEventMouseMotion and drag_active:_move(e.position)
 func _start(pos):
+ if bus_button_rect.has_point(pos):
+  _buy_bus()
+  return
  var hit=_nearest(pos,27*scale_factor);if hit=="":return
  if not stations.has(hit):
   if money>=station_cost:money-=station_cost;stations[hit]=true
