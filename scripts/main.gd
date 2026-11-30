@@ -9,7 +9,7 @@ func _load_boundaries():
  if f:provinces=JSON.parse_string(f.get_as_text())
 func _notification(what):if what==NOTIFICATION_WM_SIZE_CHANGED:_update_layout();queue_redraw()
 func _update_layout():
- var s=get_viewport_rect().size;scale_factor=min(s.x/1080.0,s.y/1920.0);map_rect=Rect2(Vector2(s.x*.05,s.y*.15),Vector2(s.x*.90,s.y*.72))
+ var s=get_viewport_rect().size;scale_factor=min(s.x/1080.0,s.y/1920.0);var mw=s.x*.90;var mh=mw*15.0/20.0;map_rect=Rect2(Vector2(s.x*.05,(s.y-mh)*.50),Vector2(mw,mh))
 func _map_xy(lon,lat):
  return map_rect.position+Vector2((lon-bounds.x)/(bounds.z-bounds.x)*map_rect.size.x,(bounds.w-lat)/(bounds.w-bounds.y)*map_rect.size.y)
 func _city_point(ci,si=0):
