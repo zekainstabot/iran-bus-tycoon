@@ -34,3 +34,8 @@ Province boundaries derived from `Iran-geojson-map-boundaries` by ssepehrnoush, 
 - Bus purchase cost: 2,500; prototype fare income: 180 per endpoint arrival.
 
 These are temporary balancing values. Bus assignment to selectable routes, schedules, passenger demand, and a full fleet management screen are not implemented yet.
+
+
+## Android test build
+
+GitHub Actions builds a debug Android APK for ARM64 on pushes to `main`. Download the `IranBusTycoon-Android-APK` artifact from the latest successful Android APK workflow run.
