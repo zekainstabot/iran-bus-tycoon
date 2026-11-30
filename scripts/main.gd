@@ -21,7 +21,22 @@ var bounds=Rect4(44.0,25.0,64.0,40.0)
 var bus_button_rect=Rect2()
 var city_defs=[{"n":"تبریز","p":Vector2(46.29,38.08),"slots":3},{"n":"مرند","p":Vector2(45.77,38.43),"slots":2},{"n":"اهر","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","p":Vector2(46.12,37.92),"slots":2}]
 func _ready():
- ui_font=ThemeDB.fallback_font;_load_boundaries();_update_layout();queue_redraw()
+ ui_font=ThemeDB.fallback_font
+ _load_boundaries()
+ _update_layout()
+ set_process(true)
+ queue_redraw()
+func _process(delta):
+ var changed=false
+ for bus in buses:
+  bus.t=float(bus.t)+delta*bus_speed
+  if bus.t>=1.0:
+   bus.t=0.0
+   bus.reverse=not bus.reverse
+   money+=bus_fare_income
+   changed=true
+ if changed:queue_redraw()
+ if not buses.is_empty():queue_redraw()
 func _load_boundaries():
  var f=FileAccess.open("res://data/provinces.json",FileAccess.READ)
  if f:
