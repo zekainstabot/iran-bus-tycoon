@@ -105,7 +105,7 @@ func _city_point(ci,si=0):
  return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
 func _key(ci,si):return "%d:%d"%(ci,si)
 func _draw():
- var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_draw_buses();_draw_bus_button(s);_draw_upgrade_panel(s);_footer(s)
+ var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_draw_buses();_draw_upgrade_panel(s);_footer(s)
  if drag_active:
   var a=_pos_key(drag_from)
   var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
@@ -252,7 +252,8 @@ func _create_route(start_key:String,end_key:String):
   if (existing.from==start_key and existing.to==end_key) or (existing.from==end_key and existing.to==start_key):
    return false
  routes.append({"from":start_key,"to":end_key,"path":path})
- _assign_idle_buses()
+ # A newly completed connection starts carrying buses immediately.
+ buses.append({"route":routes.size()-1,"segment":0,"t":0.0,"reverse":false})
  return true
 
 func _assign_idle_buses():
@@ -364,9 +365,7 @@ func _footer(s):
    tint=Color("#5b9b91")
   draw_rect(Rect2(x,y+s.y*.008,w,s.y*.058),tint,true,8*scale_factor)
   draw_string(ui_font,Vector2(x+4,y+s.y*.045),labels[i],HORIZONTAL_ALIGNMENT_CENTER,w-8,16*scale_factor,Color("#456783"))
- var hint="خطوط: ایستگاه اول و سپس ایستگاه مقصد را انتخاب کن" if route_mode else "برای ساخت ایستگاه نقطه شهر را لمس کن؛ برای جاده بین دو ایستگاه بکش"
- if route_mode and route_first!="":
-  hint="مبدأ انتخاب شد؛ حالا ایستگاه مقصد را انتخاب کن"
+ var hint="شهر را انتخاب کن، سپس انگشت را تا شهر مقصد بکش؛ اتوبوس‌ها خودکار حرکت می‌کنند"
  draw_string(ui_font,Vector2(s.x*.07,s.y*.855),hint,HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,16*scale_factor,Color("#ffffff"))
 func _input(e):
  if e is InputEventScreenTouch:if e.pressed:_start(e.position);else:_end(e.position)
@@ -374,12 +373,6 @@ func _input(e):
  elif e is InputEventScreenDrag:_move(e.position)
  elif e is InputEventMouseMotion and drag_active:_move(e.position)
 func _start(pos):
- if route_tab_rect.has_point(pos):
-  route_mode=not route_mode
-  route_first=""
-  upgrade_mode=false
-  queue_redraw()
-  return
  if upgrade_tab_rect.has_point(pos):
   upgrade_mode=not upgrade_mode
   selected_city=-1
@@ -388,28 +381,12 @@ func _start(pos):
  if upgrade_mode and upgrade_button_rect.has_point(pos):
   _upgrade_selected_city()
   return
- if route_mode:
-  var route_hit=_nearest(pos,32*scale_factor)
-  if route_hit=="" or not stations.has(route_hit):
-   return
-  if route_first=="":
-   route_first=route_hit
-  elif route_hit!=route_first:
-   if _create_route(route_first,route_hit):
-    route_first=""
-   else:
-    route_first=route_hit
-  queue_redraw()
-  return
  if upgrade_mode:
   var city_hit=_nearest(pos,32*scale_factor)
   if city_hit!="":
    var ci=int(city_hit.split(":")[0])
    if _city_has_station(ci):selected_city=ci
    queue_redraw()
-  return
- if bus_button_rect.has_point(pos):
-  _buy_bus()
   return
  var hit=_nearest(pos,27*scale_factor);if hit=="":return
  if not stations.has(hit):
@@ -430,6 +407,7 @@ func _end(pos):
   if cost<=money:
    money-=cost
    roads.append({"a":drag_from,"b":target})
+   _create_route(drag_from,target)
  drag_active=false
  drag_from=""
  drag_target_key=""
