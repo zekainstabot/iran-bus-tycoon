@@ -296,12 +296,13 @@ func _draw_upgrade_panel(s):
   draw_rect(upgrade_button_rect,col,true,10*scale_factor)
   draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای شهر  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,18*scale_factor,TEXT)
 func _draw_bus_button(s):
- if upgrade_mode:return
- var ready_to_buy=not roads.is_empty()
+ if upgrade_mode or route_mode:
+  return
+ var ready_to_buy=not routes.is_empty()
  var col=Color("#237d70") if ready_to_buy and money>=bus_cost else Color("#526b78")
  draw_rect(bus_button_rect,col,true,12*scale_factor)
  var label="خرید اتوبوس  •  %s تومان"%_money(bus_cost) if buses.is_empty() else "خرید اتوبوس دیگر  •  %s تومان"%_money(bus_cost)
- if not ready_to_buy:label="ابتدا دو ایستگاه را با جاده متصل کن"
+ if not ready_to_buy:label="ابتدا از تب خطوط، یک خط بساز"
  draw_string(ui_font,bus_button_rect.position+Vector2(14, bus_button_rect.size.y*.64),label,HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-28,19*scale_factor,TEXT)
 func _buy_bus():
  if routes.is_empty() or money<bus_cost:
@@ -323,7 +324,10 @@ func _footer(s):
    tint=Color("#5b9b91")
   draw_rect(Rect2(x,y+s.y*.008,w,s.y*.058),tint,true,8*scale_factor)
   draw_string(ui_font,Vector2(x+4,y+s.y*.045),labels[i],HORIZONTAL_ALIGNMENT_CENTER,w-8,16*scale_factor,Color("#456783"))
- draw_string(ui_font,Vector2(s.x*.07,s.y*.855),("خطوط: دو ایستگاه متصل را انتخاب کن" if route_mode else "برای ساخت ایستگاه نقطه شهر را لمس کن؛ برای جاده بین دو ایستگاه بکش"),HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,16*scale_factor,Color("#ffffff"))
+ var hint="خطوط: ایستگاه اول و سپس ایستگاه مقصد را انتخاب کن" if route_mode else "برای ساخت ایستگاه نقطه شهر را لمس کن؛ برای جاده بین دو ایستگاه بکش"
+ if route_mode and route_first!="":
+  hint="مبدأ انتخاب شد؛ حالا ایستگاه مقصد را انتخاب کن"
+ draw_string(ui_font,Vector2(s.x*.07,s.y*.855),hint,HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,16*scale_factor,Color("#ffffff"))
 func _input(e):
  if e is InputEventScreenTouch:if e.pressed:_start(e.position);else:_end(e.position)
  elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:if e.pressed:_start(e.position);else:_end(e.position)
