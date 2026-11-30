@@ -146,13 +146,17 @@ func _draw_roads():
  for r in roads:
   var a=_pos_key(r.a)
   var b=_pos_key(r.b)
-  draw_line(a,b,Color("#6b665b"),11*scale_factor,true)
-  draw_line(a,b,ROAD,5*scale_factor,true)
+  draw_line(a,b,Color("#6b665b"),13*scale_factor,true)
+  draw_line(a,b,ROAD,6*scale_factor,true)
  for ri in range(routes.size()):
   var route=routes[ri]
   var col=route_colors[ri%route_colors.size()]
   for j in range(route.path.size()-1):
-   draw_line(_pos_key(route.path[j]),_pos_key(route.path[j+1]),col,7*scale_factor,true)
+   var a=_pos_key(route.path[j])
+   var b=_pos_key(route.path[j+1])
+   draw_line(a,b,Color("#354b59"),15*scale_factor,true)
+   draw_line(a,b,col,9*scale_factor,true)
+   draw_line(a,b,Color(1,1,1,0.72),2*scale_factor,true)
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
   var c=city_defs[ci]
@@ -172,10 +176,34 @@ func _draw_buses():
   var seg=clampi(int(bus.segment),0,path.size()-2)
   var a=_pos_key(path[seg])
   var b=_pos_key(path[seg+1])
+  var direction=(b-a).normalized()
+  if bus.reverse:
+   direction=-direction
+  if direction.length_squared()<0.001:
+   direction=Vector2.RIGHT
+  var side=Vector2(-direction.y,direction.x)
   var p=a.lerp(b,float(bus.t)) if not bus.reverse else b.lerp(a,float(bus.t))
-  draw_circle(p,13*scale_factor,Color("#ffffff"))
-  draw_circle(p,8*scale_factor,Color("#168e9b"))
-  draw_rect(Rect2(p-Vector2(4,3)*scale_factor,Vector2(8,6)*scale_factor),Color("#f5d66b"))
+  var body=PackedVector2Array([
+   p+direction*11*scale_factor,
+   p+direction*7*scale_factor+side*6*scale_factor,
+   p-direction*9*scale_factor+side*6*scale_factor,
+   p-direction*11*scale_factor,
+   p-direction*9*scale_factor-side*6*scale_factor,
+   p+direction*7*scale_factor-side*6*scale_factor
+  ])
+  var shadow=PackedVector2Array()
+  for point in body:
+   shadow.append(p+(point-p)*1.22)
+  draw_colored_polygon(shadow,Color("#263b48"))
+  draw_colored_polygon(body,Color("#168e9b"))
+  var windshield=PackedVector2Array([
+   p+direction*8*scale_factor+side*4*scale_factor,
+   p+direction*8*scale_factor-side*4*scale_factor,
+   p+direction*3*scale_factor-side*4*scale_factor,
+   p+direction*3*scale_factor+side*4*scale_factor
+  ])
+  draw_colored_polygon(windshield,Color("#f5d66b"))
+  draw_line(p-direction*5*scale_factor+side*5*scale_factor,p-direction*5*scale_factor-side*5*scale_factor,Color("#d5f1f3"),1.5*scale_factor,true)
 func _city_has_station(ci):
  for si in range(city_defs[ci].slots):
   if stations.has(_key(ci,si)):
