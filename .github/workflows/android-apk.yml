@@ -1,0 +1,42 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify project and Android export preset
+        run: |
+          test -f project.godot
+          test -f export_presets.cfg
+          godot --version
+          mkdir -p build
+
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+
+      - name: Export Android APK
+        run: godot --headless --path . --export-debug "Android" build/IranBusTycoon.apk
+
+      - name: Check APK
+        run: test -s build/IranBusTycoon.apk
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: IranBusTycoon-Android-APK
+          path: build/IranBusTycoon.apk
+          if-no-files-found: error
+          retention-days: 14
