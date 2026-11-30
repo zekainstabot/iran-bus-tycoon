@@ -32,7 +32,7 @@ var selected_city=-1
 var city_stats=[]
 var passenger_clock=0.0
 var passenger_spawn_interval=5.0
-var city_defs=[{"n":"تبریز","p":Vector2(46.29,38.08),"slots":3},{"n":"مرند","p":Vector2(45.77,38.43),"slots":2},{"n":"اهر","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","p":Vector2(46.12,37.92),"slots":2}]
+var city_defs=[{"n":"تبریز","p":Vector2(46.29,38.08),"slots":6},{"n":"مرند","p":Vector2(45.77,38.43),"slots":3},{"n":"اهر","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","p":Vector2(46.12,37.92),"slots":1}]
 func _ready():
  ui_font=ThemeDB.fallback_font
  _load_boundaries()
