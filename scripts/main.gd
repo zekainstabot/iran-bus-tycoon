@@ -1,6 +1,21 @@
 extends Node2D
 const BG=Color("#83d8ed");const LOCKED=Color("#93aec9");const ACTIVE=Color("#c4dc91");const BORDER=Color("#839cb2");const ROAD=Color("#ffffff");const PREVIEW=Color("#62d49a");const BAD=Color("#ef5555");const STATION=Color("#f0bd55");const TEXT=Color("#f4f4ef");const MUTED=Color("#aab8bd")
-var provinces=[];var stations={};var roads:Array[Dictionary]=[];var money=5000;var station_cost=1000;var drag_from="";var drag_to=Vector2.ZERO;var drag_active=false;var ui_font:Font;var scale_factor=1.0;var map_rect=Rect2();var bounds=Rect4(44.0,25.0,64.0,40.0)
+var provinces=[];var stations={}
+var roads:Array[Dictionary]=[]
+var buses:Array[Dictionary]=[]
+var money=5000
+var station_cost=1000
+var bus_cost=2500
+var bus_fare_income=180
+var bus_speed=0.22
+var drag_from=""
+var drag_to=Vector2.ZERO
+var drag_active=false
+var ui_font:Font
+var scale_factor=1.0
+var map_rect=Rect2()
+var bounds=Rect4(44.0,25.0,64.0,40.0)
+var bus_button_rect=Rect2()
 var city_defs=[{"n":"تبریز","p":Vector2(46.29,38.08),"slots":3},{"n":"مرند","p":Vector2(45.77,38.43),"slots":2},{"n":"اهر","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","p":Vector2(46.12,37.92),"slots":2}]
 func _ready():
  ui_font=ThemeDB.fallback_font;_load_boundaries();_update_layout();queue_redraw()
@@ -21,7 +36,7 @@ func _update_layout():
  var map_h=map_w*((bounds.w-bounds.y)/(bounds.z-bounds.x))
  if map_h>s.y*.72:
   map_h=s.y*.72;map_w=map_h*((bounds.z-bounds.x)/(bounds.w-bounds.y))
- map_rect=Rect2(Vector2((s.x-map_w)*.5,(s.y-map_h)*.5),Vector2(map_w,map_h))
+ map_rect=Rect2(Vector2((s.x-map_w)*.5,(s.y-map_h)*.48),Vector2(map_w,map_h))\n bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
 func _map_xy(lon,lat):
  return map_rect.position+Vector2((lon-bounds.x)/(bounds.z-bounds.x)*map_rect.size.x,(bounds.w-lat)/(bounds.w-bounds.y)*map_rect.size.y)
 func _city_point(ci,si=0):
@@ -29,7 +44,7 @@ func _city_point(ci,si=0):
  return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
 func _key(ci,si):return "%d:%d"%(ci,si)
 func _draw():
- var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_footer(s)
+ var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_draw_buses();_draw_bus_button(s);_footer(s)
  if drag_active:
   var a=_pos_key(drag_from);var col=PREVIEW if _road_cost(a,drag_to)<=money else BAD;draw_line(a,drag_to,col,7*scale_factor,true);draw_circle(drag_to,9*scale_factor,col)
 func _header(s):
@@ -53,6 +68,27 @@ func _draw_city_nodes():
    if stations.has(k):draw_circle(p,14*scale_factor,STATION);draw_circle(p,5*scale_factor,Color("#493719"))
    else:draw_circle(p,10*scale_factor,Color("#f3f5f2"));draw_arc(p,14*scale_factor,0,TAU,24,BORDER,2*scale_factor,true)
   draw_string(ui_font,_city_point(ci,0)+Vector2(12,-14)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,17*scale_factor,TEXT)
+func _draw_buses():
+ for bus in buses:
+  var road=roads[int(bus.road)]
+  var a=_pos_key(road.a)
+  var b=_pos_key(road.b)
+  var p=a.lerp(b,float(bus.t)) if not bus.reverse else b.lerp(a,float(bus.t))
+  draw_circle(p,13*scale_factor,Color("#ffffff"))
+  draw_circle(p,8*scale_factor,Color("#168e9b"))
+  draw_rect(Rect2(p-Vector2(4,3)*scale_factor,Vector2(8,6)*scale_factor),Color("#f5d66b"))
+func _draw_bus_button(s):
+ var ready_to_buy=not roads.is_empty()
+ var col=Color("#237d70") if ready_to_buy and money>=bus_cost else Color("#526b78")
+ draw_rect(bus_button_rect,col,true,12*scale_factor)
+ var label="خرید اتوبوس  •  %s تومان"%_money(bus_cost) if buses.is_empty() else "خرید اتوبوس دیگر  •  %s تومان"%_money(bus_cost)
+ if not ready_to_buy:label="ابتدا دو ایستگاه را با جاده متصل کن"
+ draw_string(ui_font,bus_button_rect.position+Vector2(14, bus_button_rect.size.y*.64),label,HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-28,19*scale_factor,TEXT)
+func _buy_bus():
+ if roads.is_empty() or money<bus_cost:return
+ money-=bus_cost
+ buses.append({"road":0,"t":0.0,"reverse":false})
+ queue_redraw()
 func _footer(s):
  var y=s.y*.88;draw_rect(Rect2(s.x*.05,y,s.x*.90,s.y*.075),Color("#1b2a34"));draw_string(ui_font,Vector2(s.x*.08,y+s.y*.046),"ایستگاه: لمس نقطه  |  جاده: کشیدن بین ایستگاه‌ها",HORIZONTAL_ALIGNMENT_LEFT,s.x*.84,17*scale_factor,TEXT)
 func _input(e):
