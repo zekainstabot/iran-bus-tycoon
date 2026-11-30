@@ -110,13 +110,14 @@ func _draw():
   var a=_pos_key(drag_from)
   var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
   var cost=_road_cost_keys(drag_from,drag_target_key)
-  var valid=drag_target_key!="" and drag_target_key!=drag_from and not _exists(drag_from,drag_target_key) and cost<=money
+  var valid=drag_target_key!="" and drag_target_key!=drag_from and _can_connect_provinces(drag_from,drag_target_key) and not _exists(drag_from,drag_target_key) and cost<=money
   var col=PREVIEW if valid else BAD
   draw_line(a,target_pos,col,7*scale_factor,true)
   draw_circle(target_pos,9*scale_factor,col)
   var cross_province=drag_target_key!="" and city_defs[int(drag_from.split(":")[0])].province!=city_defs[int(drag_target_key.split(":")[0])].province
   var label=("%s تومان  •  بین‌استانی"%_money(cost)) if cross_province else ("%s تومان"%_money(cost))
-  if cost>money:label="پول کافی نیست  •  "+label
+  if drag_target_key!="" and not _can_connect_provinces(drag_from,drag_target_key):label="این دو استان همسایه نیستند"
+  elif cost>money:label="پول کافی نیست  •  "+label
   draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
 func _header(s):
  var y=s.y*.035
@@ -396,7 +397,7 @@ func _move(pos):
 func _end(pos):
  if not drag_active:return
  var target=_nearest(pos,34*scale_factor)
- if target!="" and target!=drag_from and stations.has(target) and not _exists(drag_from,target):
+ if target!="" and target!=drag_from and stations.has(target) and _can_connect_provinces(drag_from,target) and not _exists(drag_from,target):
   var cost=_road_cost_keys(drag_from,target)
   if cost<=money:
    money-=cost
@@ -414,6 +415,15 @@ func _nearest(pos,radius):
  return best
 func _pos_key(k):var a=k.split(":");return _city_point(int(a[0]),int(a[1]))
 func _road_cost(a,b):return max(250,int(a.distance_to(b)/scale_factor*1.4))
+func _can_connect_provinces(from_key:String,to_key:String)->bool:
+ var from_province=str(city_defs[int(from_key.split(":")[0])].province)
+ var to_province=str(city_defs[int(to_key.split(":")[0])].province)
+ if from_province==to_province:
+  return true
+ var pair=from_province+"|"+to_province
+ var reverse_pair=to_province+"|"+from_province
+ return pair in ["آذربایجان شرقی|اردبیل","آذربایجان شرقی|آذربایجان غربی","آذربایجان شرقی|زنجان"] or reverse_pair in ["آذربایجان شرقی|اردبیل","آذربایجان شرقی|آذربایجان غربی","آذربایجان شرقی|زنجان"]
+
 func _road_cost_keys(from_key:String,to_key:String):
  var from_city=int(from_key.split(":")[0])
  var to_city=int(to_key.split(":")[0])
