@@ -6,10 +6,22 @@ func _ready():
  ui_font=ThemeDB.fallback_font;_load_boundaries();_update_layout();queue_redraw()
 func _load_boundaries():
  var f=FileAccess.open("res://data/provinces.json",FileAccess.READ)
- if f:provinces=JSON.parse_string(f.get_as_text())
+ if f:
+  provinces=JSON.parse_string(f.get_as_text())
+  var min_lon=INF;var min_lat=INF;var max_lon=-INF;var max_lat=-INF
+  for province in provinces:
+   for ring in province.rings:
+    for xy in ring:
+     min_lon=min(min_lon,xy[0]);max_lon=max(max_lon,xy[0]);min_lat=min(min_lat,xy[1]);max_lat=max(max_lat,xy[1])
+  # Slight padding around the country; keep bounds in lon/lat order.
+  bounds=Rect4(min_lon-0.25,min_lat-0.25,max_lon+0.25,max_lat+0.25)
 func _notification(what):if what==NOTIFICATION_WM_SIZE_CHANGED:_update_layout();queue_redraw()
 func _update_layout():
- var s=get_viewport_rect().size;scale_factor=min(s.x/1080.0,s.y/1920.0);var mw=s.x*.90;var mh=mw*15.0/20.0;map_rect=Rect2(Vector2(s.x*.05,(s.y-mh)*.50),Vector2(mw,mh))
+ var s=get_viewport_rect().size;scale_factor=min(s.x/1080.0,s.y/1920.0);var map_w=s.x*.90
+ var map_h=map_w*((bounds.w-bounds.y)/(bounds.z-bounds.x))
+ if map_h>s.y*.72:
+  map_h=s.y*.72;map_w=map_h*((bounds.z-bounds.x)/(bounds.w-bounds.y))
+ map_rect=Rect2(Vector2((s.x-map_w)*.5,(s.y-map_h)*.5),Vector2(map_w,map_h))
 func _map_xy(lon,lat):
  return map_rect.position+Vector2((lon-bounds.x)/(bounds.z-bounds.x)*map_rect.size.x,(bounds.w-lat)/(bounds.w-bounds.y)*map_rect.size.y)
 func _city_point(ci,si=0):
