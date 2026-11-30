@@ -19,3 +19,8 @@ Godot 4 starter prototype.
 
 ## Limitation
 Map geometry and city coordinates are illustrative placeholders. This is not a finished map or Android release.
+
+
+## Map data attribution
+
+Province boundaries derived from `Iran-geojson-map-boundaries` by ssepehrnoush, sourced from OpenStreetMap contributors via Mapzen. Boundary data is licensed under ODbL 1.0. Attribution: © OpenStreetMap contributors — https://www.openstreetmap.org/copyright. See the upstream dataset license for obligations.
