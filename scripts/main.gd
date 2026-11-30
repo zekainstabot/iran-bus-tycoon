@@ -109,7 +109,7 @@ func _draw():
  if drag_active:
   var a=_pos_key(drag_from)
   var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
-  var cost=_road_cost_keys(drag_from,drag_target_key)
+  var cost=_road_cost_keys(drag_from,drag_target_key) if drag_target_key!="" else _road_cost(a,target_pos)
   var valid=drag_target_key!="" and drag_target_key!=drag_from and _can_connect_provinces(drag_from,drag_target_key) and not _exists(drag_from,drag_target_key) and cost<=money
   var col=PREVIEW if valid else BAD
   draw_line(a,target_pos,col,7*scale_factor,true)
