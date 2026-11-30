@@ -24,3 +24,13 @@ Map geometry and city coordinates are illustrative placeholders. This is not a f
 ## Map data attribution
 
 Province boundaries derived from `Iran-geojson-map-boundaries` by ssepehrnoush, sourced from OpenStreetMap contributors via Mapzen. Boundary data is licensed under ODbL 1.0. Attribution: © OpenStreetMap contributors — https://www.openstreetmap.org/copyright. See the upstream dataset license for obligations.
+
+
+## Gameplay prototype 0.3
+- Build station slots in East Azerbaijan by tapping an unbuilt city marker.
+- Connect two built stations by dragging between them; the road cost is charged only on release.
+- Once a road exists, purchase a bus from the on-screen bus button.
+- The prototype bus runs back and forth along the first built road and adds prototype ticket income at each endpoint.
+- Bus purchase cost: 2,500; prototype fare income: 180 per endpoint arrival.
+
+These are temporary balancing values. Bus assignment to selectable routes, schedules, passenger demand, and a full fleet management screen are not implemented yet.
