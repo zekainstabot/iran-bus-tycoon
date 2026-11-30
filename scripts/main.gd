@@ -32,7 +32,7 @@ var selected_city=-1
 var city_stats=[]
 var passenger_clock=0.0
 var passenger_spawn_interval=5.0
-var city_defs=[{"n":"تبریز","province":"آذربایجان شرقی","p":Vector2(46.29,38.08),"slots":6},{"n":"مرند","province":"آذربایجان شرقی","p":Vector2(45.77,38.43),"slots":3},{"n":"اهر","province":"آذربایجان شرقی","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","province":"آذربایجان شرقی","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","province":"آذربایجان شرقی","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","province":"آذربایجان شرقی","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","province":"آذربایجان شرقی","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","province":"آذربایجان شرقی","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","province":"آذربایجان شرقی","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","province":"آذربایجان شرقی","p":Vector2(46.12,37.92),"slots":1},{"n":"اردبیل","province":"اردبیل","p":Vector2(48.29,38.25),"slots":3},{"n":"پارس‌آباد","province":"اردبیل","p":Vector2(47.92,39.65),"slots":1},{"n":"مشگین‌شهر","province":"اردبیل","p":Vector2(47.68,38.40),"slots":2},{"n":"خلخال","province":"اردبیل","p":Vector2(48.53,37.62),"slots":1},{"n":"ارومیه","province":"آذربایجان غربی","p":Vector2(45.07,37.55),"slots":3},{"n":"خوی","province":"آذربایجان غربی","p":Vector2(44.95,38.55),"slots":2},{"n":"سلماس","province":"آذربایجان غربی","p":Vector2(44.77,38.20),"slots":1},{"n":"مهاباد","province":"آذربایجان غربی","p":Vector2(45.72,36.76),"slots":2},{"n":"میاندوآب","province":"آذربایجان غربی","p":Vector2(46.10,36.97),"slots":1},{"n":"زنجان","province":"زنجان","p":Vector2(48.50,36.67),"slots":3},{"n":"ابهر","province":"زنجان","p":Vector2(49.22,36.15),"slots":2},{"n":"خرمدره","province":"زنجان","p":Vector2(49.19,36.21),"slots":1}]
+var city_defs=[{"n":"تبریز","province":"آذربایجان شرقی","p":Vector2(46.29,38.08),"slots":6},{"n":"مرند","province":"آذربایجان شرقی","p":Vector2(45.77,38.43),"slots":3},{"n":"اهر","province":"آذربایجان شرقی","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","province":"آذربایجان شرقی","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","province":"آذربایجان شرقی","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","province":"آذربایجان شرقی","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","province":"آذربایجان شرقی","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","province":"آذربایجان شرقی","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","province":"آذربایجان شرقی","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","province":"آذربایجان شرقی","p":Vector2(46.12,37.92),"slots":1},{"n":"اردبیل","province":"اردبیل","p":Vector2(48.29,38.25),"slots":3},{"n":"پارس‌آباد","province":"اردبیل","p":Vector2(47.92,39.65),"slots":1},{"n":"مشگین‌شهر","province":"اردبیل","p":Vector2(47.68,38.40),"slots":2},{"n":"خلخال","province":"اردبیل","p":Vector2(48.53,37.62),"slots":1},{"n":"ارومیه","province":"آذربایجان غربی","p":Vector2(45.07,37.55),"slots":3},{"n":"خوی","province":"آذربایجان غربی","p":Vector2(44.95,38.55),"slots":2},{"n":"سلماس","province":"آذربایجان غربی","p":Vector2(44.77,38.20),"slots":1},{"n":"مهاباد","province":"آذربایجان غربی","p":Vector2(45.72,36.76),"slots":2},{"n":"میاندوآب","province":"آذربایجان غربی","p":Vector2(46.10,36.97),"slots":1},{"n":"زنجان","province":"زنجان","p":Vector2(48.50,36.67),"slots":3},{"n":"ابهر","province":"زنجان","p":Vector2(49.22,36.15),"slots":2},{"n":"خرمدره","province":"زنجان","p":Vector2(49.19,36.21),"slots":1},{"n":"رشت","province":"گیلان","p":Vector2(49.58,37.28),"slots":4},{"n":"بندرانزلی","province":"گیلان","p":Vector2(49.46,37.47),"slots":2},{"n":"لاهیجان","province":"گیلان","p":Vector2(50.00,37.20),"slots":2},{"n":"قزوین","province":"قزوین","p":Vector2(50.00,36.27),"slots":4},{"n":"تاکستان","province":"قزوین","p":Vector2(49.70,36.07),"slots":2},{"n":"سنندج","province":"کردستان","p":Vector2(46.99,35.31),"slots":4},{"n":"سقز","province":"کردستان","p":Vector2(46.27,36.25),"slots":2},{"n":"مریوان","province":"کردستان","p":Vector2(46.18,35.52),"slots":2},{"n":"همدان","province":"همدان","p":Vector2(48.51,34.80),"slots":4},{"n":"ملایر","province":"همدان","p":Vector2(48.82,34.30),"slots":2},{"n":"نهاوند","province":"همدان","p":Vector2(48.37,34.19),"slots":2}]
 func _ready():
  ui_font=ThemeDB.fallback_font
  _load_boundaries()
@@ -128,14 +128,14 @@ func _header(s):
  draw_rect(Rect2(s.x*.04,s.y*.105,s.x*.30,s.y*.065),Color("#f1f5f8"),true,10*scale_factor)
  draw_string(ui_font,Vector2(s.x*.065,s.y*.148),"LEVEL  "+str(level),HORIZONTAL_ALIGNMENT_LEFT,-1,22*scale_factor,Color("#4c6f8d"))
  draw_rect(Rect2(s.x*.39,s.y*.105,s.x*.56,s.y*.065),Color("#d7e4f0"),true,10*scale_factor)
- draw_string(ui_font,Vector2(s.x*.42,s.y*.148),"IRAN MAP  •  آذربایجان شرقی و استان‌های همسایه",HORIZONTAL_ALIGNMENT_LEFT,-1,18*scale_factor,Color("#47799b"))
+ draw_string(ui_font,Vector2(s.x*.42,s.y*.148),"IRAN MAP  •  شمال‌غرب ایران  •  ۸ استان",HORIZONTAL_ALIGNMENT_LEFT,-1,18*scale_factor,Color("#47799b"))
 func _pill(rect:Rect2,label:String,tint:Color):
  draw_rect(rect,Color("#f6f7f8"),true,9*scale_factor)
  draw_circle(rect.position+Vector2(20,rect.size.y*.5)*scale_factor,15*scale_factor,tint)
  draw_string(ui_font,rect.position+Vector2(42*scale_factor,rect.size.y*.66),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-45*scale_factor,18*scale_factor,Color("#53697b"))
 func _draw_provinces():
  for p in provinces:
-  var active=p.english in ["East Azerbaijan","Ardabil","West Azerbaijan","Zanjan"] or p.name.contains("آذربایجان شرقی") or p.name.contains("اردبیل") or p.name.contains("آذربایجان غربی") or p.name.contains("زنجان")
+  var active=p.english in ["East Azerbaijan","Ardabil","West Azerbaijan","Zanjan","Gilan","Qazvin","Kurdistan","Hamadan"] or p.name.contains("آذربایجان شرقی") or p.name.contains("اردبیل") or p.name.contains("آذربایجان غربی") or p.name.contains("زنجان") or p.name.contains("گيلان") or p.name.contains("قزوین") or p.name.contains("کردستان") or p.name.contains("همدان")
   for ring in p.rings:
    var poly=PackedVector2Array()
    for xy in ring:poly.append(_map_xy(xy[0],xy[1]))
@@ -428,7 +428,8 @@ func _can_connect_provinces(from_key:String,to_key:String)->bool:
   return true
  var pair=from_province+"|"+to_province
  var reverse_pair=to_province+"|"+from_province
- return pair in ["آذربایجان شرقی|اردبیل","آذربایجان شرقی|آذربایجان غربی","آذربایجان شرقی|زنجان"] or reverse_pair in ["آذربایجان شرقی|اردبیل","آذربایجان شرقی|آذربایجان غربی","آذربایجان شرقی|زنجان"]
+ var allowed_pairs=["آذربایجان شرقی|اردبیل","آذربایجان شرقی|آذربایجان غربی","آذربایجان شرقی|زنجان","اردبیل|گیلان","زنجان|گیلان","قزوین|گیلان","زنجان|قزوین","زنجان|کردستان","آذربایجان غربی|کردستان","زنجان|همدان","قزوین|همدان","کردستان|همدان"]
+ return pair in allowed_pairs or reverse_pair in allowed_pairs
 
 func _road_cost_keys(from_key:String,to_key:String):
  var from_city=int(from_key.split(":")[0])
