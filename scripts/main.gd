@@ -241,6 +241,20 @@ func _header(s):
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.43),"IRAN • WORLD MAP",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,17*scale_factor,Color("#668ba6"))
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.78),"مرحله "+str(level)+"  •  "+str(provinces.size())+" استان",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,19*scale_factor,Color("#315f82"))
 func _draw_provinces():
+ # Pass 1: draw a continuous land underlay along every province boundary.
+ # This hides tiny source-data/anti-aliasing gaps between adjacent polygons.
+ for p in provinces:
+  for ring in p.rings:
+   var underlay=PackedVector2Array()
+   for xy in ring:
+    var point=_map_xy(xy[0],xy[1])
+    if underlay.is_empty() or underlay[underlay.size()-1].distance_to(point)>0.01:
+     underlay.append(point)
+   if underlay.size()>2:
+    if underlay[0].distance_to(underlay[underlay.size()-1])>0.01:
+     underlay.append(underlay[0])
+    draw_polyline(underlay,Color("#c9b99b"),5.0*scale_factor,true)
+ # Pass 2: province fills and their fine borders.
  for p in provinces:
   var active=p.english=="East Azerbaijan"
   var fill=ACTIVE if active else LOCKED
@@ -254,7 +268,6 @@ func _draw_provinces():
     poly.remove_at(poly.size()-1)
    if poly.size()<3:
     continue
-   # Scanline fill avoids triangulation failures on complex/concave borders.
    _fill_polygon_scanlines(poly,fill)
    var outline=poly.duplicate()
    outline.append(poly[0])
