@@ -247,7 +247,7 @@ func _draw_provinces():
    _fill_polygon_scanlines(poly,fill)
    var outline=poly.duplicate()
    outline.append(poly[0])
-   draw_polyline(outline,BORDER,2.8*scale_factor,true)
+   draw_polyline(outline,BORDER,1.5*scale_factor,true)
 
 func _fill_polygon_scanlines(poly:PackedVector2Array,fill:Color):
  var min_y=poly[0].y
@@ -255,7 +255,7 @@ func _fill_polygon_scanlines(poly:PackedVector2Array,fill:Color):
  for pt in poly:
   min_y=minf(min_y,pt.y)
   max_y=maxf(max_y,pt.y)
- var step=maxf(2.0,3.0*scale_factor)
+ var step=1.0
  var y=min_y
  while y<=max_y:
   var xs=PackedFloat32Array()
