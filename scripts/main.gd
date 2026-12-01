@@ -122,11 +122,15 @@ func _notification(what):
   _update_layout()
   queue_redraw()
 func _update_layout():
- var s=get_viewport_rect().size;scale_factor=min(s.x/1080.0,s.y/1920.0);var map_w=s.x*.90
- var map_h=map_w*(bounds.h/bounds.w)
- if map_h>s.y*.72:
-  map_h=s.y*.72;map_w=map_h*(bounds.w/bounds.h)
- map_rect=Rect2(Vector2((s.x-map_w)*.5,(s.y-map_h)*.48),Vector2(map_w,map_h))
+ var s=get_viewport_rect().size
+ scale_factor=max(0.35,min(s.x/1080.0,s.y/1920.0))
+ # Keep the entire country map inside the real space between the header and bottom tabs.
+ var map_ratio=bounds.h/max(0.001,bounds.w)
+ var available_w=s.x*.94
+ var available_h=s.y*.64
+ var map_w=min(available_w,available_h/max(0.001,map_ratio))
+ var map_h=map_w*map_ratio
+ map_rect=Rect2(Vector2((s.x-map_w)*0.5,s.y*.53-map_h*.5),Vector2(map_w,map_h))
  bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
@@ -146,6 +150,8 @@ func _draw():
   draw_string(ui_font,Vector2(s.x*.09,s.y*.31),"نقشه بارگذاری نشد",HORIZONTAL_ALIGNMENT_LEFT,-1,25*scale_factor,Color("#a83232"))
   draw_string(ui_font,Vector2(s.x*.09,s.y*.36),"خطای داده نقشه در گزارش بازی ثبت شده است",HORIZONTAL_ALIGNMENT_LEFT,s.x*.82,17*scale_factor,Color("#713e3e"))
   draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
+ else:
+  draw_string(ui_font,Vector2(s.x*.07,s.y*.19),"نقشه ایران  •  "+str(provinces.size())+" استان",HORIZONTAL_ALIGNMENT_CENTER,s.x*.86,20*scale_factor,Color("#294d60"))
  else:
   var map_panel=map_rect.grow(7*scale_factor)
   draw_rect(map_panel,Color("#f5f1e7"),true,12*scale_factor)
