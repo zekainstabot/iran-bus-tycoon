@@ -193,7 +193,14 @@ func _draw():
   if drag_target_key!="" and not _can_connect_provinces(drag_from,drag_target_key):label="این دو استان همسایه نیستند"
   elif cost>money:label="پول کافی نیست  •  "+label
   draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
-func _draw_zoom_controls():\n var s=get_viewport_rect().size\n for pair in [[zoom_in_rect,"+"],[zoom_out_rect,"−"]]:\n  draw_rect(pair[0],Color("#294f68"),true,9*scale_factor)\n  draw_rect(pair[0],Color("#ffffff"),false,9*scale_factor,2*scale_factor)\n  draw_string(ui_font,pair[0].position+Vector2(0,pair[0].size.y*.70),pair[1],HORIZONTAL_ALIGNMENT_CENTER,pair[0].size.x,27*scale_factor,Color("#ffffff"))\n\nfunc _header(s):
+func _draw_zoom_controls():
+ var s=get_viewport_rect().size
+ for pair in [[zoom_in_rect,"+"],[zoom_out_rect,"−"]]:
+  draw_rect(pair[0],Color("#294f68"),true,9*scale_factor)
+  draw_rect(pair[0],Color("#ffffff"),false,9*scale_factor,2*scale_factor)
+  draw_string(ui_font,pair[0].position+Vector2(0,pair[0].size.y*.70),pair[1],HORIZONTAL_ALIGNMENT_CENTER,pair[0].size.x,27*scale_factor,Color("#ffffff"))
+
+func _header(s):
  # Compact economy HUD inspired by the reference game.
  var y=s.y*.035
  var gap=s.x*.012
@@ -544,7 +551,9 @@ func _start(pos):
    if _city_has_station(ci):selected_city=ci
    queue_redraw()
   return
- var hit=_nearest(pos,27*scale_factor);if hit=="":\n  if map_panel_contains(pos):map_pan_active=true;map_pan_start=pos;map_pan_origin=map_pan\n  return
+ var hit=_nearest(pos,27*scale_factor);if hit=="":
+  if map_panel_contains(pos):map_pan_active=true;map_pan_start=pos;map_pan_origin=map_pan
+  return
  var hit_city=int(hit.split(":")[0])
  if city_defs[hit_city].n!="تبریز" or int(hit.split(":")[1])!=0:
   queue_redraw()
@@ -607,4 +616,6 @@ func _money(v):
   if i>0 and (raw.length()-i)%3==0:out+=","
   out+=raw[i]
  return out
-\nfunc map_panel_contains(pos:Vector2)->bool:\n return map_rect.grow(10*scale_factor).has_point(pos)\n
+
+func map_panel_contains(pos:Vector2)->bool:
+ return map_rect.grow(10*scale_factor).has_point(pos)
