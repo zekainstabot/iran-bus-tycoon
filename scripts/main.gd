@@ -191,12 +191,27 @@ func _pill(rect:Rect2,label:String,tint:Color):
 func _draw_provinces():
  for p in provinces:
   var active=p.english=="East Azerbaijan"
+  var fill=ACTIVE if active else LOCKED
   for ring in p.rings:
    var poly=PackedVector2Array()
-   for xy in ring:poly.append(_map_xy(xy[0],xy[1]))
-   if poly.size()<3:continue
-   draw_colored_polygon(poly,ACTIVE if active else LOCKED)
-   for i in range(poly.size()):draw_line(poly[i],poly[(i+1)%poly.size()],BORDER,2.8*scale_factor)
+   for xy in ring:
+    var point=_map_xy(xy[0],xy[1])
+    if poly.is_empty() or poly[poly.size()-1].distance_to(point)>0.01:
+     poly.append(point)
+   if poly.size()>2 and poly[0].distance_to(poly[poly.size()-1])<0.01:
+    poly.remove_at(poly.size()-1)
+   if poly.size()<3:
+    continue
+   # Province borders are often concave; triangulate before filling.
+   var triangles=Geometry2D.triangulate_polygon(poly)
+   if triangles.size()>=3:
+    for ti in range(0,triangles.size()-2,3):
+     var tri=PackedVector2Array([poly[triangles[ti]],poly[triangles[ti+1]],poly[triangles[ti+2]]])
+     draw_colored_polygon(tri,fill)
+   # Always retain the complete outline, even if a malformed ring cannot triangulate.
+   var outline=poly.duplicate()
+   outline.append(poly[0])
+   draw_polyline(outline,BORDER,2.8*scale_factor,true)
 func _draw_roads():
  for r in roads:
   var a=_pos_key(r.a)
