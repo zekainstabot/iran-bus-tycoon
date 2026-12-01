@@ -180,6 +180,7 @@ func _draw():
   _draw_buses()
  _draw_upgrade_panel(s)
  _footer(s)
+ _draw_zoom_controls()
  if drag_active:
   var a=_pos_key(drag_from)
   var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
