@@ -74,16 +74,49 @@ func _process(delta):
  if changed or not buses.is_empty():
   queue_redraw()
 func _load_boundaries():
- var f=FileAccess.open("res://data/provinces.json",FileAccess.READ)
- if f:
-  provinces=JSON.parse_string(f.get_as_text())
-  var min_lon=INF;var min_lat=INF;var max_lon=-INF;var max_lat=-INF
-  for province in provinces:
-   for ring in province.rings:
-    for xy in ring:
-     min_lon=min(min_lon,xy[0]);max_lon=max(max_lon,xy[0]);min_lat=min(min_lat,xy[1]);max_lat=max(max_lat,xy[1])
-  # Slight padding around the country; keep bounds in lon/lat order.
-  bounds=Rect2(min_lon-0.25,min_lat-0.25,(max_lon-min_lon)+0.5,(max_lat-min_lat)+0.5)
+ provinces.clear()
+ var path="res://data/provinces.json"
+ if not FileAccess.file_exists(path):
+  push_error("IRAN MAP: provinces.json is missing from exported game")
+  return
+ var file=FileAccess.open(path,FileAccess.READ)
+ if file==null:
+  push_error("IRAN MAP: cannot open provinces.json: "+str(FileAccess.get_open_error()))
+  return
+ var parser=JSON.new()
+ var parse_result=parser.parse(file.get_as_text())
+ if parse_result!=OK:
+  push_error("IRAN MAP JSON ERROR at line "+str(parser.get_error_line())+": "+parser.get_error_message())
+  return
+ if not (parser.data is Array):
+  push_error("IRAN MAP: JSON root is not an array")
+  return
+ provinces=parser.data
+ if provinces.is_empty():
+  push_error("IRAN MAP: province list is empty")
+  return
+ var min_lon=INF
+ var min_lat=INF
+ var max_lon=-INF
+ var max_lat=-INF
+ var valid_points=0
+ for province in provinces:
+  if not province is Dictionary or not province.has("rings"):
+   continue
+  for ring in province.rings:
+   for xy in ring:
+    if xy is Array and xy.size()>=2:
+     min_lon=min(min_lon,float(xy[0]))
+     max_lon=max(max_lon,float(xy[0]))
+     min_lat=min(min_lat,float(xy[1]))
+     max_lat=max(max_lat,float(xy[1]))
+     valid_points+=1
+ if valid_points<3 or min_lon==INF or min_lat==INF:
+  provinces.clear()
+  push_error("IRAN MAP: no valid province boundary points found")
+  return
+ bounds=Rect2(min_lon-0.25,min_lat-0.25,(max_lon-min_lon)+0.5,(max_lat-min_lat)+0.5)
+ print("IRAN MAP READY: ",provinces.size()," provinces, ",valid_points," boundary points, bounds=",bounds)
 func _notification(what):
  if what==NOTIFICATION_WM_SIZE_CHANGED:
   _update_layout()
@@ -105,7 +138,21 @@ func _city_point(ci,si=0):
  return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
 func _key(ci,si):return "%d:%d" % [ci, si]
 func _draw():
- var s=get_viewport_rect().size;draw_rect(Rect2(Vector2.ZERO,s),BG);_header(s);_draw_provinces();_draw_roads();_draw_city_nodes();_draw_buses();_draw_upgrade_panel(s);_footer(s)
+ var s=get_viewport_rect().size
+ draw_rect(Rect2(Vector2.ZERO,s),BG)
+ _header(s)
+ if provinces.is_empty():
+  draw_rect(Rect2(s.x*.05,s.y*.23,s.x*.90,s.y*.28),Color("#fff0e8"),true,14*scale_factor)
+  draw_string(ui_font,Vector2(s.x*.09,s.y*.31),"نقشه بارگذاری نشد",HORIZONTAL_ALIGNMENT_LEFT,-1,25*scale_factor,Color("#a83232"))
+  draw_string(ui_font,Vector2(s.x*.09,s.y*.36),"خطای داده نقشه در گزارش بازی ثبت شده است",HORIZONTAL_ALIGNMENT_LEFT,s.x*.82,17*scale_factor,Color("#713e3e"))
+  draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
+ else:
+  _draw_provinces()
+  _draw_roads()
+  _draw_city_nodes()
+  _draw_buses()
+ _draw_upgrade_panel(s)
+ _footer(s)
  if drag_active:
   var a=_pos_key(drag_from)
   var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
