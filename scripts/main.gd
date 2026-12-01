@@ -121,11 +121,16 @@ func _notification(what):
  if what==NOTIFICATION_WM_SIZE_CHANGED:
   _update_layout()
   queue_redraw()
+func _mercator_y(lat:float)->float:
+ var clamped_lat=clampf(lat,-85.0,85.0)
+ return log(tan(PI*0.25+deg_to_rad(clamped_lat)*0.5))
 func _update_layout():
  var s=get_viewport_rect().size
  scale_factor=max(0.35,min(s.x/1080.0,s.y/1920.0))
- # Keep the entire country map inside the real space between the header and bottom tabs.
- var map_ratio=bounds.size.y/max(0.001,bounds.size.x)
+ # Use a geographic Mercator projection so Iran keeps its real-world proportions.
+ var projected_height=_mercator_y(bounds.position.y+bounds.size.y)-_mercator_y(bounds.position.y)
+ var projected_width=deg_to_rad(bounds.size.x)
+ var map_ratio=projected_height/max(0.001,projected_width)
  var available_w=s.x*.94
  var available_h=s.y*.64
  var map_w=min(available_w,available_h/max(0.001,map_ratio))
@@ -136,7 +141,11 @@ func _update_layout():
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
  route_tab_rect=Rect2(s.x*.225,s.y*.898,s.x*.18,s.y*.058)
 func _map_xy(lon,lat):
- return map_rect.position+Vector2((lon-bounds.position.x)/bounds.size.x*map_rect.size.x,(bounds.position.y+bounds.size.y-lat)/bounds.size.y*map_rect.size.y)
+ var x_norm=(lon-bounds.position.x)/bounds.size.x
+ var min_y=_mercator_y(bounds.position.y)
+ var max_y=_mercator_y(bounds.position.y+bounds.size.y)
+ var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
+ return map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
 func _city_point(ci,si=0):
  var c=city_defs[ci];var offsets=[Vector2(-16,-9),Vector2(0,0),Vector2(16,9),Vector2(-9,17),Vector2(9,-17),Vector2(0,24)]
  return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
