@@ -152,7 +152,6 @@ func _draw():
   draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
  else:
   draw_string(ui_font,Vector2(s.x*.07,s.y*.19),"نقشه ایران  •  "+str(provinces.size())+" استان",HORIZONTAL_ALIGNMENT_CENTER,s.x*.86,20*scale_factor,Color("#294d60"))
- else:
   var map_panel=map_rect.grow(7*scale_factor)
   draw_rect(map_panel,Color("#f5f1e7"),true,12*scale_factor)
   draw_rect(map_panel,Color("#526775"),false,12*scale_factor,2.0*scale_factor)
