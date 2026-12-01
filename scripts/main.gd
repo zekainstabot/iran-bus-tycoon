@@ -238,39 +238,47 @@ func _fill_polygon_scanlines(poly:PackedVector2Array,fill:Color):
    draw_line(Vector2(xs[k],y),Vector2(xs[k+1],y),fill,step+1.0,true)
   y+=step
 func _draw_roads():
+ # Bright road centers with a soft outline, inspired by the reference game.
  for r in roads:
   var a=_pos_key(r.a)
   var b=_pos_key(r.b)
-  draw_line(a,b,Color("#6b665b"),13*scale_factor,true)
-  draw_line(a,b,ROAD,6*scale_factor,true)
+  draw_line(a,b,Color("#657d75"),10*scale_factor,true)
+  draw_line(a,b,Color("#fffdf2"),6*scale_factor,true)
  for ri in range(routes.size()):
   var route=routes[ri]
   var col=route_colors[ri%route_colors.size()]
   for j in range(route.path.size()-1):
    var a=_pos_key(route.path[j])
    var b=_pos_key(route.path[j+1])
-   draw_line(a,b,Color("#354b59"),15*scale_factor,true)
-   draw_line(a,b,col,9*scale_factor,true)
-   draw_line(a,b,Color(1,1,1,0.72),2*scale_factor,true)
+   draw_line(a,b,Color("#5c756e"),12*scale_factor,true)
+   draw_line(a,b,Color("#fffdf2"),7*scale_factor,true)
+   draw_line(a,b,col,2.2*scale_factor,true)
+func _draw_station_icon(p:Vector2,active:bool):
+ var body=Color("#16a99b") if active else Color("#e8a53c")
+ draw_rect(Rect2(p+Vector2(-9,-8)*scale_factor,Vector2(20,19)*scale_factor),Color("#536d70"),true,4*scale_factor)
+ draw_rect(Rect2(p+Vector2(-10,-10)*scale_factor,Vector2(20,19)*scale_factor),body,true,4*scale_factor)
+ draw_colored_polygon(PackedVector2Array([p+Vector2(-12,-10)*scale_factor,p+Vector2(0,-17)*scale_factor,p+Vector2(12,-10)*scale_factor]),Color("#f7d45c"))
+ draw_rect(Rect2(p+Vector2(-4,-5)*scale_factor,Vector2(8,10)*scale_factor),Color("#eaf7ed"),true,1*scale_factor)
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
   var c=city_defs[ci]
-  # At the beginning only Tabriz is unlocked; every other city remains locked.
+  # Only Tabriz is available at the start; all other cities are locked.
   var unlocked=c.n=="تبریز"
-  var visible_slots=1 if not unlocked else 1
-  for si in range(visible_slots):
-   var k=_key(ci,si);var p=_city_point(ci,si)
-   if stations.has(k):
-    draw_circle(p,14*scale_factor,STATION)
-    draw_circle(p,5*scale_factor,Color("#493719"))
-   elif unlocked:
-    draw_circle(p,12*scale_factor,Color("#f3f5f2"))
-    draw_arc(p,16*scale_factor,0,TAU,28,BORDER,2.5*scale_factor,true)
-   else:
-    draw_circle(p,10*scale_factor,Color("#8297a9"))
-    draw_arc(p,14*scale_factor,0,TAU,24,Color("#d3dee6"),2*scale_factor,true)
-    draw_string(ui_font,p+Vector2(-5,5)*scale_factor,"×",HORIZONTAL_ALIGNMENT_CENTER,-1,15*scale_factor,Color("#f5f1e7"))
-  draw_string(ui_font,_city_point(ci,0)+Vector2(12,-14)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,17*scale_factor,TEXT if unlocked else Color("#899aa5"))
+  var p=_city_point(ci,0)
+  var k=_key(ci,0)
+  if stations.has(k):
+   _draw_station_icon(p,true)
+  elif unlocked:
+   draw_circle(p,15*scale_factor,Color("#fffdf2"))
+   draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
+   _draw_station_icon(p,true)
+  else:
+   # Small lock markers keep the map readable.
+   draw_circle(p,7*scale_factor,Color("#f4f2e8"))
+   draw_arc(p,8.5*scale_factor,0,TAU,20,Color("#8499a5"),1.8*scale_factor,true)
+   draw_string(ui_font,p+Vector2(-3.5,4)*scale_factor,"×",HORIZONTAL_ALIGNMENT_CENTER,-1,10*scale_factor,Color("#718894"))
+  if unlocked:
+   draw_string(ui_font,p+Vector2(13,-15)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
 func _draw_buses():
  for bus in buses:
   var ri=int(bus.route)
