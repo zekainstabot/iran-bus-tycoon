@@ -23,6 +23,13 @@ var drag_active=false
 var ui_font:Font
 var scale_factor=1.0
 var map_rect=Rect2()
+var map_zoom=1.0
+var map_pan=Vector2.ZERO
+var map_pan_active=false
+var map_pan_start=Vector2.ZERO
+var map_pan_origin=Vector2.ZERO
+var zoom_in_rect=Rect2()
+var zoom_out_rect=Rect2()
 var bounds=Rect2(44.0,25.0,20.0,15.0)
 var bus_button_rect=Rect2()
 var upgrade_button_rect=Rect2()
@@ -139,13 +146,16 @@ func _update_layout():
  bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
+ zoom_in_rect=Rect2(s.x*.83,s.y*.61,s.x*.105,s.y*.055)
+ zoom_out_rect=Rect2(s.x*.83,s.y*.675,s.x*.105,s.y*.055)
  route_tab_rect=Rect2(s.x*.225,s.y*.898,s.x*.18,s.y*.058)
 func _map_xy(lon,lat):
  var x_norm=(lon-bounds.position.x)/bounds.size.x
  var min_y=_mercator_y(bounds.position.y)
  var max_y=_mercator_y(bounds.position.y+bounds.size.y)
  var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
- return map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
+ var base=map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
+ return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
 func _city_point(ci,si=0):
  var c=city_defs[ci];var offsets=[Vector2(-16,-9),Vector2(0,0),Vector2(16,9),Vector2(-9,17),Vector2(9,-17),Vector2(0,24)]
  return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
@@ -183,7 +193,7 @@ func _draw():
   if drag_target_key!="" and not _can_connect_provinces(drag_from,drag_target_key):label="این دو استان همسایه نیستند"
   elif cost>money:label="پول کافی نیست  •  "+label
   draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
-func _header(s):
+func _draw_zoom_controls():\n var s=get_viewport_rect().size\n for pair in [[zoom_in_rect,"+"],[zoom_out_rect,"−"]]:\n  draw_rect(pair[0],Color("#294f68"),true,9*scale_factor)\n  draw_rect(pair[0],Color("#ffffff"),false,9*scale_factor,2*scale_factor)\n  draw_string(ui_font,pair[0].position+Vector2(0,pair[0].size.y*.70),pair[1],HORIZONTAL_ALIGNMENT_CENTER,pair[0].size.x,27*scale_factor,Color("#ffffff"))\n\nfunc _header(s):
  # Compact economy HUD inspired by the reference game.
  var y=s.y*.035
  var gap=s.x*.012
@@ -534,7 +544,7 @@ func _start(pos):
    if _city_has_station(ci):selected_city=ci
    queue_redraw()
   return
- var hit=_nearest(pos,27*scale_factor);if hit=="":return
+ var hit=_nearest(pos,27*scale_factor);if hit=="":\n  if map_panel_contains(pos):map_pan_active=true;map_pan_start=pos;map_pan_origin=map_pan\n  return
  var hit_city=int(hit.split(":")[0])
  if city_defs[hit_city].n!="تبریز" or int(hit.split(":")[1])!=0:
   queue_redraw()
@@ -597,3 +607,4 @@ func _money(v):
   if i>0 and (raw.length()-i)%3==0:out+=","
   out+=raw[i]
  return out
+\nfunc map_panel_contains(pos:Vector2)->bool:\n return map_rect.grow(10*scale_factor).has_point(pos)\n
