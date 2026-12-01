@@ -31,8 +31,6 @@ var map_pan_origin=Vector2.ZERO
 var touch_points={}
 var pinch_active=false
 var pinch_distance=0.0
-var zoom_in_rect=Rect2()
-var zoom_out_rect=Rect2()
 var bounds=Rect2(44.0,25.0,20.0,15.0)
 var bus_button_rect=Rect2()
 var upgrade_button_rect=Rect2()
@@ -149,8 +147,6 @@ func _update_layout():
  bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
- zoom_in_rect=Rect2(s.x*.83,s.y*.61,s.x*.105,s.y*.055)
- zoom_out_rect=Rect2(s.x*.83,s.y*.675,s.x*.105,s.y*.055)
  route_tab_rect=Rect2(s.x*.225,s.y*.898,s.x*.18,s.y*.058)
 func _map_xy(lon,lat):
  var x_norm=(lon-bounds.position.x)/bounds.size.x
@@ -183,7 +179,6 @@ func _draw():
   _draw_buses()
  _draw_upgrade_panel(s)
  _footer(s)
- _draw_zoom_controls()
  if drag_active:
   var a=_pos_key(drag_from)
   var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
@@ -197,13 +192,6 @@ func _draw():
   if drag_target_key!="" and not _can_connect_provinces(drag_from,drag_target_key):label="این دو استان همسایه نیستند"
   elif cost>money:label="پول کافی نیست  •  "+label
   draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
-func _draw_zoom_controls():
- var s=get_viewport_rect().size
- for pair in [[zoom_in_rect,"+"],[zoom_out_rect,"−"]]:
-  draw_rect(pair[0],Color("#294f68"),true,9*scale_factor)
-  draw_rect(pair[0],Color("#ffffff"),false,9*scale_factor,2*scale_factor)
-  draw_string(ui_font,pair[0].position+Vector2(0,pair[0].size.y*.70),pair[1],HORIZONTAL_ALIGNMENT_CENTER,pair[0].size.x,27*scale_factor,Color("#ffffff"))
-
 func _header(s):
  # Compact economy HUD inspired by the reference game.
  var y=s.y*.035
