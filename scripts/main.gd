@@ -182,7 +182,7 @@ func _pill(rect:Rect2,label:String,tint:Color):
  draw_string(ui_font,rect.position+Vector2(42*scale_factor,rect.size.y*.66),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-45*scale_factor,18*scale_factor,Color("#53697b"))
 func _draw_provinces():
  for p in provinces:
-  var active=p.english=="East Azerbaijan" or p.name.replace("‌","").replace("‎","").contains("آذربایجان شرقی")
+  var active=p.english=="East Azerbaijan"
   for ring in p.rings:
    var poly=PackedVector2Array()
    for xy in ring:poly.append(_map_xy(xy[0],xy[1]))
