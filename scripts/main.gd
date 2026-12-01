@@ -147,6 +147,9 @@ func _draw():
   draw_string(ui_font,Vector2(s.x*.09,s.y*.36),"خطای داده نقشه در گزارش بازی ثبت شده است",HORIZONTAL_ALIGNMENT_LEFT,s.x*.82,17*scale_factor,Color("#713e3e"))
   draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
  else:
+  var map_panel=map_rect.grow(7*scale_factor)
+  draw_rect(map_panel,Color("#f5f1e7"),true,12*scale_factor)
+  draw_rect(map_panel,Color("#526775"),false,12*scale_factor,2.0*scale_factor)
   _draw_provinces()
   _draw_roads()
   _draw_city_nodes()
@@ -188,7 +191,7 @@ func _draw_provinces():
    for xy in ring:poly.append(_map_xy(xy[0],xy[1]))
    if poly.size()<3:continue
    draw_colored_polygon(poly,ACTIVE if active else LOCKED)
-   for i in range(poly.size()):draw_line(poly[i],poly[(i+1)%poly.size()],BORDER,1.5*scale_factor)
+   for i in range(poly.size()):draw_line(poly[i],poly[(i+1)%poly.size()],BORDER,2.8*scale_factor)
 func _draw_roads():
  for r in roads:
   var a=_pos_key(r.a)
