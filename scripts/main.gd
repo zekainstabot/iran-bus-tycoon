@@ -202,16 +202,32 @@ func _draw_provinces():
     poly.remove_at(poly.size()-1)
    if poly.size()<3:
     continue
-   # Province borders are often concave; triangulate before filling.
-   var triangles=Geometry2D.triangulate_polygon(poly)
-   if triangles.size()>=3:
-    for ti in range(0,triangles.size()-2,3):
-     var tri=PackedVector2Array([poly[triangles[ti]],poly[triangles[ti+1]],poly[triangles[ti+2]]])
-     draw_colored_polygon(tri,fill)
-   # Always retain the complete outline, even if a malformed ring cannot triangulate.
+   # Scanline fill avoids triangulation failures on complex/concave borders.
+   _fill_polygon_scanlines(poly,fill)
    var outline=poly.duplicate()
    outline.append(poly[0])
    draw_polyline(outline,BORDER,2.8*scale_factor,true)
+
+func _fill_polygon_scanlines(poly:PackedVector2Array,fill:Color):
+ var min_y=poly[0].y
+ var max_y=poly[0].y
+ for pt in poly:
+  min_y=minf(min_y,pt.y)
+  max_y=maxf(max_y,pt.y)
+ var step=maxf(2.0,3.0*scale_factor)
+ var y=min_y
+ while y<=max_y:
+  var xs=PackedFloat32Array()
+  for i in range(poly.size()):
+   var a=poly[i]
+   var b=poly[(i+1)%poly.size()]
+   if (a.y<=y and b.y>y) or (b.y<=y and a.y>y):
+    var x=a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y)
+    xs.append(x)
+  xs.sort()
+  for k in range(0,xs.size()-1,2):
+   draw_line(Vector2(xs[k],y),Vector2(xs[k+1],y),fill,step+1.0,true)
+  y+=step
 func _draw_roads():
  for r in roads:
   var a=_pos_key(r.a)
