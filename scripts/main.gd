@@ -28,6 +28,9 @@ var map_pan=Vector2.ZERO
 var map_pan_active=false
 var map_pan_start=Vector2.ZERO
 var map_pan_origin=Vector2.ZERO
+var touch_points={}
+var pinch_active=false
+var pinch_distance=0.0
 var zoom_in_rect=Rect2()
 var zoom_out_rect=Rect2()
 var bounds=Rect2(44.0,25.0,20.0,15.0)
@@ -524,18 +527,63 @@ func _footer(s):
 func _input(e):
  if e is InputEventScreenTouch:
   if e.pressed:
-   _start(e.position)
+   touch_points[e.index]=e.position
+   if touch_points.size()>=2:
+    _begin_pinch()
+   else:
+    _start(e.position)
   else:
-   _end(e.position)
+   touch_points.erase(e.index)
+   if pinch_active:
+    pinch_active=false
+    pinch_distance=0.0
+    map_pan_active=false
+    drag_active=false
+    drag_from=""
+    drag_target_key=""
+   else:
+    _end(e.position)
+ elif e is InputEventScreenDrag:
+  if touch_points.has(e.index):
+   touch_points[e.index]=e.position
+  if touch_points.size()>=2:
+   _update_pinch()
+  else:
+   _move(e.position)
  elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
   if e.pressed:
    _start(e.position)
   else:
    _end(e.position)
- elif e is InputEventScreenDrag:
-  _move(e.position)
  elif e is InputEventMouseMotion and drag_active:
   _move(e.position)
+
+func _begin_pinch():
+ var points=touch_points.values()
+ var center=(points[0]+points[1])*0.5
+ if not map_panel_contains(center):
+  pinch_active=false
+  return
+ pinch_active=true
+ drag_active=false
+ drag_from=""
+ drag_target_key=""
+ map_pan_active=false
+ pinch_distance=max(1.0,points[0].distance_to(points[1]))
+ queue_redraw()
+
+func _update_pinch():
+ if not pinch_active or touch_points.size()<2:return
+ var points=touch_points.values()
+ var center=(points[0]+points[1])*0.5
+ var distance=max(1.0,points[0].distance_to(points[1]))
+ var old_zoom=map_zoom
+ var new_zoom=clampf(old_zoom*distance/max(1.0,pinch_distance),1.0,4.0)
+ var anchor=map_rect.get_center()+(center-map_rect.get_center()-map_pan)/old_zoom
+ map_zoom=new_zoom
+ map_pan=center-map_rect.get_center()-(anchor-map_rect.get_center())*map_zoom
+ pinch_distance=distance
+ queue_redraw()
 func _start(pos):
  if upgrade_tab_rect.has_point(pos):
   upgrade_mode=not upgrade_mode
