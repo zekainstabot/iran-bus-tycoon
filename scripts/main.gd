@@ -246,13 +246,22 @@ func _draw_roads():
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
   var c=city_defs[ci]
-  var unlocked=c.province=="آذربایجان شرقی"
-  for si in range(c.slots):
+  # At the beginning only Tabriz is unlocked; every other city remains locked.
+  var unlocked=c.n=="تبریز"
+  var visible_slots=1 if not unlocked else 1
+  for si in range(visible_slots):
    var k=_key(ci,si);var p=_city_point(ci,si)
-   if stations.has(k):draw_circle(p,14*scale_factor,STATION);draw_circle(p,5*scale_factor,Color("#493719"))
-   elif unlocked:draw_circle(p,10*scale_factor,Color("#f3f5f2"));draw_arc(p,14*scale_factor,0,TAU,24,BORDER,2*scale_factor,true)
-   else:draw_circle(p,9*scale_factor,Color("#8297a9"));draw_arc(p,13*scale_factor,0,TAU,24,Color("#d3dee6"),2*scale_factor,true)
-  draw_string(ui_font,_city_point(ci,0)+Vector2(12,-14)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,17*scale_factor,TEXT if unlocked else Color("#d0dbe4"))
+   if stations.has(k):
+    draw_circle(p,14*scale_factor,STATION)
+    draw_circle(p,5*scale_factor,Color("#493719"))
+   elif unlocked:
+    draw_circle(p,12*scale_factor,Color("#f3f5f2"))
+    draw_arc(p,16*scale_factor,0,TAU,28,BORDER,2.5*scale_factor,true)
+   else:
+    draw_circle(p,10*scale_factor,Color("#8297a9"))
+    draw_arc(p,14*scale_factor,0,TAU,24,Color("#d3dee6"),2*scale_factor,true)
+    draw_string(ui_font,p+Vector2(-5,5)*scale_factor,"×",HORIZONTAL_ALIGNMENT_CENTER,-1,15*scale_factor,Color("#f5f1e7"))
+  draw_string(ui_font,_city_point(ci,0)+Vector2(12,-14)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,17*scale_factor,TEXT if unlocked else Color("#899aa5"))
 func _draw_buses():
  for bus in buses:
   var ri=int(bus.route)
@@ -488,7 +497,7 @@ func _start(pos):
   return
  var hit=_nearest(pos,27*scale_factor);if hit=="":return
  var hit_city=int(hit.split(":")[0])
- if city_defs[hit_city].province!="آذربایجان شرقی":
+ if city_defs[hit_city].n!="تبریز" or int(hit.split(":")[1])!=0:
   queue_redraw()
   return
  if not stations.has(hit):
