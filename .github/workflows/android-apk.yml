@@ -28,19 +28,17 @@ jobs:
             cp -a /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
           fi
 
-      - name: Configure shared Android release signing key
+      - name: Configure Android signing key when secrets are available
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -eu
-          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing secret: ANDROID_KEYSTORE_BASE64"; exit 1)
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing secret: ANDROID_KEYSTORE_PASSWORD"; exit 1)
-          test -n "$ANDROID_KEY_ALIAS" || (echo "Missing secret: ANDROID_KEY_ALIAS"; exit 1)
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/zeka-release.keystore
-          test -s /tmp/zeka-release.keystore
-          python3 - <<'PY'
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/zeka-release.keystore
+            test -s /tmp/zeka-release.keystore
+            python3 - <<'PY'
           from pathlib import Path
           import os
           p = Path("export_presets.cfg")
@@ -50,6 +48,17 @@ jobs:
           s += 'keystore/release_password="' + os.environ["ANDROID_KEYSTORE_PASSWORD"].replace('"', '') + '"\n'
           p.write_text(s)
           PY
+          else
+            echo "Shared release signing secrets are unavailable; exporting a debug-signed test APK."
+            keytool -genkeypair -v -keystore /tmp/zeka-debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            python3 - <<'PY'
+          from pathlib import Path
+          p = Path("export_presets.cfg")
+          s = p.read_text()
+          s += '\nkeystore/debug="/tmp/zeka-debug.keystore"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\n'
+          p.write_text(s)
+          PY
+          fi
 
       - name: Verify project and Android export preset
         run: |
