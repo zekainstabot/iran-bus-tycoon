@@ -331,11 +331,9 @@ func _draw_city_nodes():
    draw_circle(p,15*scale_factor,Color("#fffdf2"))
    draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
    _draw_station_icon(p,true)
-  else:
-   # Small lock markers keep the map readable.
-   draw_circle(p,7*scale_factor,Color("#f4f2e8"))
-   draw_arc(p,8.5*scale_factor,0,TAU,20,Color("#8499a5"),1.8*scale_factor,true)
-   draw_string(ui_font,p+Vector2(-3.5,4)*scale_factor,"×",HORIZONTAL_ALIGNMENT_CENTER,-1,10*scale_factor,Color("#718894"))
+  elif unlocked:
+   # Only unlocked cities are visible on the map; locked provinces stay clean.
+   pass
   if unlocked:
    draw_string(ui_font,p+Vector2(13,-15)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
 func _draw_buses():
