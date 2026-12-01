@@ -135,13 +135,13 @@ func _pill(rect:Rect2,label:String,tint:Color):
  draw_string(ui_font,rect.position+Vector2(42*scale_factor,rect.size.y*.66),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-45*scale_factor,18*scale_factor,Color("#53697b"))
 func _draw_provinces():
  for p in provinces:
-  var active=p.english in ["East Azerbaijan","Ardabil","West Azerbaijan","Zanjan","Gilan","Qazvin","Kurdistan","Hamadan","Tehran","Alborz","Mazandaran","Golestan","Semnan","North Khorasan","Razavi Khorasan","South Khorasan","Kerman","Yazd","Isfahan","Fars","Bushehr","Hormozgan","Sistan and Baluchestan","Qom","Markazi","Chaharmahal and Bakhtiari","Kohgiluyeh and Boyer-Ahmad","Khuzestan","Lorestan","Ilam","Kermanshah"] or p.name.contains("آذربایجان شرقی") or p.name.contains("اردبیل") or p.name.contains("آذربایجان غربی") or p.name.contains("زنجان") or p.name.contains("گيلان") or p.name.contains("قزوین") or p.name.contains("کردستان") or p.name.contains("همدان") or p.name.contains("تهران") or p.name.contains("البرز") or p.name.contains("مازندران") or p.name.contains("گلستان") or p.name.contains("سمنان") or p.name.contains("خراسان شمالی") or p.name.contains("خراسان رضوی") or p.name.contains("خراسان جنوبی") or p.name.contains("کرمان") or p.name.contains("یزد") or p.name.contains("اصفهان") or p.name.contains("فارس") or p.name.contains("بوشهر") or p.name.contains("هرمزگان") or p.name.contains("سیستان و بلوچستان") or p.name.contains("قم") or p.name.contains("مرکزی") or p.name.contains("چهارمحال و بختیاری") or p.name.contains("کهگیلویه و بویر احمد") or p.name.contains("خوزستان") or p.name.contains("لرستان") or p.name.contains("ایلام") or p.name.contains("کرمانشاه")
+  var active=p.english=="East Azerbaijan" or p.name.replace("‌","").replace("‎","").contains("آذربایجان شرقی")
   for ring in p.rings:
    var poly=PackedVector2Array()
    for xy in ring:poly.append(_map_xy(xy[0],xy[1]))
    if poly.size()<3:continue
    draw_colored_polygon(poly,ACTIVE if active else LOCKED)
-   for i in range(poly.size()):draw_line(poly[i],poly[(i+1)%poly.size()],BORDER,1.5*scale_factor,true)
+   for i in range(poly.size()):draw_line(poly[i],poly[(i+1)%poly.size()],BORDER,1.5*scale_factor)
 func _draw_roads():
  for r in roads:
   var a=_pos_key(r.a)
@@ -160,11 +160,13 @@ func _draw_roads():
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
   var c=city_defs[ci]
+  var unlocked=c.province=="آذربایجان شرقی"
   for si in range(c.slots):
    var k=_key(ci,si);var p=_city_point(ci,si)
    if stations.has(k):draw_circle(p,14*scale_factor,STATION);draw_circle(p,5*scale_factor,Color("#493719"))
-   else:draw_circle(p,10*scale_factor,Color("#f3f5f2"));draw_arc(p,14*scale_factor,0,TAU,24,BORDER,2*scale_factor,true)
-  draw_string(ui_font,_city_point(ci,0)+Vector2(12,-14)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,17*scale_factor,TEXT)
+   elif unlocked:draw_circle(p,10*scale_factor,Color("#f3f5f2"));draw_arc(p,14*scale_factor,0,TAU,24,BORDER,2*scale_factor,true)
+   else:draw_circle(p,9*scale_factor,Color("#8297a9"));draw_arc(p,13*scale_factor,0,TAU,24,Color("#d3dee6"),2*scale_factor,true)
+  draw_string(ui_font,_city_point(ci,0)+Vector2(12,-14)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,17*scale_factor,TEXT if unlocked else Color("#d0dbe4"))
 func _draw_buses():
  for bus in buses:
   var ri=int(bus.route)
@@ -399,6 +401,10 @@ func _start(pos):
    queue_redraw()
   return
  var hit=_nearest(pos,27*scale_factor);if hit=="":return
+ var hit_city=int(hit.split(":")[0])
+ if city_defs[hit_city].province!="آذربایجان شرقی":
+  queue_redraw()
+  return
  if not stations.has(hit):
   if money>=station_cost:money-=station_cost;stations[hit]=true
   queue_redraw();return
