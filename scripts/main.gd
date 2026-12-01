@@ -261,12 +261,16 @@ func _draw_provinces():
    draw_polyline(outline,BORDER,1.5*scale_factor,true)
 
 func _fill_polygon_scanlines(poly:PackedVector2Array,fill:Color):
- var min_y=poly[0].y
- var max_y=poly[0].y
+ # Keep fill work bounded to the visible map and use wider scan bands.
+ # The previous 1px scanline generated thousands of draw calls on every pinch frame.
+ var min_y=maxf(map_rect.position.y,poly[0].y)
+ var max_y=minf(map_rect.end.y,poly[0].y)
  for pt in poly:
-  min_y=minf(min_y,pt.y)
-  max_y=maxf(max_y,pt.y)
- var step=1.0
+  min_y=maxf(map_rect.position.y,minf(min_y,pt.y))
+  max_y=minf(map_rect.end.y,maxf(max_y,pt.y))
+ if max_y<min_y:
+  return
+ var step=3.0
  var y=min_y
  while y<=max_y:
   var xs=PackedFloat32Array()
@@ -274,11 +278,10 @@ func _fill_polygon_scanlines(poly:PackedVector2Array,fill:Color):
    var a=poly[i]
    var b=poly[(i+1)%poly.size()]
    if (a.y<=y and b.y>y) or (b.y<=y and a.y>y):
-    var x=a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y)
-    xs.append(x)
+    xs.append(a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y))
   xs.sort()
   for k in range(0,xs.size()-1,2):
-   draw_line(Vector2(xs[k],y),Vector2(xs[k+1],y),fill,step+1.0,true)
+   draw_line(Vector2(xs[k],y),Vector2(xs[k+1],y),fill,step+1.2,true)
   y+=step
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
