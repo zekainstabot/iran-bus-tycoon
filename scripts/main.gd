@@ -184,19 +184,41 @@ func _draw():
   elif cost>money:label="پول کافی نیست  •  "+label
   draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
 func _header(s):
+ # Compact economy HUD inspired by the reference game.
  var y=s.y*.035
- _pill(Rect2(s.x*.035,y,s.x*.25,s.y*.052),"$ "+_money(money),Color("#e7a72e"))
- _pill(Rect2(s.x*.30,y,s.x*.18,s.y*.052),"◆ "+str(gems),Color("#a95be0"))
- _pill(Rect2(s.x*.495,y,s.x*.18,s.y*.052),"▣ "+str(buses.size()),Color("#2799bc"))
- _pill(Rect2(s.x*.69,y,s.x*.25,s.y*.052),"KEY "+str(keys),Color("#d38c37"))
- draw_rect(Rect2(s.x*.04,s.y*.105,s.x*.30,s.y*.065),Color("#f1f5f8"),true,10*scale_factor)
- draw_string(ui_font,Vector2(s.x*.065,s.y*.148),"LEVEL  "+str(level),HORIZONTAL_ALIGNMENT_LEFT,-1,22*scale_factor,Color("#4c6f8d"))
- draw_rect(Rect2(s.x*.39,s.y*.105,s.x*.56,s.y*.065),Color("#d7e4f0"),true,10*scale_factor)
- draw_string(ui_font,Vector2(s.x*.42,s.y*.148),"IRAN MAP  •  شرق و جنوب‌شرق ایران  •  ۳۱ استان",HORIZONTAL_ALIGNMENT_LEFT,-1,18*scale_factor,Color("#47799b"))
-func _pill(rect:Rect2,label:String,tint:Color):
- draw_rect(rect,Color("#f6f7f8"),true,9*scale_factor)
- draw_circle(rect.position+Vector2(20,rect.size.y*.5)*scale_factor,15*scale_factor,tint)
- draw_string(ui_font,rect.position+Vector2(42*scale_factor,rect.size.y*.66),label,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-45*scale_factor,18*scale_factor,Color("#53697b"))
+ var gap=s.x*.012
+ var left=s.x*.025
+ var total=s.x*.95
+ var widths=[.27,.20,.20,.25]
+ var labels=["$ "+_money(money),"◆ "+str(gems),"▣ "+str(buses.size()),"KEY "+str(keys)]
+ var tints=[Color("#e8a82f"),Color("#a85bd9"),Color("#279cbd"),Color("#d58b35")]
+ var x=left
+ for i in range(4):
+  var w=total*widths[i]
+  var rect=Rect2(x,y,w,s.y*.052)
+  draw_rect(Rect2(rect.position+Vector2(0,3)*scale_factor,rect.size),Color("#8b9ba0",0.30),true,10*scale_factor)
+  draw_rect(rect,Color("#fffdf8"),true,10*scale_factor)
+  draw_circle(rect.position+Vector2(19*scale_factor,rect.size.y*.5),14*scale_factor,tints[i])
+  draw_string(ui_font,rect.position+Vector2(39*scale_factor,rect.size.y*.66),labels[i],HORIZONTAL_ALIGNMENT_LEFT,w-45*scale_factor,18*scale_factor,Color("#405d70"))
+  if i<3:
+   var plus=Rect2(x+w-2*scale_factor,y+2*scale_factor,27*scale_factor,s.y*.048)
+   draw_rect(plus,Color("#79c84d"),true,6*scale_factor)
+   draw_string(ui_font,plus.position+Vector2(4*scale_factor,plus.size.y*.70),"+",HORIZONTAL_ALIGNMENT_CENTER,plus.size.x-8*scale_factor,23*scale_factor,Color("#ffffff"))
+  x+=w+gap
+ var level_rect=Rect2(s.x*.035,s.y*.105,s.x*.29,s.y*.065)
+ draw_rect(level_rect,Color("#7f9eae",0.25),true,10*scale_factor)
+ draw_rect(level_rect.grow(-2*scale_factor),Color("#f8fbfc"),true,9*scale_factor)
+ draw_circle(Vector2(level_rect.position.x+25*scale_factor,level_rect.position.y+level_rect.size.y*.5),21*scale_factor,Color("#338fc2"))
+ draw_string(ui_font,Vector2(level_rect.position.x+9*scale_factor,level_rect.position.y+level_rect.size.y*.67),str(level),HORIZONTAL_ALIGNMENT_CENTER,32*scale_factor,22*scale_factor,Color("#ffffff"))
+ draw_string(ui_font,Vector2(level_rect.position.x+53*scale_factor,level_rect.position.y+level_rect.size.y*.46),"LEVEL",HORIZONTAL_ALIGNMENT_LEFT,-1,19*scale_factor,Color("#536b7d"))
+ var bar=Rect2(level_rect.position+Vector2(53,level_rect.size.y*.60)*scale_factor,Vector2(level_rect.size.x-62*scale_factor,7*scale_factor))
+ draw_rect(bar,Color("#d5e0e6"),true,4*scale_factor)
+ draw_rect(Rect2(bar.position,Vector2(bar.size.x*.42,bar.size.y)),Color("#4aa8d8"),true,4*scale_factor)
+ var info=Rect2(s.x*.39,s.y*.105,s.x*.575,s.y*.065)
+ draw_rect(info,Color("#8b9ba0",0.22),true,10*scale_factor)
+ draw_rect(info.grow(-2*scale_factor),Color("#d7e6f4"),true,9*scale_factor)
+ draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.43),"IRAN • WORLD MAP",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,17*scale_factor,Color("#668ba6"))
+ draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.78),"مرحله "+str(level)+"  •  "+str(provinces.size())+" استان",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,19*scale_factor,Color("#315f82"))
 func _draw_provinces():
  for p in provinces:
   var active=p.english=="East Azerbaijan"
