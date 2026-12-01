@@ -1,5 +1,5 @@
 extends Node2D
-const BG=Color("#83d8ed");const LOCKED=Color("#93aec9");const ACTIVE=Color("#c4dc91");const BORDER=Color("#839cb2");const ROAD=Color("#ffffff");const PREVIEW=Color("#62d49a");const BAD=Color("#ef5555");const STATION=Color("#f0bd55");const TEXT=Color("#f4f4ef");const MUTED=Color("#aab8bd")
+const BG=Color("#dce8e8");const LOCKED=Color("#d8c7a8");const ACTIVE=Color("#78b96f");const BORDER=Color("#526775");const ROAD=Color("#ffffff");const PREVIEW=Color("#62d49a");const BAD=Color("#ef5555");const STATION=Color("#f0bd55");const TEXT=Color("#f4f4ef");const MUTED=Color("#aab8bd")
 var provinces=[];var stations={}
 var roads:Array[Dictionary]=[]
 var buses:Array[Dictionary]=[]
