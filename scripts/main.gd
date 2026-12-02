@@ -554,7 +554,7 @@ func _input(e):
    _start(e.position)
   else:
    _end(e.position)
- elif e is InputEventMouseMotion and drag_active:
+ elif e is InputEventMouseMotion and (drag_active or map_pan_active):
   _move(e.position)
 
 func _begin_pinch():
@@ -611,12 +611,20 @@ func _start(pos):
   queue_redraw();return
  drag_from=hit;drag_to=pos;drag_active=true;queue_redraw()
 func _move(pos):
+ if map_pan_active:
+  map_pan=map_pan_origin+(pos-map_pan_start)
+  queue_redraw()
+  return
  if not drag_active:return
  drag_to=pos
  drag_target_key=_nearest(pos,34*scale_factor)
  if drag_target_key==drag_from:drag_target_key=""
  queue_redraw()
 func _end(pos):
+ if map_pan_active:
+  map_pan_active=false
+  queue_redraw()
+  return
  if not drag_active:return
  var target=_nearest(pos,34*scale_factor)
  if target!="" and target!=drag_from and stations.has(target) and _can_connect_provinces(drag_from,target) and not _exists(drag_from,target):
