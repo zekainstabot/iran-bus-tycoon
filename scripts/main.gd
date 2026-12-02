@@ -389,6 +389,7 @@ func _draw():
   draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
  else:
   draw_string(ui_font,Vector2(s.x*.07,s.y*.19),"نقشه تقسیمات استانی ایران  •  ۳۱ استان",HORIZONTAL_ALIGNMENT_CENTER,s.x*.86,20*scale_factor,Color("#294d60"))
+  draw_string(ui_font,Vector2(s.x*.07,s.y*.215),"Map data: © OpenStreetMap contributors • ODbL 1.0",HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,11*scale_factor,Color("#536b77"))
   _draw_provinces()
   _draw_roads()
   _draw_city_nodes()
