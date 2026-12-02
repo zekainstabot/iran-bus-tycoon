@@ -983,6 +983,20 @@ func _start(pos):
   queue_redraw()
   return
  if route_mode:
+  if upgrade_tab_rect.has_point(pos):
+   route_mode=false
+   upgrade_mode=true
+   fleet_mode=false
+   selected_city=-1
+   queue_redraw()
+   return
+  if fleet_tab_rect.has_point(pos):
+   route_mode=false
+   fleet_mode=true
+   upgrade_mode=false
+   selected_bus=clampi(selected_bus,0,max(0,buses.size()-1))
+   queue_redraw()
+   return
   for route_i in range(min(routes.size(),route_row_rects.size())):
    if route_row_rects[route_i].has_point(pos):
     selected_route=route_i
