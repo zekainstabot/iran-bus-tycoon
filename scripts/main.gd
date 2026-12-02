@@ -983,10 +983,20 @@ func _draw_fleet_panel(s):
   var slot=fleet_slot_rects[slot_i]
   var vehicle=buses[bus_index]
   var active=bus_index==selected_bus
-  draw_rect(slot,Color("#c8e0e8") if active else Color("#dce7eb"),true,5*scale_factor)
-  draw_rect(slot,Color("#398c9a") if active else Color("#879ba4"),false,2*scale_factor)
+  var valid_drop=fleet_drag_active and bus_index!=fleet_drag_index and fleet_drag_index>=0 and fleet_drag_index<buses.size() and _bus_can_merge(buses[fleet_drag_index],vehicle)
+  var slot_fill=Color("#b7e0cf") if valid_drop else (Color("#c8e0e8") if active else Color("#dce7eb"))
+  var slot_edge=Color("#27836c") if valid_drop else (Color("#398c9a") if active else Color("#879ba4"))
+  draw_rect(slot,slot_fill,true,5*scale_factor)
+  draw_rect(slot,slot_edge,false,3*scale_factor if valid_drop else 2*scale_factor)
   var slot_text="اتوبوس %d  •  سطح %d"%(bus_index+1,int(vehicle.get("level",1)))
+  if valid_drop:
+   slot_text+="  •  رها کن"
   draw_string(ui_font,slot.position+Vector2(2,slot.size.y*.72),slot_text,HORIZONTAL_ALIGNMENT_CENTER,slot.size.x-4,12*scale_factor,Color("#365b75"))
+ if fleet_drag_active and fleet_drag_index>=0 and fleet_drag_index<buses.size():
+  var drag_label="اتوبوس %d • سطح %d"%[fleet_drag_index+1,int(buses[fleet_drag_index].get("level",1))]
+  var drag_rect=Rect2(fleet_drag_pos+Vector2(10,10)*scale_factor,Vector2(s.x*.22,s.y*.038))
+  draw_rect(drag_rect,Color("#365b75"),true,6*scale_factor)
+  draw_string(ui_font,drag_rect.position+Vector2(4,drag_rect.size.y*.70),drag_label,HORIZONTAL_ALIGNMENT_CENTER,drag_rect.size.x-8,12*scale_factor,TEXT)
  var bus=buses[selected_bus]
  var bus_level=int(bus.get("level",1))
  var route_name="بدون خط"
