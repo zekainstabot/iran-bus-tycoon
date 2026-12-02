@@ -146,6 +146,12 @@ func _run_save_load_test():
  assert(source._station_level("0:0")==old_station_level+1,"station upgrade did not increase its level")
  assert(source.money==10000-3600,"station upgrade did not deduct the correct cost")
 
+ # Offline income is based on the saved real earning rate and is capped at eight hours.
+ assert(source._calculate_offline_income(1000,2.0,4600)==7200,"one-hour offline income was calculated incorrectly")
+ assert(source._calculate_offline_income(1000,2.0,1000+36000)==57600,"offline income exceeded the eight-hour cap")
+ assert(source._calculate_offline_income(2000,2.0,1000)==0,"future save timestamp produced offline income")
+ assert(source._calculate_offline_income(1000,0.0,4600)==0,"zero earning rate produced offline income")
+
  # Route performance reporting: completed round trips and average revenue.
  var performance_route={"revenue":12000,"passengers_delivered":30}
  source._record_route_trip(performance_route)
