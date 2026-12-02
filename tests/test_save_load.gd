@@ -202,6 +202,23 @@ func _run_save_load_test():
  source.buses[1].route=1
  assert(source._find_merge_target(0)==-1,"bus assigned to another route was allowed to merge")
 
+ # The fleet merge board uses an explicit drag target; verify that its
+ # target-based merge path enforces the same safe eligibility rules.
+ source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"]}]
+ source.buses=[
+  {"route":0,"level":1,"segment":0,"t":0.0,"onboard":[],"trips":2,"revenue":300,"passengers_delivered":4},
+  {"route":0,"level":1,"segment":0,"t":0.0,"onboard":[],"trips":5,"revenue":700,"passengers_delivered":8}
+ ]
+ assert(source._merge_bus_pair(0,1),"drag-target merge rejected two eligible vehicles")
+ assert(source.buses.size()==1 and int(source.buses[0].level)==2,"drag-target merge did not upgrade the vehicle")
+ assert(int(source.buses[0].trips)==7 and int(source.buses[0].revenue)==1000 and int(source.buses[0].passengers_delivered)==12,"drag-target merge did not combine vehicle statistics")
+ source.buses=[
+  {"route":0,"level":1,"segment":0,"t":0.0,"onboard":[]},
+  {"route":0,"level":2,"segment":0,"t":0.0,"onboard":[]}
+ ]
+ assert(not source._merge_bus_pair(0,1),"drag-target merge accepted vehicles of different levels")
+ assert(source.buses.size()==2,"rejected drag-target merge changed the fleet")
+
  print("STATION_PROGRESSION_TEST_OK")
  print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
