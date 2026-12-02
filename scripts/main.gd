@@ -168,7 +168,7 @@ func _notification(what):
  if what==NOTIFICATION_WM_SIZE_CHANGED:
   _update_layout()
   queue_redraw()
- elif what==NOTIFICATION_WM_CLOSE_REQUEST or what==NOTIFICATION_PREDELETE:
+ elif what==NOTIFICATION_WM_CLOSE_REQUEST or what==NOTIFICATION_PREDELETE or what==NOTIFICATION_APPLICATION_PAUSED:
   _save_game()
 func _mark_save_dirty():
  save_dirty=true
@@ -550,6 +550,7 @@ func _add_experience(amount:int):
 
 func _generate_passengers():
  # Passengers travel between individual built terminals, not merely between city names.
+ _mark_save_dirty()
  var built_stations=stations.keys()
  for origin_key in built_stations:
   if not station_passengers.has(origin_key):
