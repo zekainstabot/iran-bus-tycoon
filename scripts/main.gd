@@ -1413,6 +1413,11 @@ func _start(pos):
    _mark_save_dirty()
    _save_game()
   return
+ if selected_locked_province!="" and province_unlock_rect.has_point(pos):
+  _unlock_province(selected_locked_province)
+  return
+ if selected_locked_province!="" and not Rect2(get_viewport_rect().size.x*.055,get_viewport_rect().size.y*.695,get_viewport_rect().size.x*.89,get_viewport_rect().size.y*.16).has_point(pos):
+  selected_locked_province=""
  if route_tab_rect.has_point(pos):
   route_mode=not route_mode
   if not route_mode:
@@ -1510,11 +1515,6 @@ func _start(pos):
      _reassign_selected_bus_route()
     return
   return
- if selected_locked_province!="" and province_unlock_rect.has_point(pos):
-  _unlock_province(selected_locked_province)
-  return
- if selected_locked_province!="" and not province_unlock_rect.has_point(pos):
-  selected_locked_province=""
  if upgrade_mode and upgrade_button_rect.has_point(pos):
   if selected_city>=0:
    _upgrade_selected_city()
