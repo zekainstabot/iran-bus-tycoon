@@ -62,6 +62,16 @@ func _process(delta):
   _generate_passengers()
   changed=true
  for bus in buses:
+  var dispatch_delay=float(bus.get("dispatch_delay",0.0))
+  if dispatch_delay>0.0:
+   bus.dispatch_delay=max(0.0,dispatch_delay-delta)
+   changed=true
+   continue
+  var wait_timer=float(bus.get("wait_timer",0.0))
+  if wait_timer>0.0:
+   bus.wait_timer=max(0.0,wait_timer-delta)
+   changed=true
+   continue
   var ri=int(bus.route)
   if ri<0 or ri>=routes.size():
    continue
@@ -77,13 +87,17 @@ func _process(delta):
     if bus.segment>=path.size()-1:
      bus.segment=path.size()-2
      bus.reverse=true
+     bus.trips=int(bus.get("trips",0))+1
      money+=_collect_route_passengers(routes[ri],false)
+     bus.wait_timer=_vehicle_send_delay(routes[ri],false)
    else:
     bus.segment-=1
     if bus.segment<0:
      bus.segment=0
      bus.reverse=false
+     bus.trips=int(bus.get("trips",0))+1
      money+=_collect_route_passengers(routes[ri],true)
+     bus.wait_timer=_vehicle_send_delay(routes[ri],true)
    changed=true
  if changed or not buses.is_empty():
   queue_redraw()
@@ -401,6 +415,12 @@ func _create_route(start_key:String,end_key:String):
  # Routes are infrastructure; buses must be purchased from the fleet button.
  return true
 
+func _vehicle_send_delay(route:Dictionary,at_start:bool)->float:
+ var city_key=str(route.from) if at_start else str(route.to)
+ var city_index=int(city_key.split(":")[0])
+ var city_level=int(city_stats[city_index].get("level",1))
+ return max(0.8,2.8-float(city_level-1)*0.18)
+
 func _assign_idle_buses():
  # Multiple vehicles can share a connected road, as in Motorpolia.
  if routes.is_empty():
@@ -419,11 +439,14 @@ func _assign_idle_buses():
   for ri in range(1,counts.size()):
    if counts[ri]<counts[target_route]:
     target_route=ri
+  var vehicles_already_on_route=counts[target_route]
   bus.route=target_route
   bus.segment=0
   bus.t=0.0
   bus.reverse=false
   bus.trips=0
+  bus.wait_timer=0.0
+  bus.dispatch_delay=float(vehicles_already_on_route)*_vehicle_send_delay(routes[target_route],true)
 
 func _add_experience(amount:int):
  if amount<=0:
