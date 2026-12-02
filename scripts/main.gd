@@ -302,6 +302,9 @@ func _draw():
   _draw_roads()
   _draw_city_nodes()
   _draw_buses()
+ if route_mode and route_first!="":
+  draw_circle(_pos_key(route_first),24*scale_factor,Color(1.0,0.82,0.25,0.24))
+  draw_arc(_pos_key(route_first),25*scale_factor,0,TAU,32,Color("#d18b32"),3*scale_factor,true)
  _draw_bus_button(s)
  _draw_upgrade_panel(s)
  _draw_route_panel(s)
@@ -855,6 +858,7 @@ func _draw_route_panel(s):
  var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
  draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+25),"مدیریت خطوط و زمان‌بندی حرکت",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,18*scale_factor,Color("#365b75"))
+ draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+49),"برای ساخت خط چندایستگاهی، دو ایستگاه متصل به جاده را روی نقشه انتخاب کن.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,12*scale_factor,Color("#547084"))
  if routes.is_empty():
   draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+75),"برای ساخت خط، ایستگاه‌ها را با جاده به هم متصل کن.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
   return
@@ -1010,6 +1014,17 @@ func _start(pos):
    return
   if not routes.is_empty() and route_headway_plus_rect.has_point(pos):
    _adjust_route_headway(selected_route,1.0)
+   return
+  var route_station_hit=_nearest(pos,30*scale_factor)
+  if route_station_hit!="" and stations.has(route_station_hit):
+   if route_first=="":
+    route_first=route_station_hit
+   elif route_station_hit!=route_first:
+    if _create_route(route_first,route_station_hit):
+     selected_route=routes.size()-1
+     _mark_save_dirty()
+    route_first=""
+   queue_redraw()
    return
   return
  if bus_button_rect.has_point(pos) and not upgrade_mode and not route_mode:
