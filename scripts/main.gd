@@ -406,6 +406,33 @@ func _draw_station_icon(p:Vector2,active:bool):
  draw_rect(Rect2(p+Vector2(-10,-10)*scale_factor,Vector2(20,19)*scale_factor),body,true,4*scale_factor)
  draw_colored_polygon(PackedVector2Array([p+Vector2(-12,-10)*scale_factor,p+Vector2(0,-17)*scale_factor,p+Vector2(12,-10)*scale_factor]),Color("#f7d45c"))
  draw_rect(Rect2(p+Vector2(-4,-5)*scale_factor,Vector2(8,10)*scale_factor),Color("#eaf7ed"),true,1*scale_factor)
+func _waiting_total_at_station(station_key:String)->int:
+ if not station_passengers.has(station_key):
+  return 0
+ var total=0
+ var waiting:Dictionary=station_passengers[station_key].get("waiting",{})
+ for destination in waiting:
+  total+=max(0,int(waiting[destination]))
+ return total
+
+func _bus_onboard_count(bus:Dictionary)->int:
+ var total=0
+ for group in bus.get("onboard",[]):
+  total+=max(0,int(group.get("count",0)))
+ return total
+
+func _bus_capacity(bus:Dictionary)->int:
+ var city_index=0
+ var ri=int(bus.get("route",-1))
+ if ri>=0 and ri<routes.size() and not routes[ri].path.is_empty():
+  var path:Array=routes[ri].path
+  var stop_index=clampi(int(bus.get("segment",0)),0,path.size()-1)
+  city_index=int(str(path[stop_index]).split(":")[0])
+ var city_level=1
+ if city_index>=0 and city_index<city_stats.size():
+  city_level=int(city_stats[city_index].get("level",1))
+ return 12+city_level*3+max(0,int(bus.get("level",1))-1)*4+int(bus.get("capacity_level",0))*3
+
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
   if not _city_unlocked(ci):
@@ -417,6 +444,11 @@ func _draw_city_nodes():
    var k=_key(ci,si)
    if stations.has(k):
     _draw_station_icon(p,true)
+    var waiting_count=_waiting_total_at_station(k)
+    if waiting_count>0:
+     var badge_pos=p+Vector2(13,-15)*scale_factor
+     draw_circle(badge_pos,10*scale_factor,Color("#d18b32"))
+     draw_string(ui_font,badge_pos+Vector2(-7,4)*scale_factor,str(min(waiting_count,99)),HORIZONTAL_ALIGNMENT_CENTER,14*scale_factor,11*scale_factor,TEXT)
    else:
     draw_circle(p,15*scale_factor,Color("#fffdf2"))
     draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
@@ -464,6 +496,10 @@ func _draw_buses():
    shadow.append(p+(point-p)*1.22)
   draw_colored_polygon(shadow,Color("#263b48"))
   draw_colored_polygon(body,Color("#168e9b"))
+  var onboard_count=_bus_onboard_count(bus)
+  if onboard_count>0:
+   draw_circle(p+Vector2(0,-14)*scale_factor,8*scale_factor,Color("#d18b32"))
+   draw_string(ui_font,p+Vector2(-8,-11)*scale_factor,str(min(onboard_count,99)),HORIZONTAL_ALIGNMENT_CENTER,16*scale_factor,10*scale_factor,TEXT)
   var windshield=PackedVector2Array([
    p+direction*8*scale_factor+side*4*scale_factor,
    p+direction*8*scale_factor-side*4*scale_factor,
@@ -830,7 +866,8 @@ func _draw_fleet_panel(s):
   var from_i=int(str(routes[ri].from).split(":")[0])
   var to_i=int(str(routes[ri].to).split(":")[0])
   route_name=city_defs[from_i].n+" ↔ "+city_defs[to_i].n
- var summary="اتوبوس %d از %d   •   سطح %d   •   سفرها: %d   •   %s"%(selected_bus+1,buses.size(),bus_level,int(bus.get("trips",0)),route_name)
+ var occupancy="%d/%d مسافر"%[_bus_onboard_count(bus),_bus_capacity(bus)]
+ var summary="اتوبوس %d از %d   •   سطح %d   •   %s   •   %s"%(selected_bus+1,buses.size(),bus_level,occupancy,route_name)
  draw_string(ui_font,Vector2(rect.position.x+rect.size.x*.20,rect.position.y+rect.size.y*.31),summary,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x*.60,17*scale_factor,Color("#365b75"))
  var labels=["سرعت %d  •  %s"%[int(bus.get("speed_level",0)),_money(_bus_upgrade_cost(bus,0))],"ظرفیت %d  •  %s"%[int(bus.get("capacity_level",0)),_money(_bus_upgrade_cost(bus,1))],"درآمد %d  •  %s"%[int(bus.get("income_level",0)),_money(_bus_upgrade_cost(bus,2))]]
  for i in range(3):
