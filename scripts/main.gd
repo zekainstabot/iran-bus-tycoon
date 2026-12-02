@@ -272,7 +272,7 @@ func _update_layout():
   fleet_action_rects.append(Rect2(s.x*(.055+action_i*.181),s.y*.785,s.x*.17,s.y*.047))
  route_row_rects.clear()
  for route_i in range(3):
-  route_row_rects.append(Rect2(s.x*.07,s.y*.715+route_i*s.y*.025,s.x*.86,s.y*.024))
+  route_row_rects.append(Rect2(s.x*.07,s.y*.73+route_i*s.y*.02,s.x*.86,s.y*.018))
  route_pause_rect=Rect2(s.x*.07,s.y*.795,s.x*.38,s.y*.038)
  route_headway_minus_rect=Rect2(s.x*.52,s.y*.795,s.x*.15,s.y*.038)
  route_headway_plus_rect=Rect2(s.x*.73,s.y*.795,s.x*.20,s.y*.038)
@@ -857,8 +857,8 @@ func _draw_route_panel(s):
   return
  var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
  draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
- draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+25),"مدیریت خطوط و زمان‌بندی حرکت",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,18*scale_factor,Color("#365b75"))
- draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+49),"برای ساخت خط چندایستگاهی، دو ایستگاه متصل به جاده را روی نقشه انتخاب کن.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,12*scale_factor,Color("#547084"))
+ draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+20),"مدیریت خطوط و زمان‌بندی حرکت",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,18*scale_factor,Color("#365b75"))
+ draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+39),"برای ساخت خط چندایستگاهی، دو ایستگاه متصل به جاده را روی نقشه انتخاب کن.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,12*scale_factor,Color("#547084"))
  if routes.is_empty():
   draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+75),"برای ساخت خط، ایستگاه‌ها را با جاده به هم متصل کن.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
   return
@@ -875,7 +875,7 @@ func _draw_route_panel(s):
   var line="%s  ↔  %s   •   %d ایستگاه   •   %d اتوبوس   •   %s"%[city_defs[from_index].n,city_defs[to_index].n,route.path.size(),bus_count,status]
   var tint=Color("#c8e3dc") if i==selected_route else Color("#edf3f7")
   draw_rect(route_row_rects[i],tint,true,5*scale_factor)
-  draw_string(ui_font,Vector2(route_row_rects[i].position.x+8,route_row_rects[i].position.y+route_row_rects[i].size.y*.78),line,HORIZONTAL_ALIGNMENT_LEFT,route_row_rects[i].size.x-16,13*scale_factor,Color("#365b75"))
+  draw_string(ui_font,Vector2(route_row_rects[i].position.x+8,route_row_rects[i].position.y+route_row_rects[i].size.y*.82),line,HORIZONTAL_ALIGNMENT_LEFT,route_row_rects[i].size.x-16,13*scale_factor,Color("#365b75"))
  var chosen=routes[selected_route]
  var pause_label="ادامه حرکت" if bool(chosen.get("paused",false)) else "توقف در ایستگاه بعدی"
  draw_rect(route_pause_rect,Color("#587e83"),true,7*scale_factor)
