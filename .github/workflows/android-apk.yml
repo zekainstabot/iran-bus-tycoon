@@ -28,6 +28,16 @@ jobs:
             cp -a /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/
           fi
 
+      - name: Verify project and Android export preset
+        run: |
+          test -f project.godot
+          test -f export_presets.cfg
+          godot --version
+          mkdir -p build
+
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+
       - name: Configure shared Android release signing key (required)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -50,16 +60,6 @@ jobs:
           s += 'keystore/release_password="' + os.environ["ANDROID_KEYSTORE_PASSWORD"].replace('"', '') + '"\n'
           p.write_text(s)
           PY
-
-      - name: Verify project and Android export preset
-        run: |
-          test -f project.godot
-          test -f export_presets.cfg
-          godot --version
-          mkdir -p build
-
-      - name: Import project
-        run: godot --headless --editor --path . --quit
 
       - name: Export signed Android APK
         run: godot --headless --path . --export-release "Android" build/IranBusTycoon.apk
