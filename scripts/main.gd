@@ -13,6 +13,10 @@ var station_cost=1000
 var bus_cost=2500
 var bus_fare_income=180
 var bus_speed=0.18
+var experience=0
+var experience_to_next=100
+var speed_upgrade_level=0
+var income_upgrade_level=0
 var level=1
 var gems=0
 var keys=0
@@ -64,7 +68,8 @@ func _process(delta):
   var path=routes[ri].path
   if path.size()<2:
    continue
-  bus.t=float(bus.t)+delta*bus_speed
+  var effective_speed=bus_speed*(1.0+speed_upgrade_level*0.12)
+  bus.t=float(bus.t)+delta*effective_speed
   if bus.t>=1.0:
    bus.t=0.0
    if not bus.reverse:
@@ -385,21 +390,39 @@ func _create_route(start_key:String,end_key:String):
  return true
 
 func _assign_idle_buses():
- for ri in range(routes.size()):
-  var has_bus=false
-  for bus in buses:
-   if int(bus.route)==ri:
-    has_bus=true
-    break
-  if has_bus:
+ # Multiple vehicles can share a connected road, as in Motorpolia.
+ if routes.is_empty():
+  return
+ for bus in buses:
+  if int(bus.get("route",-1))>=0:
    continue
-  for bus in buses:
-   if int(bus.route)<0:
-    bus.route=ri
-    bus.segment=0
-    bus.t=0.0
-    bus.reverse=false
-    break
+  var counts=[]
+  for ri in range(routes.size()):
+   var count=0
+   for assigned in buses:
+    if int(assigned.get("route",-1))==ri:
+     count+=1
+   counts.append(count)
+  var target_route=0
+  for ri in range(1,counts.size()):
+   if counts[ri]<counts[target_route]:
+    target_route=ri
+  bus.route=target_route
+  bus.segment=0
+  bus.t=0.0
+  bus.reverse=false
+  bus.trips=0
+
+func _add_experience(amount:int):
+ if amount<=0:
+  return
+ experience+=amount
+ while experience>=experience_to_next:
+  experience-=experience_to_next
+  level+=1
+  experience_to_next=int(round(experience_to_next*1.22))
+  if level%2==0:
+   gems+=1
 
 func _generate_passengers():
  # Passengers travel between individual built terminals, not merely between city names.
@@ -432,7 +455,10 @@ func _collect_route_passengers(route:Dictionary, from_start:bool):
  station_data.total_served=int(station_data.get("total_served",0))+served
  station_passengers[origin_key]=station_data
  city_stats[origin_city].total_served+=served
- return served*bus_fare_income
+ var income_multiplier=1.0+income_upgrade_level*0.15+max(0,int(city_stats[origin_city].level)-1)*0.05
+ var income=int(round(served*bus_fare_income*income_multiplier))
+ _add_experience(served*2+1)
+ return income
 
 func _waiting_total(ci):
  var total=0
@@ -450,6 +476,7 @@ func _upgrade_selected_city():
  if money<cost:return
  money-=cost
  st.level+=1
+ income_upgrade_level+=1
  queue_redraw()
 func _draw_upgrade_panel(s):
  if not upgrade_mode:return
