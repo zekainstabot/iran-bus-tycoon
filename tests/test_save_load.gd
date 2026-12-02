@@ -172,6 +172,23 @@ func _run_save_load_test():
  ]
  assert(is_equal_approx(source._bus_following_limit(0,0,0,false,0.20),1.0),"opposite-direction bus incorrectly blocked movement")
 
+ # Automatic route headway scales with the number of assigned buses.
+ source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"],"headway":5.0}]
+ source.buses=[
+  {"route":0},{"route":0},{"route":0},{"route":-1},
+  {"route":1}
+ ]
+ assert(source._route_bus_count(0)==3,"route fleet count is incorrect")
+ assert(is_equal_approx(source._effective_route_headway(0),5.0),"configured headway should remain when it exceeds fleet spacing")
+ source.routes[0].headway=2.0
+ assert(is_equal_approx(source._effective_route_headway(0),5.0),"fleet spacing did not raise the effective headway")
+ source.buses.append({"route":0})
+ assert(source._route_bus_count(0)==4,"newly assigned bus was not counted")
+ assert(is_equal_approx(source._effective_route_headway(0),6.5),"effective headway did not scale with fleet size")
+ source.routes[0].headway=12.0
+ assert(is_equal_approx(source._effective_route_headway(0),12.0),"manual longer headway was not respected")
+ assert(is_equal_approx(source._effective_route_headway(99),5.0),"invalid route index did not return a safe default")
+
  print("STATION_PROGRESSION_TEST_OK")
  print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
