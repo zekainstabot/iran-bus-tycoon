@@ -21,7 +21,7 @@ func _run_save_load_test():
  source.stations={"0:0":true,"0:1":true}
  source.station_levels={"0:0":3,"0:1":1}
  source.roads=[{"a":"0:0","b":"0:1"}]
- source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"],"headway":7.0,"paused":true}]
+ source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"],"headway":7.0,"paused":true,"revenue":9876,"passengers_delivered":42}]
  source.buses=[{"route":0,"segment":1,"t":0.35,"reverse":false,"level":3,"speed_level":2,"capacity_level":1,"income_level":4,"trips":17,"wait_timer":1.5,"dispatch_delay":0.0}]
  source.city_stats[0]={"level":3,"passengers":12,"total_served":88}
  source.station_passengers={"0:0":{"waiting":{"0:1":23},"total_served":88}}
@@ -43,6 +43,8 @@ func _run_save_load_test():
  assert(restored.roads.size()==1 and restored.routes.size()==1,"network was not restored")
  assert(is_equal_approx(float(restored.routes[0].get("headway",0.0)),7.0),"route headway was not saved")
  assert(bool(restored.routes[0].get("paused",false)),"route pause state was not saved")
+ assert(restored._route_revenue(restored.routes[0])==9876,"route revenue was not saved")
+ assert(restored._route_delivered(restored.routes[0])==42,"route delivered passenger total was not saved")
  assert(restored.buses.size()==1,"bus fleet was not restored")
  assert(int(restored.buses[0].get("level",0))==3,"bus level was not restored")
  assert(int(restored.buses[0].get("income_level",0))==4,"bus upgrades were not restored")
@@ -66,6 +68,10 @@ func _run_save_load_test():
  assert(int(source.station_passengers["0:0"]["waiting"]["1:0"])==0,"origin passengers were not removed from the queue")
  source._handle_bus_stop(test_bus,test_route,1,true)
  assert(source.money>0,"fare was not paid when passengers reached their destination")
+ assert(int(test_route.get("revenue",0))==source.money,"route revenue did not record the delivered fare")
+ assert(int(test_route.get("passengers_delivered",0))==5,"route passenger delivery total was incorrect")
+ assert(int(test_bus.get("revenue",0))==source.money,"bus revenue did not record the delivered fare")
+ assert(int(test_bus.get("passengers_delivered",0))==5,"bus passenger delivery total was incorrect")
  assert(int(source.city_stats[0].total_served)==5,"origin city service total was not updated")
  assert(test_bus.onboard.size()>=1,"passengers for the next stop were not retained onboard")
  assert(source._waiting_total_at_station("1:0")==2,"station waiting passenger total is incorrect")
