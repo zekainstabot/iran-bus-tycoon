@@ -161,6 +161,9 @@ func _process(delta):
  session_income_earned+=earned_this_tick
  if changed or not buses.is_empty() or offline_income_popup>0:
   queue_redraw()
+func _normalize_province_name(value:String)->String:
+ return value.replace("‎","").replace("‏","").strip_edges()
+
 func _load_boundaries():
  provinces.clear()
  var province_path="res://data/provinces.json"
@@ -201,7 +204,7 @@ func _load_boundaries():
    if clean_ring.size()>=3:
     province_rings.append(clean_ring)
   if not province_rings.is_empty():
-   provinces.append({"name":str(item.get("name","استان")),"rings":province_rings})
+   provinces.append({"name":_normalize_province_name(str(item.get("name","استان"))),"rings":province_rings})
  if valid_points<3 or min_lon==INF or min_lat==INF:
   provinces.clear()
   push_error("IRAN PROVINCE MAP: no valid province boundary points found")
@@ -300,8 +303,9 @@ func _load_game():
  if saved_provinces is Array:
   unlocked_provinces.clear()
   for province_name in saved_provinces:
-   if str(province_name) in PROVINCE_UNLOCK_ORDER and not unlocked_provinces.has(str(province_name)):
-    unlocked_provinces.append(str(province_name))
+   var normalized_name=_normalize_province_name(str(province_name))
+   if normalized_name in PROVINCE_UNLOCK_ORDER and not unlocked_provinces.has(normalized_name):
+    unlocked_provinces.append(normalized_name)
  if not unlocked_provinces.has("آذربایجان شرقی"):
   unlocked_provinces.push_front("آذربایجان شرقی")
  _assign_idle_buses()
@@ -451,7 +455,7 @@ func _header(s):
 func _draw_provinces():
  # Draw the 31 province boundaries only. City/county polygons are not loaded.
  for province in provinces:
-  var province_name=str(province.name)
+  var province_name=_normalize_province_name(str(province.name))
   var active=unlocked_provinces.has(province_name)
   var fill=Color("#78b96f") if active else Color("#d8c7a8")
   if selected_locked_province==province_name:
@@ -575,7 +579,7 @@ func _unlock_province(province_name:String)->bool:
 
 func _province_at(pos:Vector2)->String:
  for province in provinces:
-  var province_name=str(province.name)
+  var province_name=_normalize_province_name(str(province.name))
   if unlocked_provinces.has(province_name):
    continue
   for ring in province.rings:
@@ -602,12 +606,17 @@ func _draw_province_unlock_panel(s):
  draw_string(ui_font,province_unlock_rect.position+Vector2(0,province_unlock_rect.size.y*.66),label,HORIZONTAL_ALIGNMENT_CENTER,province_unlock_rect.size.x,14*scale_factor,TEXT)
 
 func _city_unlock_level(ci:int)->int:
- if ci<=0:
-  return 1
- return 2+int((ci-1)/3)
+ if ci<0 or ci>=city_defs.size():
+  return 999
+ var province_name=str(city_defs[ci].province)
+ var province_city_index=0
+ for city_index in range(ci):
+  if str(city_defs[city_index].province)==province_name:
+   province_city_index+=1
+ return 1+int(province_city_index/3)
 
 func _city_unlocked(ci:int)->bool:
- return ci>=0 and ci<city_defs.size() and unlocked_provinces.has(str(city_defs[ci].province)) and level>=_city_unlock_level(ci)
+ return ci>=0 and ci<city_defs.size() and unlocked_provinces.has(_normalize_province_name(str(city_defs[ci].province))) and level>=_city_unlock_level(ci)
 func _draw_buses():
  for bus in buses:
   var ri=int(bus.route)
