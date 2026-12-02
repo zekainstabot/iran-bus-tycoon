@@ -65,6 +65,12 @@ var passenger_clock=0.0
 var passenger_spawn_interval=5.0
 var save_timer=0.0
 var save_dirty=false
+var session_started_unix=0
+var session_income_earned=0
+var offline_income_popup=0
+var offline_income_popup_rect=Rect2()
+var offline_income_dismiss_rect=Rect2()
+const OFFLINE_INCOME_MAX_SECONDS=28800
 const SAVE_PATH="user://iran_bus_tycoon_save.json"
 var city_defs=[{"n":"تبریز","province":"آذربایجان شرقی","p":Vector2(46.29,38.08),"slots":3},{"n":"مرند","province":"آذربایجان شرقی","p":Vector2(45.77,38.43),"slots":3},{"n":"اهر","province":"آذربایجان شرقی","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","province":"آذربایجان شرقی","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","province":"آذربایجان شرقی","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","province":"آذربایجان شرقی","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","province":"آذربایجان شرقی","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","province":"آذربایجان شرقی","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","province":"آذربایجان شرقی","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","province":"آذربایجان شرقی","p":Vector2(46.12,37.92),"slots":1},{"n":"اردبیل","province":"اردبیل","p":Vector2(48.29,38.25),"slots":3},{"n":"پارس‌آباد","province":"اردبیل","p":Vector2(47.92,39.65),"slots":1},{"n":"مشگین‌شهر","province":"اردبیل","p":Vector2(47.68,38.40),"slots":2},{"n":"خلخال","province":"اردبیل","p":Vector2(48.53,37.62),"slots":1},{"n":"ارومیه","province":"آذربایجان غربی","p":Vector2(45.07,37.55),"slots":3},{"n":"خوی","province":"آذربایجان غربی","p":Vector2(44.95,38.55),"slots":2},{"n":"سلماس","province":"آذربایجان غربی","p":Vector2(44.77,38.20),"slots":1},{"n":"مهاباد","province":"آذربایجان غربی","p":Vector2(45.72,36.76),"slots":2},{"n":"میاندوآب","province":"آذربایجان غربی","p":Vector2(46.10,36.97),"slots":1},{"n":"زنجان","province":"زنجان","p":Vector2(48.50,36.67),"slots":3},{"n":"ابهر","province":"زنجان","p":Vector2(49.22,36.15),"slots":2},{"n":"خرمدره","province":"زنجان","p":Vector2(49.19,36.21),"slots":1},{"n":"رشت","province":"گیلان","p":Vector2(49.58,37.28),"slots":4},{"n":"بندرانزلی","province":"گیلان","p":Vector2(49.46,37.47),"slots":2},{"n":"لاهیجان","province":"گیلان","p":Vector2(50.00,37.20),"slots":2},{"n":"قزوین","province":"قزوین","p":Vector2(50.00,36.27),"slots":4},{"n":"تاکستان","province":"قزوین","p":Vector2(49.70,36.07),"slots":2},{"n":"سنندج","province":"کردستان","p":Vector2(46.99,35.31),"slots":4},{"n":"سقز","province":"کردستان","p":Vector2(46.27,36.25),"slots":2},{"n":"مریوان","province":"کردستان","p":Vector2(46.18,35.52),"slots":2},{"n":"همدان","province":"همدان","p":Vector2(48.51,34.80),"slots":4},{"n":"ملایر","province":"همدان","p":Vector2(48.82,34.30),"slots":2},{"n":"نهاوند","province":"همدان","p":Vector2(48.37,34.19),"slots":2},{"n":"تهران","province":"تهران","p":Vector2(51.3890,35.6892),"slots":6},{"n":"ورامین","province":"تهران","p":Vector2(51.6472,35.3252),"slots":2},{"n":"شهریار","province":"تهران","p":Vector2(51.0596,35.6596),"slots":2},{"n":"دماوند","province":"تهران","p":Vector2(52.0695,35.7178),"slots":1},{"n":"اسلام‌شهر","province":"تهران","p":Vector2(51.2300,35.5440),"slots":2},{"n":"کرج","province":"البرز","p":Vector2(50.9391,35.8400),"slots":4},{"n":"فردیس","province":"البرز","p":Vector2(50.9781,35.7248),"slots":2},{"n":"هشتگرد","province":"البرز","p":Vector2(50.6793,35.9618),"slots":1},{"n":"نظرآباد","province":"البرز","p":Vector2(50.6070,35.9541),"slots":1},{"n":"ساری","province":"مازندران","p":Vector2(53.0601,36.5633),"slots":4},{"n":"آمل","province":"مازندران","p":Vector2(52.3507,36.4696),"slots":3},{"n":"بابل","province":"مازندران","p":Vector2(52.6789,36.5513),"slots":3},{"n":"قائم‌شهر","province":"مازندران","p":Vector2(52.8600,36.4631),"slots":2},{"n":"چالوس","province":"مازندران","p":Vector2(51.4204,36.6550),"slots":2},{"n":"نوشهر","province":"مازندران","p":Vector2(51.4962,36.6489),"slots":2},{"n":"خدابنده","province":"زنجان","p":Vector2(48.5910,36.1140),"slots":2},{"n":"سلطانیه","province":"زنجان","p":Vector2(48.7950,36.4350),"slots":1},{"n":"ماهنشان","province":"زنجان","p":Vector2(47.6780,36.7440),"slots":1},{"n":"طارم","province":"زنجان","p":Vector2(48.9600,36.9300),"slots":1},{"n":"گرگان","province":"گلستان","p":Vector2(54.4342,36.8427),"slots":4},{"n":"گنبدکاووس","province":"گلستان","p":Vector2(55.1672,37.2500),"slots":2},{"n":"علی‌آباد کتول","province":"گلستان","p":Vector2(54.8667,36.9100),"slots":2},{"n":"بندرترکمن","province":"گلستان","p":Vector2(54.0630,36.9000),"slots":1},{"n":"سمنان","province":"سمنان","p":Vector2(53.3971,35.5769),"slots":3},{"n":"شاهرود","province":"سمنان","p":Vector2(54.9763,36.4182),"slots":3},{"n":"دامغان","province":"سمنان","p":Vector2(54.3480,36.1683),"slots":2},{"n":"گرمسار","province":"سمنان","p":Vector2(52.3400,35.2180),"slots":2},{"n":"مهدی‌شهر","province":"سمنان","p":Vector2(53.3230,35.7050),"slots":1},{"n":"بجنورد","province":"خراسان شمالی","p":Vector2(57.3290,37.4747),"slots":4},{"n":"شیروان","province":"خراسان شمالی","p":Vector2(57.9279,37.4092),"slots":2},{"n":"اسفراین","province":"خراسان شمالی","p":Vector2(57.5101,37.0764),"slots":2},{"n":"جاجرم","province":"خراسان شمالی","p":Vector2(56.3758,36.9519),"slots":1},{"n":"آشخانه","province":"خراسان شمالی","p":Vector2(56.7280,37.5610),"slots":1},{"n":"مشهد","province":"خراسان رضوی","p":Vector2(59.6062,36.2972),"slots":6},{"n":"نیشابور","province":"خراسان رضوی","p":Vector2(58.7958,36.2133),"slots":3},{"n":"سبزوار","province":"خراسان رضوی","p":Vector2(57.6818,36.2126),"slots":3},{"n":"قوچان","province":"خراسان رضوی","p":Vector2(58.5095,37.1060),"slots":2},{"n":"تربت حیدریه","province":"خراسان رضوی","p":Vector2(59.2195,35.2739),"slots":2},{"n":"کاشمر","province":"خراسان رضوی","p":Vector2(58.4650,35.2380),"slots":2},{"n":"گناباد","province":"خراسان رضوی","p":Vector2(58.6830,34.3520),"slots":2},{"n":"تربت جام","province":"خراسان رضوی","p":Vector2(60.6220,35.2430),"slots":2},{"n":"بیرجند","province":"خراسان جنوبی","p":Vector2(59.2211,32.8649),"slots":4},{"n":"قائن","province":"خراسان جنوبی","p":Vector2(59.1844,33.7265),"slots":2},{"n":"فردوس","province":"خراسان جنوبی","p":Vector2(58.1725,34.0185),"slots":2},{"n":"طبس","province":"خراسان جنوبی","p":Vector2(56.9244,33.5959),"slots":2},{"n":"نهبندان","province":"خراسان جنوبی","p":Vector2(60.0386,31.5419),"slots":1},{"n":"سرایان","province":"خراسان جنوبی","p":Vector2(58.5210,33.8600),"slots":1},{"n":"کرمان","province":"کرمان","p":Vector2(57.0788,30.2839),"slots":6},{"n":"رفسنجان","province":"کرمان","p":Vector2(55.9939,30.4067),"slots":3},{"n":"سیرجان","province":"کرمان","p":Vector2(55.6727,29.4514),"slots":3},{"n":"بم","province":"کرمان","p":Vector2(58.3560,29.1060),"slots":2},{"n":"جیرفت","province":"کرمان","p":Vector2(57.7372,28.6751),"slots":2},{"n":"زرند","province":"کرمان","p":Vector2(56.5632,30.8127),"slots":2},{"n":"بردسیر","province":"کرمان","p":Vector2(56.5742,29.9275),"slots":1},{"n":"یزد","province":"یزد","p":Vector2(54.3675,31.8974),"slots":6},{"n":"میبد","province":"یزد","p":Vector2(54.0150,32.2260),"slots":2},{"n":"اردکان","province":"یزد","p":Vector2(54.0175,32.3100),"slots":2},{"n":"بافق","province":"یزد","p":Vector2(55.4020,31.6120),"slots":2},{"n":"مهریز","province":"یزد","p":Vector2(54.4310,31.5910),"slots":1},{"n":"تفت","province":"یزد","p":Vector2(54.2080,31.7450),"slots":1},{"n":"ابرکوه","province":"یزد","p":Vector2(53.2750,31.1300),"slots":1},{"n":"اصفهان","province":"اصفهان","p":Vector2(51.6670,32.6546),"slots":6},{"n":"کاشان","province":"اصفهان","p":Vector2(51.4364,33.9850),"slots":3},{"n":"نجف‌آباد","province":"اصفهان","p":Vector2(51.3668,32.6344),"slots":2},{"n":"شاهین‌شهر","province":"اصفهان","p":Vector2(51.5526,32.8657),"slots":2},{"n":"شهرضا","province":"اصفهان","p":Vector2(51.8668,32.0089),"slots":2},{"n":"گلپایگان","province":"اصفهان","p":Vector2(50.2880,33.4537),"slots":1},{"n":"خمینی‌شهر","province":"اصفهان","p":Vector2(51.5210,32.7000),"slots":1},{"n":"شیراز","province":"فارس","p":Vector2(52.5311,29.5918),"slots":6},{"n":"مرودشت","province":"فارس","p":Vector2(52.8025,29.8742),"slots":3},{"n":"کازرون","province":"فارس","p":Vector2(51.6540,29.6195),"slots":2},{"n":"فسا","province":"فارس","p":Vector2(53.6482,28.9383),"slots":2},{"n":"جهرم","province":"فارس","p":Vector2(53.5600,28.5000),"slots":2},{"n":"لار","province":"فارس","p":Vector2(54.3340,27.6710),"slots":2},{"n":"آباده","province":"فارس","p":Vector2(52.6500,31.1600),"slots":1},{"n":"اقلید","province":"فارس","p":Vector2(52.6860,30.8980),"slots":1},{"n":"بوشهر","province":"بوشهر","p":Vector2(50.8385,28.9234),"slots":4},{"n":"برازجان","province":"بوشهر","p":Vector2(51.2180,29.2660),"slots":2},{"n":"گناوه","province":"بوشهر","p":Vector2(50.5160,29.5790),"slots":2},{"n":"کنگان","province":"بوشهر","p":Vector2(52.0650,27.8370),"slots":2},{"n":"خورموج","province":"بوشهر","p":Vector2(51.3800,28.6500),"slots":1},{"n":"بندرعباس","province":"هرمزگان","p":Vector2(56.2666,27.1865),"slots":5},{"n":"میناب","province":"هرمزگان","p":Vector2(57.0800,27.1460),"slots":2},{"n":"قشم","province":"هرمزگان","p":Vector2(56.2719,26.9581),"slots":2},{"n":"بندرلنگه","province":"هرمزگان","p":Vector2(54.8800,26.5570),"slots":2},{"n":"رودان","province":"هرمزگان","p":Vector2(57.1900,27.4400),"slots":1},{"n":"جاسک","province":"هرمزگان","p":Vector2(57.7700,25.6430),"slots":1},{"n":"زاهدان","province":"سیستان و بلوچستان","p":Vector2(60.8629,29.4963),"slots":5},{"n":"زابل","province":"سیستان و بلوچستان","p":Vector2(61.4950,31.0280),"slots":2},{"n":"ایرانشهر","province":"سیستان و بلوچستان","p":Vector2(60.6848,27.2025),"slots":2},{"n":"چابهار","province":"سیستان و بلوچستان","p":Vector2(60.6430,25.2910),"slots":2},{"n":"سراوان","province":"سیستان و بلوچستان","p":Vector2(62.3340,27.3700),"slots":1},{"n":"خاش","province":"سیستان و بلوچستان","p":Vector2(61.2150,28.2210),"slots":1},{"n":"نیک‌شهر","province":"سیستان و بلوچستان","p":Vector2(60.2140,26.2300),"slots":1},{"n":"قم","province":"قم","p":Vector2(50.8764,34.6416),"slots":4},{"n":"جعفریه","province":"قم","p":Vector2(50.5680,34.7740),"slots":1},{"n":"اراک","province":"مرکزی","p":Vector2(49.6892,34.0917),"slots":4},{"n":"ساوه","province":"مرکزی","p":Vector2(50.3560,35.0210),"slots":3},{"n":"خمین","province":"مرکزی","p":Vector2(50.0780,33.6400),"slots":2},{"n":"محلات","province":"مرکزی","p":Vector2(50.4500,33.9080),"slots":1},{"n":"دلیجان","province":"مرکزی","p":Vector2(50.6830,33.9900),"slots":1},{"n":"شهرکرد","province":"چهارمحال و بختیاری","p":Vector2(50.8570,32.3250),"slots":4},{"n":"بروجن","province":"چهارمحال و بختیاری","p":Vector2(51.2880,31.9650),"slots":2},{"n":"فارسان","province":"چهارمحال و بختیاری","p":Vector2(50.5610,32.2570),"slots":1},{"n":"لردگان","province":"چهارمحال و بختیاری","p":Vector2(50.8290,31.5100),"slots":1},{"n":"یاسوج","province":"کهگیلویه و بویر احمد","p":Vector2(51.5880,30.6680),"slots":4},{"n":"دوگنبدان","province":"کهگیلویه و بویر احمد","p":Vector2(50.7980,30.3580),"slots":2},{"n":"دهدشت","province":"کهگیلویه و بویر احمد","p":Vector2(50.5650,30.7940),"slots":1},{"n":"اهواز","province":"خوزستان","p":Vector2(48.6842,31.3183),"slots":6},{"n":"دزفول","province":"خوزستان","p":Vector2(48.4050,32.3830),"slots":3},{"n":"آبادان","province":"خوزستان","p":Vector2(48.2800,30.3470),"slots":2},{"n":"خرمشهر","province":"خوزستان","p":Vector2(48.1830,30.4400),"slots":2},{"n":"ماهشهر","province":"خوزستان","p":Vector2(49.1890,30.5560),"slots":2},{"n":"شوشتر","province":"خوزستان","p":Vector2(48.8560,32.0450),"slots":2},{"n":"بهبهان","province":"خوزستان","p":Vector2(50.2410,30.5950),"slots":2},{"n":"اندیمشک","province":"خوزستان","p":Vector2(48.3590,32.4600),"slots":1},{"n":"خرم‌آباد","province":"لرستان","p":Vector2(48.3558,33.4878),"slots":4},{"n":"بروجرد","province":"لرستان","p":Vector2(48.7510,33.8970),"slots":3},{"n":"دورود","province":"لرستان","p":Vector2(49.0640,33.4950),"slots":2},{"n":"الیگودرز","province":"لرستان","p":Vector2(49.6950,33.4000),"slots":2},{"n":"کوهدشت","province":"لرستان","p":Vector2(47.6060,33.5350),"slots":1},{"n":"ایلام","province":"ایلام","p":Vector2(46.4227,33.6374),"slots":4},{"n":"دهلران","province":"ایلام","p":Vector2(47.2670,32.6940),"slots":2},{"n":"آبدانان","province":"ایلام","p":Vector2(47.4700,32.9920),"slots":1},{"n":"کرمانشاه","province":"کرمانشاه","p":Vector2(47.0650,34.3142),"slots":5},{"n":"اسلام‌آباد غرب","province":"کرمانشاه","p":Vector2(46.5270,34.1090),"slots":2},{"n":"کنگاور","province":"کرمانشاه","p":Vector2(47.9650,34.5040),"slots":2},{"n":"سنقر","province":"کرمانشاه","p":Vector2(47.6000,34.7830),"slots":1},{"n":"هرسین","province":"کرمانشاه","p":Vector2(47.5860,34.2720),"slots":1},{"n":"پاوه","province":"کرمانشاه","p":Vector2(46.3560,35.0430),"slots":1}]
 func _ready():
@@ -74,9 +80,11 @@ func _ready():
  for i in range(city_defs.size()):
   city_stats.append({"level":1,"passengers":0,"total_served":0})
  _load_game()
+ session_started_unix=int(Time.get_unix_time_from_system())
  set_process(true)
  queue_redraw()
 func _process(delta):
+ var money_before_tick=money
  save_timer+=delta
  if save_dirty and save_timer>=8.0:
   _save_game()
@@ -140,7 +148,9 @@ func _process(delta):
      _handle_bus_stop(bus,routes[ri],bus.segment,false)
    _mark_save_dirty()
    changed=true
- if changed or not buses.is_empty():
+ var earned_this_tick=max(0,money-money_before_tick)
+ session_income_earned+=earned_this_tick
+ if changed or not buses.is_empty() or offline_income_popup>0:
   queue_redraw()
 func _load_boundaries():
  provinces.clear()
@@ -200,7 +210,9 @@ func _mark_save_dirty():
  save_dirty=true
 
 func _save_game():
- var payload={"version":1,"money":money,"experience":experience,"experience_to_next":experience_to_next,"level":level,"gems":gems,"keys":keys,"speed_upgrade_level":speed_upgrade_level,"income_upgrade_level":income_upgrade_level,"stations":stations,"roads":roads,"routes":routes,"buses":buses,"city_stats":city_stats,"station_passengers":station_passengers,"station_levels":station_levels}
+ var session_elapsed=max(60.0,float(int(Time.get_unix_time_from_system())-session_started_unix)) if session_started_unix>0 else 0.0
+ var offline_income_rate=float(session_income_earned)/session_elapsed if session_elapsed>0.0 else 0.0
+ var payload={"version":1,"saved_at_unix":int(Time.get_unix_time_from_system()),"offline_income_rate":offline_income_rate,"money":money,"experience":experience,"experience_to_next":experience_to_next,"level":level,"gems":gems,"keys":keys,"speed_upgrade_level":speed_upgrade_level,"income_upgrade_level":income_upgrade_level,"stations":stations,"roads":roads,"routes":routes,"buses":buses,"city_stats":city_stats,"station_passengers":station_passengers,"station_levels":station_levels}
  var file=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
  if file==null:
   push_warning("Save failed: "+str(FileAccess.get_open_error()))
@@ -225,6 +237,14 @@ func _load_game():
   push_warning("Save file is invalid; starting a new game.")
   return
  var data:Dictionary=parser.data
+ var saved_at=int(data.get("saved_at_unix",0))
+ var offline_rate=max(0.0,float(data.get("offline_income_rate",0.0)))
+ if saved_at>0 and offline_rate>0.0:
+  var away_seconds=clampi(int(Time.get_unix_time_from_system())-saved_at,0,OFFLINE_INCOME_MAX_SECONDS)
+  offline_income_popup=int(floor(offline_rate*float(away_seconds)))
+  if offline_income_popup>0:
+   money+=offline_income_popup
+   save_dirty=true
  if int(data.get("version",0))!=1:
   push_warning("Save version is not supported; starting a new game.")
   return
@@ -331,6 +351,8 @@ func _draw():
  _draw_route_panel(s)
  _draw_fleet_panel(s)
  _footer(s)
+ if offline_income_popup>0:
+  _draw_offline_income_popup(s)
  if drag_active:
   var a=_pos_key(drag_from)
   var target_pos=_pos_key(drag_target_key) if drag_target_key!="" else drag_to
@@ -344,6 +366,18 @@ func _draw():
   if drag_target_key!="" and not _can_connect_provinces(drag_from,drag_target_key):label="این دو استان همسایه نیستند"
   elif cost>money:label="پول کافی نیست  •  "+label
   draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
+func _draw_offline_income_popup(s):
+ var panel=Rect2(s.x*.09,s.y*.36,s.x*.82,s.y*.25)
+ offline_income_popup_rect=panel
+ draw_rect(Rect2(Vector2.ZERO,s),Color(0.03,0.07,0.10,0.68),true)
+ draw_rect(panel,Color("#f4f1e8"),true,18*scale_factor)
+ draw_string(ui_font,Vector2(panel.position.x+20,panel.position.y+48),"خوش برگشتی!",HORIZONTAL_ALIGNMENT_CENTER,panel.size.x-40,25*scale_factor,Color("#28495b"))
+ draw_string(ui_font,Vector2(panel.position.x+20,panel.position.y+91),"در مدت نبودنت ناوگانت درآمد کسب کرده است",HORIZONTAL_ALIGNMENT_CENTER,panel.size.x-40,15*scale_factor,Color("#536b77"))
+ draw_string(ui_font,Vector2(panel.position.x+20,panel.position.y+137),"+ "+_money(offline_income_popup)+" تومان",HORIZONTAL_ALIGNMENT_CENTER,panel.size.x-40,23*scale_factor,Color("#238267"))
+ offline_income_dismiss_rect=Rect2(panel.position.x+panel.size.x*.25,panel.position.y+panel.size.y-48*scale_factor,panel.size.x*.5,34*scale_factor)
+ draw_rect(offline_income_dismiss_rect,Color("#287d70"),true,9*scale_factor)
+ draw_string(ui_font,offline_income_dismiss_rect.position+Vector2(0,23*scale_factor),"ادامه بازی",HORIZONTAL_ALIGNMENT_CENTER,offline_income_dismiss_rect.size.x,15*scale_factor,TEXT)
+
 func _header(s):
  # Compact economy HUD inspired by the reference game.
  var y=s.y*.035
@@ -1194,6 +1228,12 @@ func _update_pinch():
  pinch_distance=distance
  queue_redraw()
 func _start(pos):
+ if offline_income_popup>0:
+  if offline_income_dismiss_rect.has_point(pos):
+   offline_income_popup=0
+   _mark_save_dirty()
+   _save_game()
+  return
  if route_tab_rect.has_point(pos):
   route_mode=not route_mode
   if not route_mode:
