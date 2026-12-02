@@ -886,36 +886,62 @@ func _reassign_selected_bus_route():
  _mark_save_dirty()
  queue_redraw()
 
+func _bus_can_merge(first:Dictionary,second:Dictionary)->bool:
+ if int(first.get("level",1))!=int(second.get("level",1)):
+  return false
+ if int(first.get("route",-1))<0 or int(first.get("route",-1))!=int(second.get("route",-1)):
+  return false
+ # Motorpolia merges matching vehicle grades on its merge board. In this
+ # route-based remake, only merge buses that have reached a station and
+ # have delivered every passenger, so merging cannot discard a live trip.
+ if not _bus_is_at_stop(first) or not _bus_is_at_stop(second):
+  return false
+ if _bus_onboard_count(first)>0 or _bus_onboard_count(second)>0:
+  return false
+ return true
+
+func _find_merge_target(bus_index:int)->int:
+ if bus_index<0 or bus_index>=buses.size():
+  return -1
+ for i in range(buses.size()):
+  if i==bus_index:
+   continue
+  if _bus_can_merge(buses[bus_index],buses[i]):
+   return i
+ return -1
+
+func _has_same_level_bus(bus_index:int)->bool:
+ if bus_index<0 or bus_index>=buses.size():
+  return false
+ var bus=buses[bus_index]
+ for i in range(buses.size()):
+  if i==bus_index:
+   continue
+  if int(buses[i].get("level",1))==int(bus.get("level",1)) and int(buses[i].get("route",-1))==int(bus.get("route",-1)):
+   return true
+ return false
+
 func _merge_selected_bus():
  if buses.size()<2 or selected_bus<0 or selected_bus>=buses.size():
   return
- var chosen=buses[selected_bus]
- var chosen_level=int(chosen.get("level",1))
- var chosen_route=int(chosen.get("route",-1))
- for i in range(buses.size()):
-  if i==selected_bus:
-   continue
-  var other=buses[i]
-  if int(other.get("level",1))!=chosen_level or int(other.get("route",-1))!=chosen_route:
-   continue
-  chosen.level=chosen_level+1
-  chosen.speed_level=0
-  chosen.capacity_level=0
-  chosen.income_level=0
-  chosen.trips=int(chosen.get("trips",0))+int(other.get("trips",0))
-  chosen.t=0.0
-  chosen.segment=0
-  chosen.reverse=false
-  chosen.wait_timer=0.0
-  chosen.dispatch_delay=0.0
-  buses[selected_bus]=chosen
-  buses.remove_at(i)
-  _mark_save_dirty()
-  if i<selected_bus:
-   selected_bus-=1
-  selected_bus=clampi(selected_bus,0,buses.size()-1)
-  queue_redraw()
+ var target_index=_find_merge_target(selected_bus)
+ if target_index<0:
   return
+ var chosen=buses[selected_bus]
+ var other=buses[target_index]
+ chosen.level=int(chosen.get("level",1))+1
+ # Keep the selected bus's current station, direction, and upgrades. A merge
+ # must not teleport it to the route origin or erase earned upgrade progress.
+ chosen.trips=int(chosen.get("trips",0))+int(other.get("trips",0))
+ chosen.revenue=int(chosen.get("revenue",0))+int(other.get("revenue",0))
+ chosen.passengers_delivered=int(chosen.get("passengers_delivered",0))+int(other.get("passengers_delivered",0))
+ buses[selected_bus]=chosen
+ buses.remove_at(target_index)
+ _mark_save_dirty()
+ if target_index<selected_bus:
+  selected_bus-=1
+ selected_bus=clampi(selected_bus,0,buses.size()-1)
+ queue_redraw()
 
 func _draw_fleet_panel(s):
  if not fleet_mode:
@@ -946,14 +972,11 @@ func _draw_fleet_panel(s):
   var col=Color("#27836c") if money>=_bus_upgrade_cost(bus,i) else Color("#a64c4c")
   draw_rect(fleet_action_rects[i],col,true,8*scale_factor)
   draw_string(ui_font,fleet_action_rects[i].position+Vector2(3,fleet_action_rects[i].size.y*.67),labels[i],HORIZONTAL_ALIGNMENT_CENTER,fleet_action_rects[i].size.x-6,13*scale_factor,TEXT)
- var merge_index=-1
- for i in range(buses.size()):
-  if i!=selected_bus and int(buses[i].get("level",1))==bus_level and int(buses[i].get("route",-1))==ri:
-   merge_index=i
-   break
+ var merge_index=_find_merge_target(selected_bus)
+ var same_level_exists=_has_same_level_bus(selected_bus)
  var merge_col=Color("#6b65a8") if merge_index>=0 else Color("#87949a")
  draw_rect(fleet_action_rects[3],merge_col,true,8*scale_factor)
- var merge_label="ادغام" if merge_index>=0 else "بدون هم‌سطح"
+ var merge_label="ادغام" if merge_index>=0 else ("انتظار در ایستگاه" if same_level_exists else "بدون هم‌سطح")
  draw_string(ui_font,fleet_action_rects[3].position+Vector2(3,fleet_action_rects[3].size.y*.67),merge_label,HORIZONTAL_ALIGNMENT_CENTER,fleet_action_rects[3].size.x-6,12*scale_factor,TEXT)
  var has_onboard=not bus.get("onboard",[]).is_empty()
  var route_col=Color("#27836c") if routes.size()>1 and not has_onboard else Color("#87949a")
