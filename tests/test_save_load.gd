@@ -72,6 +72,21 @@ func _run_save_load_test():
  source.buses[0].onboard=[]
  source._reassign_selected_bus_route()
  assert(int(source.buses[0].route)==1,"empty bus could not switch to the next route")
+
+ # Route timetable controls: headway bounds, persisted pause state, and
+ # stopping only at the next station rather than mid-road.
+ source.routes=[{"from":"0:0","to":"2:0","path":["0:0","1:0","2:0"],"headway":5.0,"paused":false}]
+ source._adjust_route_headway(0,-20.0)
+ assert(is_equal_approx(float(source.routes[0].headway),2.0),"route headway lower bound failed")
+ source._adjust_route_headway(0,6.0)
+ assert(is_equal_approx(float(source.routes[0].headway),8.0),"route headway adjustment failed")
+ source._set_route_paused(0,true)
+ assert(bool(source.routes[0].paused),"route pause state was not set")
+ assert(source._bus_is_at_stop({"segment":0,"t":0.0}),"bus at station should be considered stopped")
+ assert(not source._bus_is_at_stop({"segment":0,"t":0.45}),"bus mid-road must not be considered stopped")
+ source._set_route_paused(0,false)
+ assert(not bool(source.routes[0].paused),"route resume state was not set")
+ print("ROUTE_SCHEDULE_TEST_OK")
  print("FLEET_ROUTE_TEST_OK")
  print("ROUTE_STOP_TEST_OK")
  print("SAVE_LOAD_TEST_OK")
