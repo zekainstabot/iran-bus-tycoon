@@ -81,7 +81,8 @@ func _process(delta):
   passenger_clock=0.0
   _generate_passengers()
   changed=true
- for bus in buses:
+ for bus_index in range(buses.size()):
+  var bus:Dictionary=buses[bus_index]
   var dispatch_delay=float(bus.get("dispatch_delay",0.0))
   if dispatch_delay>0.0:
    bus.dispatch_delay=max(0.0,dispatch_delay-delta)
@@ -101,7 +102,13 @@ func _process(delta):
   if bool(routes[ri].get("paused",false)) and _bus_is_at_stop(bus):
    continue
   var effective_speed=bus_speed*(1.0+float(int(bus.get("level",1))-1)*0.10+float(bus.get("speed_level",0))*0.08)
-  bus.t=float(bus.t)+delta*effective_speed
+  var current_progress=float(bus.t)
+  var proposed_progress=current_progress+delta*effective_speed
+  var following_limit=_bus_following_limit(bus_index,ri,int(bus.get("segment",0)),bool(bus.get("reverse",false)),current_progress)
+  bus.t=min(proposed_progress,following_limit)
+  if bus.t<=current_progress+0.0001:
+   changed=true
+   continue
   if bus.t>=1.0:
    bus.t=0.0
    if not bus.reverse:
@@ -574,6 +581,24 @@ func _route_headway(route:Dictionary)->float:
 
 func _bus_is_at_stop(bus:Dictionary)->bool:
  return float(bus.get("t",0.0))<=0.0001
+
+func _bus_following_limit(bus_index:int,route_index:int,segment_index:int,reverse:bool,current_progress:float)->float:
+ var limit=1.0
+ const MIN_FOLLOWING_GAP=0.18
+ for other_index in range(buses.size()):
+  if other_index==bus_index:
+   continue
+  var other:Dictionary=buses[other_index]
+  if int(other.get("route",-1))!=route_index:
+   continue
+  if int(other.get("segment",-1))!=segment_index:
+   continue
+  if bool(other.get("reverse",false))!=reverse:
+   continue
+  var other_progress=float(other.get("t",0.0))
+  if other_progress>current_progress+0.0001:
+   limit=min(limit,max(0.0,other_progress-MIN_FOLLOWING_GAP))
+ return limit
 
 func _set_route_paused(route_index:int,paused:bool):
  if route_index<0 or route_index>=routes.size():
