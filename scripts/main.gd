@@ -46,6 +46,11 @@ var upgrade_button_rect=Rect2()
 var upgrade_tab_rect=Rect2()
 var upgrade_mode=false
 var fleet_mode=false
+var missions_mode=false
+var mission_claimed={}
+var mission_claim_rects=[]
+var mission_claim_ids=[]
+var mission_tab_rect=Rect2()
 var selected_bus=0
 var fleet_prev_rect=Rect2()
 var fleet_next_rect=Rect2()
@@ -212,7 +217,7 @@ func _mark_save_dirty():
 func _save_game():
  var session_elapsed=max(60.0,float(int(Time.get_unix_time_from_system())-session_started_unix)) if session_started_unix>0 else 0.0
  var offline_income_rate=float(session_income_earned)/session_elapsed if session_elapsed>0.0 else 0.0
- var payload={"version":1,"saved_at_unix":int(Time.get_unix_time_from_system()),"offline_income_rate":offline_income_rate,"money":money,"experience":experience,"experience_to_next":experience_to_next,"level":level,"gems":gems,"keys":keys,"speed_upgrade_level":speed_upgrade_level,"income_upgrade_level":income_upgrade_level,"stations":stations,"roads":roads,"routes":routes,"buses":buses,"city_stats":city_stats,"station_passengers":station_passengers,"station_levels":station_levels}
+ var payload={"version":1,"saved_at_unix":int(Time.get_unix_time_from_system()),"offline_income_rate":offline_income_rate,"money":money,"experience":experience,"experience_to_next":experience_to_next,"level":level,"gems":gems,"keys":keys,"speed_upgrade_level":speed_upgrade_level,"income_upgrade_level":income_upgrade_level,"stations":stations,"roads":roads,"routes":routes,"buses":buses,"city_stats":city_stats,"station_passengers":station_passengers,"station_levels":station_levels,"mission_claimed":mission_claimed}
  var file=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
  if file==null:
   push_warning("Save failed: "+str(FileAccess.get_open_error()))
@@ -284,6 +289,9 @@ func _load_game():
  var saved_station_levels=data.get("station_levels",{})
  if saved_station_levels is Dictionary:
   station_levels=saved_station_levels
+  var saved_missions=data.get("mission_claimed",{})
+  if saved_missions is Dictionary:
+   mission_claimed=saved_missions
  _assign_idle_buses()
  save_dirty=false
  print("SAVE LOADED: level=",level," stations=",stations.size()," buses=",buses.size()," routes=",routes.size())
@@ -308,6 +316,10 @@ func _update_layout():
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
  route_tab_rect=Rect2(s.x*.225,s.y*.898,s.x*.18,s.y*.058)
  fleet_tab_rect=Rect2(s.x*.605,s.y*.898,s.x*.18,s.y*.058)
+ mission_tab_rect=Rect2(s.x*.795,s.y*.898,s.x*.18,s.y*.058)
+ mission_claim_rects.clear()
+ for mission_i in range(2):
+  mission_claim_rects.append(Rect2(s.x*.70,s.y*.728+mission_i*s.y*.065,s.x*.22,s.y*.045))
  fleet_prev_rect=Rect2(s.x*.075,s.y*.725,s.x*.10,s.y*.045)
  fleet_next_rect=Rect2(s.x*.825,s.y*.725,s.x*.10,s.y*.045)
  fleet_slot_rects.clear()
@@ -355,6 +367,7 @@ func _draw():
  _draw_upgrade_panel(s)
  _draw_route_panel(s)
  _draw_fleet_panel(s)
+ _draw_missions_panel(s)
  _footer(s)
  if offline_income_popup>0:
   _draw_offline_income_popup(s)
@@ -1006,6 +1019,70 @@ func _merge_bus_pair(source_index:int,target_index:int)->bool:
  queue_redraw()
  return true
 
+
+func _mission_definitions()->Array:
+ return [
+  {"id":"station_2","title":"راه‌اندازی ایستگاه دوم","target":2,"reward":800},
+  {"id":"road_1","title":"اتصال دو ایستگاه با جاده","target":1,"reward":1200},
+  {"id":"bus_1","title":"خرید اولین اتوبوس","target":1,"reward":1500},
+  {"id":"passengers_10","title":"جابه‌جایی ۱۰ مسافر","target":10,"reward":2000},
+  {"id":"city_upgrade_1","title":"ارتقای یک شهر","target":1,"reward":2500},
+  {"id":"merge_1","title":"ساخت اتوبوس سطح ۲","target":2,"reward":3000}
+ ]
+func _mission_progress(mission_id:String)->int:
+ match mission_id:
+  "station_2": return stations.size()
+  "road_1": return roads.size()
+  "bus_1": return buses.size()
+  "passengers_10":
+   var total=0
+   for bus in buses: total+=int(bus.get("passengers_delivered",0))
+   return total
+  "city_upgrade_1":
+   var total=0
+   for city in city_stats: total+=max(0,int(city.get("level",1))-1)
+   return total
+  "merge_1":
+   var best_level=1
+   for bus in buses: best_level=max(best_level,int(bus.get("level",1)))
+   return best_level
+ return 0
+func _claim_mission(mission_id:String)->bool:
+ if bool(mission_claimed.get(mission_id,false)): return false
+ for mission in _mission_definitions():
+  if str(mission.id)!=mission_id: continue
+  if _mission_progress(mission_id)<int(mission.target): return false
+  money+=int(mission.reward)
+  mission_claimed[mission_id]=true
+  _mark_save_dirty()
+  return true
+ return false
+func _draw_missions_panel(s):
+ if not missions_mode: return
+ var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
+ draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
+ draw_string(ui_font,Vector2(rect.position.x+14,rect.position.y+23),"مأموریت‌های فعال",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-28,16*scale_factor,Color("#365b75"))
+ mission_claim_ids.clear()
+ var active=[]
+ for mission in _mission_definitions():
+  if bool(mission_claimed.get(str(mission.id),false)): continue
+  active.append(mission)
+  if active.size()>=2: break
+ if active.is_empty():
+  draw_string(ui_font,Vector2(rect.position.x+14,rect.position.y+68),"همه مأموریت‌های فعلی تکمیل شده‌اند؛ با پیشرفت بازی مأموریت‌های تازه باز می‌شوند.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-28,13*scale_factor,Color("#365b75"))
+  return
+ for i in range(active.size()):
+  var mission=active[i]
+  var mid=str(mission.id)
+  mission_claim_ids.append(mid)
+  var progress=min(_mission_progress(mid),int(mission.target))
+  var row_y=rect.position.y+30+i*rect.size.y*.46
+  var line="%s  •  %d/%d  •  پاداش %s تومان"%[str(mission.title),progress,int(mission.target),_money(int(mission.reward))]
+  draw_string(ui_font,Vector2(rect.position.x+14,row_y+12),line,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x*.62,12*scale_factor,Color("#365b75"))
+  var ready=progress>=int(mission.target)
+  draw_rect(mission_claim_rects[i],Color("#27836c") if ready else Color("#87949a"),true,7*scale_factor)
+  draw_string(ui_font,mission_claim_rects[i].position+Vector2(2,mission_claim_rects[i].size.y*.68),"دریافت" if ready else "در حال انجام",HORIZONTAL_ALIGNMENT_CENTER,mission_claim_rects[i].size.x-4,12*scale_factor,TEXT)
+
 func _draw_fleet_panel(s):
  if not fleet_mode:
   return
@@ -1139,7 +1216,7 @@ func _draw_route_panel(s):
  draw_rect(route_headway_plus_rect,Color("#7895a5"),true,7*scale_factor)
  draw_string(ui_font,route_headway_plus_rect.position+Vector2(2,route_headway_plus_rect.size.y*.70),"+ فاصله  •  %.0f ثانیه"%_route_headway(chosen),HORIZONTAL_ALIGNMENT_CENTER,route_headway_plus_rect.size.x-4,13*scale_factor,TEXT)
 func _draw_bus_button(s):
- if upgrade_mode or route_mode or fleet_mode:
+ if upgrade_mode or route_mode or fleet_mode or missions_mode:
   return
  var ready_to_buy=not routes.is_empty()
  var col=Color("#237d70") if ready_to_buy and money>=bus_cost else Color("#526b78")
@@ -1158,7 +1235,7 @@ func _buy_bus():
 func _footer(s):
  var y=s.y*.89
  draw_rect(Rect2(s.x*.025,y,s.x*.95,s.y*.075),Color("#d7e5f3"),true,12*scale_factor)
- var labels=["نقشه","خطوط","ارتقا","ناوگان","تنظیمات"]
+ var labels=["نقشه","خطوط","ارتقا","ناوگان","مأموریت"]
  for i in range(labels.size()):
   var w=s.x*.18;var x=s.x*.035+i*s.x*.19
   var tint=Color("#aec8e2")
@@ -1233,6 +1310,21 @@ func _update_pinch():
  pinch_distance=distance
  queue_redraw()
 func _start(pos):
+ if offline_income_popup<=0 and mission_tab_rect.has_point(pos):
+  missions_mode=not missions_mode
+  route_mode=false
+  upgrade_mode=false
+  fleet_mode=false
+  selected_city=-1
+  queue_redraw()
+  return
+ if missions_mode:
+  for mission_i in range(min(mission_claim_rects.size(),mission_claim_ids.size())):
+   if mission_claim_rects[mission_i].has_point(pos):
+    _claim_mission(str(mission_claim_ids[mission_i]))
+    queue_redraw()
+    return
+  return
  if offline_income_popup>0:
   if offline_income_dismiss_rect.has_point(pos):
    offline_income_popup=0
