@@ -110,9 +110,9 @@ func _run_save_load_test():
  source.station_passengers={"0:0":{"waiting":{"0:1":0},"total_served":0},"0:1":{"waiting":{"0:0":0},"total_served":0}}
  source._generate_passengers()
  assert(int(source.station_passengers["0:0"]["waiting"]["0:1"])==2,"station level did not increase passenger generation")
- source.station_passengers["0:0"]["waiting"]["0:1"]=29
+ source.station_passengers["0:0"]["waiting"]["0:1"]=49
  source._generate_passengers()
- assert(source._waiting_total_at_station("0:0")==30,"station passenger capacity was exceeded")
+ assert(source._waiting_total_at_station("0:0")==50,"station passenger capacity was exceeded")
  source.money=10000
  source.selected_station_key="0:0"
  var old_station_level=source._station_level("0:0")
