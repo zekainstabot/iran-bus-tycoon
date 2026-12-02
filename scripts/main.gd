@@ -278,21 +278,19 @@ func _draw_station_icon(p:Vector2,active:bool):
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
   var c=city_defs[ci]
-  # Only Tabriz is available at the start; all other cities are locked.
-  var unlocked=c.n=="تبریز"
-  var p=_city_point(ci,0)
-  var k=_key(ci,0)
-  if stations.has(k):
-   _draw_station_icon(p,true)
-  elif unlocked:
-   draw_circle(p,15*scale_factor,Color("#fffdf2"))
-   draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
-   _draw_station_icon(p,true)
-  elif unlocked:
-   # Only unlocked cities are visible on the map; locked provinces stay clean.
-   pass
-  if unlocked:
-   draw_string(ui_font,p+Vector2(13,-15)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
+  # The first three independent station slots in Tabriz are playable at game start.
+  if c.n=="تبریز":
+   for si in range(3):
+    var p=_city_point(ci,si)
+    var k=_key(ci,si)
+    if stations.has(k):
+     _draw_station_icon(p,true)
+    else:
+     draw_circle(p,15*scale_factor,Color("#fffdf2"))
+     draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
+     _draw_station_icon(p,false)
+   var label_point=_city_point(ci,1)
+   draw_string(ui_font,label_point+Vector2(18,-22)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
 func _draw_buses():
  for bus in buses:
   var ri=int(bus.route)
