@@ -162,7 +162,7 @@ func _process(delta):
  if changed or not buses.is_empty() or offline_income_popup>0:
   queue_redraw()
 func _normalize_province_name(value:String)->String:
- return value.replace("‎","").replace("‏","").replace("ي","ی").replace("ك","ک").strip_edges()
+ return value.replace("\u200e","").replace("\u200f","").replace("ي","ی").replace("ك","ک").strip_edges()
 
 func _load_boundaries():
  provinces.clear()
