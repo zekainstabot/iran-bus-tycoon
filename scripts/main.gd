@@ -259,8 +259,8 @@ func _update_layout():
  fleet_prev_rect=Rect2(s.x*.075,s.y*.725,s.x*.10,s.y*.045)
  fleet_next_rect=Rect2(s.x*.825,s.y*.725,s.x*.10,s.y*.045)
  fleet_action_rects.clear()
- for action_i in range(4):
-  fleet_action_rects.append(Rect2(s.x*(.065+action_i*.222),s.y*.785,s.x*.205,s.y*.047))
+ for action_i in range(5):
+  fleet_action_rects.append(Rect2(s.x*(.055+action_i*.181),s.y*.785,s.x*.17,s.y*.047))
 func _map_xy(lon,lat):
  var x_norm=(lon-bounds.position.x)/bounds.size.x
  var min_y=_mercator_y(bounds.position.y)
@@ -714,6 +714,31 @@ func _upgrade_bus_stat(stat:int):
  _mark_save_dirty()
  queue_redraw()
 
+func _reassign_selected_bus_route():
+ if routes.size()<2 or selected_bus<0 or selected_bus>=buses.size():
+  return
+ var bus=buses[selected_bus]
+ # Never abandon passengers mid-journey; route changes are allowed after
+ # the current load has been delivered.
+ if not bus.get("onboard",[]).is_empty():
+  return
+ var old_route=int(bus.get("route",-1))
+ var next_route=(old_route+1)%routes.size()
+ if old_route<0:
+  next_route=0
+ bus.route=next_route
+ bus.segment=0
+ bus.t=0.0
+ bus.reverse=false
+ bus.wait_timer=0.0
+ bus.dispatch_delay=0.0
+ bus.trips=0
+ bus.onboard=[]
+ _handle_bus_stop(bus,routes[next_route],0,true)
+ buses[selected_bus]=bus
+ _mark_save_dirty()
+ queue_redraw()
+
 func _merge_selected_bus():
  if buses.size()<2 or selected_bus<0 or selected_bus>=buses.size():
   return
@@ -780,8 +805,13 @@ func _draw_fleet_panel(s):
    break
  var merge_col=Color("#6b65a8") if merge_index>=0 else Color("#87949a")
  draw_rect(fleet_action_rects[3],merge_col,true,8*scale_factor)
- var merge_label="ادغام با اتوبوس هم‌سطح" if merge_index>=0 else "هم‌سطحِ هم‌خط موجود نیست"
+ var merge_label="ادغام" if merge_index>=0 else "بدون هم‌سطح"
  draw_string(ui_font,fleet_action_rects[3].position+Vector2(3,fleet_action_rects[3].size.y*.67),merge_label,HORIZONTAL_ALIGNMENT_CENTER,fleet_action_rects[3].size.x-6,12*scale_factor,TEXT)
+ var has_onboard=not bus.get("onboard",[]).is_empty()
+ var route_col=Color("#27836c") if routes.size()>1 and not has_onboard else Color("#87949a")
+ draw_rect(fleet_action_rects[4],route_col,true,8*scale_factor)
+ var route_label="تغییر خط" if not has_onboard else "پس از تخلیه"
+ draw_string(ui_font,fleet_action_rects[4].position+Vector2(3,fleet_action_rects[4].size.y*.67),route_label,HORIZONTAL_ALIGNMENT_CENTER,fleet_action_rects[4].size.x-6,12*scale_factor,TEXT)
 
 func _draw_route_panel(s):
  if not route_mode:
@@ -934,8 +964,10 @@ func _start(pos):
    if fleet_action_rects[action_i].has_point(pos):
     if action_i<3:
      _upgrade_bus_stat(action_i)
-    else:
+    elif action_i==3:
      _merge_selected_bus()
+    else:
+     _reassign_selected_bus_route()
     return
   return
  if upgrade_mode and upgrade_button_rect.has_point(pos):
