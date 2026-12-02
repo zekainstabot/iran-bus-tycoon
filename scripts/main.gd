@@ -100,19 +100,21 @@ func _process(delta):
     if bus.segment>=path.size()-1:
      bus.segment=path.size()-2
      bus.reverse=true
-     bus.trips=int(bus.get("trips",0))+1
-     money+=_collect_route_passengers(routes[ri],false,bus)
+     _handle_bus_stop(bus,routes[ri],path.size()-1,false)
      bus.wait_timer=_vehicle_send_delay(routes[ri],false)
-     _mark_save_dirty()
+    else:
+     _handle_bus_stop(bus,routes[ri],bus.segment+1,true)
    else:
     bus.segment-=1
     if bus.segment<0:
      bus.segment=0
      bus.reverse=false
      bus.trips=int(bus.get("trips",0))+1
-     money+=_collect_route_passengers(routes[ri],true,bus)
+     _handle_bus_stop(bus,routes[ri],0,true)
      bus.wait_timer=_vehicle_send_delay(routes[ri],true)
-     _mark_save_dirty()
+    else:
+     _handle_bus_stop(bus,routes[ri],bus.segment,false)
+   _mark_save_dirty()
    changed=true
  if changed or not buses.is_empty():
   queue_redraw()
@@ -563,6 +565,75 @@ func _generate_passengers():
     continue
    waiting[str(destination_key)]=min(999,int(waiting.get(str(destination_key),0))+1)
   station_passengers[origin_key].waiting=waiting
+
+func _distance_km_between_keys(a_key:String,b_key:String)->float:
+ var ai=int(a_key.split(":")[0])
+ var bi=int(b_key.split(":")[0])
+ var a:Vector2=city_defs[ai].p
+ var b:Vector2=city_defs[bi].p
+ var lat1=deg_to_rad(a.y)
+ var lat2=deg_to_rad(b.y)
+ var dlat=lat2-lat1
+ var dlon=deg_to_rad(b.x-a.x)
+ var h=sin(dlat*0.5)*sin(dlat*0.5)+cos(lat1)*cos(lat2)*sin(dlon*0.5)*sin(dlon*0.5)
+ return 6371.0*2.0*atan2(sqrt(h),sqrt(max(0.0,1.0-h)))
+
+func _route_distance_km(path:Array,from_index:int,to_index:int)->float:
+ var total=0.0
+ var step=1 if to_index>=from_index else -1
+ var i=from_index
+ while i!=to_index:
+  total+=_distance_km_between_keys(str(path[i]),str(path[i+step]))
+  i+=step
+ return total
+
+func _handle_bus_stop(bus:Dictionary,route:Dictionary,stop_index:int,forward:bool):
+ var path:Array=route.path
+ if stop_index<0 or stop_index>=path.size():
+  return
+ var stop_key=str(path[stop_index])
+ var onboard:Array=bus.get("onboard",[])
+ var remaining=[]
+ var free_capacity=12+int(city_stats[int(stop_key.split(":")[0])].get("level",1))*3+max(0,int(bus.get("level",1))-1)*4+int(bus.get("capacity_level",0))*3
+ var onboard_count=0
+ for passenger_group in onboard:
+  onboard_count+=int(passenger_group.get("count",0))
+ for passenger_group in onboard:
+  if str(passenger_group.get("destination",""))==stop_key:
+   var count=int(passenger_group.get("count",0))
+   var origin_city=int(passenger_group.get("origin_city",0))
+   var destination_city=int(stop_key.split(":")[0])
+   var origin_key=str(passenger_group.get("origin",""))
+   var origin_station_data=station_passengers.get(origin_key,{"waiting":{},"total_served":0})
+   origin_station_data.total_served=int(origin_station_data.get("total_served",0))+count
+   station_passengers[origin_key]=origin_station_data
+   city_stats[origin_city].total_served=int(city_stats[origin_city].get("total_served",0))+count
+   var distance_km=_route_distance_km(path,int(passenger_group.get("board_index",stop_index)),stop_index)
+   var fare_multiplier=1.0+distance_km/250.0
+   fare_multiplier*=1.0+max(0,int(bus.get("level",1))-1)*0.12+int(bus.get("income_level",0))*0.12
+   fare_multiplier*=1.0+max(0,int(city_stats[origin_city].get("level",1))-1)*0.05
+   money+=int(round(count*bus_fare_income*fare_multiplier))
+   _add_experience(count*(2+int(distance_km/200.0)))
+   free_capacity+=count
+  else:
+   remaining.append(passenger_group)
+ var direction_step=1 if forward else -1
+ var next_index=stop_index+direction_step
+ while next_index>=0 and next_index<path.size() and onboard_count<free_capacity:
+  var destination_key=str(path[next_index])
+  if station_passengers.has(stop_key):
+   var station_data=station_passengers[stop_key]
+   var waiting:Dictionary=station_data.get("waiting",{})
+   var available=int(waiting.get(destination_key,0))
+   var boarded=min(available,free_capacity-onboard_count)
+   if boarded>0:
+    waiting[destination_key]=available-boarded
+    station_data.waiting=waiting
+    station_passengers[stop_key]=station_data
+    remaining.append({"destination":destination_key,"origin":stop_key,"origin_city":int(stop_key.split(":")[0]),"board_index":stop_index,"count":boarded})
+    onboard_count+=boarded
+  next_index+=direction_step
+ bus.onboard=remaining
 
 func _collect_route_passengers(route:Dictionary, from_start:bool, bus:Dictionary):
  var origin_key=str(route.from) if from_start else str(route.to)
