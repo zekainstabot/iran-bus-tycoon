@@ -1,6 +1,6 @@
 extends Node2D
 const BG=Color("#dce8e8");const LOCKED=Color("#d8c7a8");const ACTIVE=Color("#78b96f");const BORDER=Color("#526775");const ROAD=Color("#ffffff");const PREVIEW=Color("#62d49a");const BAD=Color("#ef5555");const STATION=Color("#f0bd55");const TEXT=Color("#f4f4ef");const MUTED=Color("#aab8bd")
-var provinces=[];var counties=[];var stations={}
+var provinces=[];var stations={}
 var roads:Array[Dictionary]=[]
 var buses:Array[Dictionary]=[]
 var routes:Array[Dictionary]=[]
@@ -82,67 +82,53 @@ func _process(delta):
  if changed or not buses.is_empty():
   queue_redraw()
 func _load_boundaries():
- provinces.clear()
- counties.clear()
- var province_path="res://data/provinces.json"
- if FileAccess.file_exists(province_path):
-  var pf=FileAccess.open(province_path,FileAccess.READ)
-  if pf:
-   var pp=JSON.new()
-   if pp.parse(pf.get_as_text())==OK and pp.data is Array:
-    provinces=pp.data
- var county_paths=[
-  "res://data/counties_part_01.geojson",
-  "res://data/counties_part_02.geojson",
-  "res://data/counties_part_03.geojson",
-  "res://data/counties_part_04.geojson"
- ]
- var min_lon=INF
- var min_lat=INF
- var max_lon=-INF
- var max_lat=-INF
- var valid_points=0
- for county_path in county_paths:
-  if not FileAccess.file_exists(county_path):
-   push_error("IRAN COUNTY MAP: missing "+county_path)
-   continue
-  var cf=FileAccess.open(county_path,FileAccess.READ)
-  if cf==null:
-   push_error("IRAN COUNTY MAP: cannot open "+county_path)
-   continue
-  var cp=JSON.new()
-  if cp.parse(cf.get_as_text())!=OK or not (cp.data is Dictionary) or not cp.data.has("features"):
-   push_error("IRAN COUNTY MAP JSON ERROR: "+county_path)
-   continue
-  for feature in cp.data.features:
-   if not feature is Dictionary or not feature.has("geometry"):
-    continue
-   var geometry=feature.geometry
-   if not geometry is Dictionary or not geometry.has("coordinates"):
-    continue
-   var entry={"name":str(feature.get("name","شهرستان")),"province_code":str(feature.get("province_code","")),"geometry":geometry}
-   counties.append(entry)
-   var polygons=[]
-   if geometry.get("type","")=="Polygon":
-    polygons=[geometry.coordinates]
-   elif geometry.get("type","")=="MultiPolygon":
-    polygons=geometry.coordinates
-   for polygon in polygons:
-    for ring in polygon:
-     for xy in ring:
-      if xy is Array and xy.size()>=2:
-       min_lon=min(min_lon,float(xy[0]))
-       max_lon=max(max_lon,float(xy[0]))
-       min_lat=min(min_lat,float(xy[1]))
-       max_lat=max(max_lat,float(xy[1]))
-       valid_points+=1
- if valid_points<3 or min_lon==INF or min_lat==INF:
-  provinces.clear()
-  counties.clear()
-  push_error("IRAN COUNTY MAP: no valid county boundary points found")
-  return
- bounds=Rect2(min_lon-0.25,min_lat-0.25,(max_lon-min_lon)+0.5,(max_lat-min_lat)+0.5)
- print("IRAN COUNTY MAP READY: ",counties.size()," county features, ",valid_points," boundary points, bounds=",bounds)
+	provinces.clear()
+	var province_path="res://data/provinces.json"
+	if not FileAccess.file_exists(province_path):
+		push_error("IRAN PROVINCE MAP: missing "+province_path)
+		return
+	var pf=FileAccess.open(province_path,FileAccess.READ)
+	if pf==null:
+		push_error("IRAN PROVINCE MAP: cannot open "+province_path)
+		return
+	var parser=JSON.new()
+	if parser.parse(pf.get_as_text())!=OK or not (parser.data is Array):
+		push_error("IRAN PROVINCE MAP: invalid JSON data")
+		return
+	var min_lon=INF
+	var min_lat=INF
+	var max_lon=-INF
+	var max_lat=-INF
+	var valid_points=0
+	for item in parser.data:
+		if not item is Dictionary or not item.has("rings"):
+			continue
+		var province_rings=[]
+		for ring in item.rings:
+			if not ring is Array or ring.size()<3:
+				continue
+			var clean_ring=[]
+			for xy in ring:
+				if xy is Array and xy.size()>=2:
+					var lon=float(xy[0])
+					var lat=float(xy[1])
+					clean_ring.append(Vector2(lon,lat))
+					min_lon=min(min_lon,lon)
+					max_lon=max(max_lon,lon)
+					min_lat=min(min_lat,lat)
+					max_lat=max(max_lat,lat)
+					valid_points+=1
+			if clean_ring.size()>=3:
+				province_rings.append(clean_ring)
+		if not province_rings.is_empty():
+			provinces.append({"name":str(item.get("name","استان")),"rings":province_rings})
+	if valid_points<3 or min_lon==INF or min_lat==INF:
+		provinces.clear()
+		push_error("IRAN PROVINCE MAP: no valid province boundary points found")
+		return
+	bounds=Rect2(min_lon-0.25,min_lat-0.25,(max_lon-min_lon)+0.5,(max_lat-min_lat)+0.5)
+	print("IRAN PROVINCE MAP READY: ",provinces.size()," provinces, ",valid_points," boundary points, bounds=",bounds)
+
 func _notification(what):
  if what==NOTIFICATION_WM_SIZE_CHANGED:
   _update_layout()
@@ -187,7 +173,7 @@ func _draw():
   draw_string(ui_font,Vector2(s.x*.09,s.y*.36),"خطای داده نقشه در گزارش بازی ثبت شده است",HORIZONTAL_ALIGNMENT_LEFT,s.x*.82,17*scale_factor,Color("#713e3e"))
   draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
  else:
-  draw_string(ui_font,Vector2(s.x*.07,s.y*.19),"نقشه شهرستانی ایران  •  "+str(counties.size())+" شهرستان",HORIZONTAL_ALIGNMENT_CENTER,s.x*.86,20*scale_factor,Color("#294d60"))
+  draw_string(ui_font,Vector2(s.x*.07,s.y*.19),"نقشه تقسیمات استانی ایران  •  ۳۱ استان",HORIZONTAL_ALIGNMENT_CENTER,s.x*.86,20*scale_factor,Color("#294d60"))
   _draw_provinces()
   _draw_roads()
   _draw_city_nodes()
@@ -244,42 +230,28 @@ func _header(s):
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.43),"IRAN • WORLD MAP",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,17*scale_factor,Color("#668ba6"))
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.78),"مرحله "+str(level)+"  •  مرزبندی شهرستان‌ها",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,19*scale_factor,Color("#315f82"))
 func _draw_provinces():
- # Draw real county boundaries from OpenStreetMap-derived GeoJSON.
- # Each county is an independent locked/unlocked region.
- for county in counties:
-  var geometry=county.geometry
-  var county_name=str(county.name)
-  var active=county_name.contains("تبریز")
-  var fill=Color("#78b96f") if active else Color("#d8c7a8")
-  var polygons=[]
-  if geometry.get("type","")=="Polygon":
-   polygons=[geometry.coordinates]
-  elif geometry.get("type","")=="MultiPolygon":
-   polygons=geometry.coordinates
-  for polygon in polygons:
-   if polygon.is_empty():
-    continue
-   var outer=PackedVector2Array()
-   for xy in polygon[0]:
-    if xy is Array and xy.size()>=2:
-     var point=_map_xy(float(xy[0]),float(xy[1]))
-     if outer.is_empty() or outer[outer.size()-1].distance_to(point)>0.01:
-      outer.append(point)
-   if outer.size()>2:
-    if outer[0].distance_to(outer[outer.size()-1])<0.01:
-     outer.remove_at(outer.size()-1)
-    if outer.size()>=3:
-     draw_colored_polygon(outer,fill)
-   # Draw outer and inner rings as thin county borders.
-   for ring in polygon:
-    var outline=PackedVector2Array()
-    for xy in ring:
-     if xy is Array and xy.size()>=2:
-      outline.append(_map_xy(float(xy[0]),float(xy[1])))
-    if outline.size()>2:
-     if outline[0].distance_to(outline[outline.size()-1])>0.01:
-      outline.append(outline[0])
-     draw_polyline(outline,Color("#786d5e"),1.0*scale_factor,true)
+	# Draw the 31 province boundaries only. City/county polygons are not loaded.
+	for province in provinces:
+		var province_name=str(province.name)
+		var active=province_name.contains("آذربایجان شرقی")
+		var fill=Color("#78b96f") if active else Color("#d8c7a8")
+		for ring in province.rings:
+			var polygon=PackedVector2Array()
+			for geo_point in ring:
+				var point=_map_xy(geo_point.x,geo_point.y)
+				if polygon.is_empty() or polygon[polygon.size()-1].distance_to(point)>0.01:
+					polygon.append(point)
+			if polygon.size()>2 and polygon[0].distance_to(polygon[polygon.size()-1])<0.01:
+				polygon.remove_at(polygon.size()-1)
+			if polygon.size()<3:
+				continue
+			# Guard the renderer against invalid/self-intersecting source rings.
+			var triangles=Geometry2D.triangulate_polygon(polygon)
+			if triangles.size()>=3:
+				draw_colored_polygon(polygon,fill,triangles)
+			var outline=polygon.duplicate()
+			outline.append(outline[0])
+			draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
 
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
