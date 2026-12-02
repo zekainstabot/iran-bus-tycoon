@@ -96,7 +96,7 @@ func _process(delta):
   var path=routes[ri].path
   if path.size()<2:
    continue
-  if bool(routes[ri].get("paused",false)) and _bus_is_at_terminal(bus,path.size()):
+  if bool(routes[ri].get("paused",false)) and _bus_is_at_stop(bus):
    continue
   var effective_speed=bus_speed*(1.0+float(int(bus.get("level",1))-1)*0.10+float(bus.get("speed_level",0))*0.08)
   bus.t=float(bus.t)+delta*effective_speed
@@ -109,6 +109,7 @@ func _process(delta):
      bus.reverse=true
      _handle_bus_stop(bus,routes[ri],path.size()-1,false)
      bus.wait_timer=_vehicle_send_delay(routes[ri],false)
+     bus.dispatch_delay=_route_headway(routes[ri])
     else:
      _handle_bus_stop(bus,routes[ri],bus.segment+1,true)
    else:
@@ -119,6 +120,7 @@ func _process(delta):
      bus.trips=int(bus.get("trips",0))+1
      _handle_bus_stop(bus,routes[ri],0,true)
      bus.wait_timer=_vehicle_send_delay(routes[ri],true)
+     bus.dispatch_delay=_route_headway(routes[ri])
     else:
      _handle_bus_stop(bus,routes[ri],bus.segment,false)
    _mark_save_dirty()
@@ -528,10 +530,8 @@ func _vehicle_send_delay(route:Dictionary,at_start:bool)->float:
 func _route_headway(route:Dictionary)->float:
  return clampf(float(route.get("headway",5.0)),2.0,30.0)
 
-func _bus_is_at_terminal(bus:Dictionary,path_size:int)->bool:
- var segment=int(bus.get("segment",0))
- var reverse=bool(bus.get("reverse",false))
- return (segment==0 and not reverse) or (segment==path_size-2 and reverse)
+func _bus_is_at_stop(bus:Dictionary)->bool:
+ return float(bus.get("t",0.0))<=0.0001
 
 func _set_route_paused(route_index:int,paused:bool):
  if route_index<0 or route_index>=routes.size():
