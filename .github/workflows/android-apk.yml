@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, fix/playable-tabriz-and-bus-purchase, release/myket-preparation]
   pull_request:
-    branches: [main]
+    branches: [main, fix/playable-tabriz-and-bus-purchase]
   workflow_dispatch:
 
 concurrency:
