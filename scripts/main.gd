@@ -120,6 +120,7 @@ func _process(delta):
      bus.segment=0
      bus.reverse=false
      bus.trips=int(bus.get("trips",0))+1
+     _record_route_trip(routes[ri])
      _handle_bus_stop(bus,routes[ri],0,true)
      bus.wait_timer=_vehicle_send_delay(routes[ri],true)
      bus.dispatch_delay=_route_headway(routes[ri])
@@ -954,6 +955,21 @@ func _route_revenue(route:Dictionary)->int:
 func _route_delivered(route:Dictionary)->int:
  return max(0,int(route.get("passengers_delivered",0)))
 
+func _record_route_trip(route:Dictionary):
+ route["completed_trips"]=max(0,int(route.get("completed_trips",0)))+1
+ _mark_save_dirty()
+
+func _route_trips(route:Dictionary)->int:
+ return max(0,int(route.get("completed_trips",0)))
+
+func _route_average_revenue(route:Dictionary)->int:
+ var trips=_route_trips(route)
+ return int(round(float(_route_revenue(route))/float(trips))) if trips>0 else 0
+
+func _route_average_fare(route:Dictionary)->int:
+ var delivered=_route_delivered(route)
+ return int(round(float(_route_revenue(route))/float(delivered))) if delivered>0 else 0
+
 func _draw_route_panel(s):
  if not route_mode:
   return
@@ -974,7 +990,7 @@ func _draw_route_panel(s):
    if int(bus.get("route",-1))==i:
     bus_count+=1
   var status="متوقف" if bool(route.get("paused",false)) else "فعال"
-  var line="%s ↔ %s • %d اتوبوس • %d منتظر • %d سوار • %d جابه‌جا • درآمد %s • %s"%[city_defs[from_index].n,city_defs[to_index].n,bus_count,_route_waiting_total(route),_route_onboard_total(i),_route_delivered(route),_money(_route_revenue(route)),status]
+  var line="%s ↔ %s • %d اتوبوس • %d منتظر • %d سوار • %d جابه‌جا • %d سفر • میانگین %s/سفر • %s"%[city_defs[from_index].n,city_defs[to_index].n,bus_count,_route_waiting_total(route),_route_onboard_total(i),_route_delivered(route),_route_trips(route),_money(_route_average_revenue(route)),status]
   var tint=Color("#c8e3dc") if i==selected_route else Color("#edf3f7")
   draw_rect(route_row_rects[i],tint,true,5*scale_factor)
   draw_string(ui_font,Vector2(route_row_rects[i].position.x+4,route_row_rects[i].position.y+route_row_rects[i].size.y*.82),line,HORIZONTAL_ALIGNMENT_LEFT,route_row_rects[i].size.x-8,10*scale_factor,Color("#365b75"))
