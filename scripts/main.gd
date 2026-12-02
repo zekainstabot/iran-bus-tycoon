@@ -854,20 +854,32 @@ func _draw_route_panel(s):
   return
  var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
  draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
- draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+30),"خطوط فعال شرکت",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
+ draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+25),"مدیریت خطوط و زمان‌بندی حرکت",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,18*scale_factor,Color("#365b75"))
  if routes.is_empty():
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+70),"هنوز خطی ساخته نشده؛ دو ایستگاه را با جاده به هم وصل کن.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
- else:
-  for i in range(min(routes.size(),3)):
-   var route=routes[i]
-   var from_index=int(str(route.from).split(":")[0])
-   var to_index=int(str(route.to).split(":")[0])
-   var bus_count=0
-   for bus in buses:
-    if int(bus.route)==i:
-     bus_count+=1
-   var line=city_defs[from_index].n+"  ↔  "+city_defs[to_index].n+"     اتوبوس: "+str(bus_count)
-   draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+62+i*25),line,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+75),"برای ساخت خط، ایستگاه‌ها را با جاده به هم متصل کن.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
+  return
+ selected_route=clampi(selected_route,0,routes.size()-1)
+ for i in range(min(routes.size(),3)):
+  var route=routes[i]
+  var from_index=int(str(route.from).split(":")[0])
+  var to_index=int(str(route.to).split(":")[0])
+  var bus_count=0
+  for bus in buses:
+   if int(bus.get("route",-1))==i:
+    bus_count+=1
+  var status="متوقف" if bool(route.get("paused",false)) else "فعال"
+  var line="%s  ↔  %s   •   %d ایستگاه   •   %d اتوبوس   •   %s"%[city_defs[from_index].n,city_defs[to_index].n,route.path.size(),bus_count,status]
+  var tint=Color("#c8e3dc") if i==selected_route else Color("#edf3f7")
+  draw_rect(route_row_rects[i],tint,true,5*scale_factor)
+  draw_string(ui_font,Vector2(route_row_rects[i].position.x+8,route_row_rects[i].position.y+route_row_rects[i].size.y*.78),line,HORIZONTAL_ALIGNMENT_LEFT,route_row_rects[i].size.x-16,13*scale_factor,Color("#365b75"))
+ var chosen=routes[selected_route]
+ var pause_label="ادامه حرکت" if bool(chosen.get("paused",false)) else "توقف در ایستگاه بعدی"
+ draw_rect(route_pause_rect,Color("#587e83"),true,7*scale_factor)
+ draw_string(ui_font,route_pause_rect.position+Vector2(4,route_pause_rect.size.y*.70),pause_label,HORIZONTAL_ALIGNMENT_CENTER,route_pause_rect.size.x-8,13*scale_factor,TEXT)
+ draw_rect(route_headway_minus_rect,Color("#7895a5"),true,7*scale_factor)
+ draw_string(ui_font,route_headway_minus_rect.position+Vector2(2,route_headway_minus_rect.size.y*.70),"فاصله −",HORIZONTAL_ALIGNMENT_CENTER,route_headway_minus_rect.size.x-4,13*scale_factor,TEXT)
+ draw_rect(route_headway_plus_rect,Color("#7895a5"),true,7*scale_factor)
+ draw_string(ui_font,route_headway_plus_rect.position+Vector2(2,route_headway_plus_rect.size.y*.70),"+ فاصله  •  %.0f ثانیه"%_route_headway(chosen),HORIZONTAL_ALIGNMENT_CENTER,route_headway_plus_rect.size.x-4,13*scale_factor,TEXT)
 func _draw_bus_button(s):
  if upgrade_mode or route_mode or fleet_mode:
   return
@@ -969,6 +981,22 @@ func _start(pos):
   fleet_mode=false
   selected_city=-1
   queue_redraw()
+  return
+ if route_mode:
+  for route_i in range(min(routes.size(),route_row_rects.size())):
+   if route_row_rects[route_i].has_point(pos):
+    selected_route=route_i
+    queue_redraw()
+    return
+  if not routes.is_empty() and route_pause_rect.has_point(pos):
+   _set_route_paused(selected_route,not bool(routes[selected_route].get("paused",false)))
+   return
+  if not routes.is_empty() and route_headway_minus_rect.has_point(pos):
+   _adjust_route_headway(selected_route,-1.0)
+   return
+  if not routes.is_empty() and route_headway_plus_rect.has_point(pos):
+   _adjust_route_headway(selected_route,1.0)
+   return
   return
  if bus_button_rect.has_point(pos) and not upgrade_mode and not route_mode:
   _buy_bus()
