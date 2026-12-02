@@ -537,6 +537,8 @@ func _assign_idle_buses():
   bus.trips=0
   bus.wait_timer=0.0
   bus.dispatch_delay=float(vehicles_already_on_route)*_vehicle_send_delay(routes[target_route],true)
+  _handle_bus_stop(bus,routes[target_route],0,true)
+ _mark_save_dirty()
 
 func _add_experience(amount:int):
  if amount<=0:
@@ -594,7 +596,7 @@ func _handle_bus_stop(bus:Dictionary,route:Dictionary,stop_index:int,forward:boo
  var stop_key=str(path[stop_index])
  var onboard:Array=bus.get("onboard",[])
  var remaining=[]
- var free_capacity=12+int(city_stats[int(stop_key.split(":")[0])].get("level",1))*3+max(0,int(bus.get("level",1))-1)*4+int(bus.get("capacity_level",0))*3
+ var capacity_limit=12+int(city_stats[int(stop_key.split(":")[0])].get("level",1))*3+max(0,int(bus.get("level",1))-1)*4+int(bus.get("capacity_level",0))*3
  var onboard_count=0
  for passenger_group in onboard:
   onboard_count+=int(passenger_group.get("count",0))
@@ -614,18 +616,18 @@ func _handle_bus_stop(bus:Dictionary,route:Dictionary,stop_index:int,forward:boo
    fare_multiplier*=1.0+max(0,int(city_stats[origin_city].get("level",1))-1)*0.05
    money+=int(round(count*bus_fare_income*fare_multiplier))
    _add_experience(count*(2+int(distance_km/200.0)))
-   free_capacity+=count
+   onboard_count-=count
   else:
    remaining.append(passenger_group)
  var direction_step=1 if forward else -1
  var next_index=stop_index+direction_step
- while next_index>=0 and next_index<path.size() and onboard_count<free_capacity:
+ while next_index>=0 and next_index<path.size() and onboard_count<capacity_limit:
   var destination_key=str(path[next_index])
   if station_passengers.has(stop_key):
    var station_data=station_passengers[stop_key]
    var waiting:Dictionary=station_data.get("waiting",{})
    var available=int(waiting.get(destination_key,0))
-   var boarded=min(available,free_capacity-onboard_count)
+   var boarded=min(available,capacity_limit-onboard_count)
    if boarded>0:
     waiting[destination_key]=available-boarded
     station_data.waiting=waiting
