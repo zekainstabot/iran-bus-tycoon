@@ -118,7 +118,7 @@ func _process(delta):
      bus.reverse=true
      _handle_bus_stop(bus,routes[ri],path.size()-1,false)
      bus.wait_timer=_vehicle_send_delay(routes[ri],false)
-     bus.dispatch_delay=_effective_route_headway(ri)
+     bus.dispatch_delay=_route_headway(routes[ri])
     else:
      _handle_bus_stop(bus,routes[ri],bus.segment+1,true)
    else:
@@ -579,22 +579,6 @@ func _vehicle_send_delay(route:Dictionary,at_start:bool)->float:
 func _route_headway(route:Dictionary)->float:
  return clampf(float(route.get("headway",5.0)),2.0,30.0)
 
-func _route_bus_count(route_index:int)->int:
- var count=0
- for bus in buses:
-  if int(bus.get("route",-1))==route_index:
-   count+=1
- return count
-
-func _effective_route_headway(route_index:int)->float:
- if route_index<0 or route_index>=routes.size():
-  return 5.0
- # Add safe launch spacing as fleet size grows, without overriding a
- # longer interval explicitly chosen by the player.
- var fleet_count=_route_bus_count(route_index)
- var fleet_spacing=2.0+float(max(0,fleet_count-1))*1.5
- return clampf(max(_route_headway(routes[route_index]),fleet_spacing),2.0,30.0)
-
 func _bus_is_at_stop(bus:Dictionary)->bool:
  return float(bus.get("t",0.0))<=0.0001
 
@@ -655,7 +639,7 @@ func _assign_idle_buses():
   bus.reverse=false
   bus.trips=0
   bus.wait_timer=0.0
-  bus.dispatch_delay=float(vehicles_already_on_route)*_effective_route_headway(target_route)
+  bus.dispatch_delay=float(vehicles_already_on_route)*_route_headway(routes[target_route])
   _handle_bus_stop(bus,routes[target_route],0,true)
  _mark_save_dirty()
 
@@ -1042,7 +1026,7 @@ func _draw_route_panel(s):
  draw_rect(route_headway_minus_rect,Color("#7895a5"),true,7*scale_factor)
  draw_string(ui_font,route_headway_minus_rect.position+Vector2(2,route_headway_minus_rect.size.y*.70),"فاصله −",HORIZONTAL_ALIGNMENT_CENTER,route_headway_minus_rect.size.x-4,13*scale_factor,TEXT)
  draw_rect(route_headway_plus_rect,Color("#7895a5"),true,7*scale_factor)
- draw_string(ui_font,route_headway_plus_rect.position+Vector2(2,route_headway_plus_rect.size.y*.70),"فاصله مؤثر  •  %.0f ثانیه"%_effective_route_headway(selected_route),HORIZONTAL_ALIGNMENT_CENTER,route_headway_plus_rect.size.x-4,13*scale_factor,TEXT)
+ draw_string(ui_font,route_headway_plus_rect.position+Vector2(2,route_headway_plus_rect.size.y*.70),"+ فاصله  •  %.0f ثانیه"%_route_headway(chosen),HORIZONTAL_ALIGNMENT_CENTER,route_headway_plus_rect.size.x-4,13*scale_factor,TEXT)
 func _draw_bus_button(s):
  if upgrade_mode or route_mode or fleet_mode:
   return
