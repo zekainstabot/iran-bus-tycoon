@@ -40,6 +40,12 @@ var bus_button_rect=Rect2()
 var upgrade_button_rect=Rect2()
 var upgrade_tab_rect=Rect2()
 var upgrade_mode=false
+var fleet_mode=false
+var selected_bus=0
+var fleet_prev_rect=Rect2()
+var fleet_next_rect=Rect2()
+var fleet_action_rects=[]
+var fleet_tab_rect=Rect2()
 var selected_city=-1
 var city_stats=[]
 var station_passengers={}
@@ -78,7 +84,7 @@ func _process(delta):
   var path=routes[ri].path
   if path.size()<2:
    continue
-  var effective_speed=bus_speed*(1.0+speed_upgrade_level*0.12)
+  var effective_speed=bus_speed*(1.0+float(bus.get("level",1)-1)*0.10+float(bus.get("speed_level",0))*0.08)
   bus.t=float(bus.t)+delta*effective_speed
   if bus.t>=1.0:
    bus.t=0.0
@@ -88,7 +94,7 @@ func _process(delta):
      bus.segment=path.size()-2
      bus.reverse=true
      bus.trips=int(bus.get("trips",0))+1
-     money+=_collect_route_passengers(routes[ri],false)
+     money+=_collect_route_passengers(routes[ri],false,bus)
      bus.wait_timer=_vehicle_send_delay(routes[ri],false)
    else:
     bus.segment-=1
@@ -96,7 +102,7 @@ func _process(delta):
      bus.segment=0
      bus.reverse=false
      bus.trips=int(bus.get("trips",0))+1
-     money+=_collect_route_passengers(routes[ri],true)
+     money+=_collect_route_passengers(routes[ri],true,bus)
      bus.wait_timer=_vehicle_send_delay(routes[ri],true)
    changed=true
  if changed or not buses.is_empty():
@@ -172,6 +178,12 @@ func _update_layout():
  upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
  route_tab_rect=Rect2(s.x*.225,s.y*.898,s.x*.18,s.y*.058)
+ fleet_tab_rect=Rect2(s.x*.605,s.y*.898,s.x*.18,s.y*.058)
+ fleet_prev_rect=Rect2(s.x*.075,s.y*.725,s.x*.10,s.y*.045)
+ fleet_next_rect=Rect2(s.x*.825,s.y*.725,s.x*.10,s.y*.045)
+ fleet_action_rects.clear()
+ for action_i in range(4):
+  fleet_action_rects.append(Rect2(s.x*(.065+action_i*.222),s.y*.785,s.x*.205,s.y*.047))
 func _map_xy(lon,lat):
  var x_norm=(lon-bounds.position.x)/bounds.size.x
  var min_y=_mercator_y(bounds.position.y)
@@ -201,6 +213,7 @@ func _draw():
  _draw_bus_button(s)
  _draw_upgrade_panel(s)
  _draw_route_panel(s)
+ _draw_fleet_panel(s)
  _footer(s)
  if drag_active:
   var a=_pos_key(drag_from)
@@ -474,7 +487,7 @@ func _generate_passengers():
    waiting[str(destination_key)]=min(999,int(waiting.get(str(destination_key),0))+1)
   station_passengers[origin_key].waiting=waiting
 
-func _collect_route_passengers(route:Dictionary, from_start:bool):
+func _collect_route_passengers(route:Dictionary, from_start:bool, bus:Dictionary):
  var origin_key=str(route.from) if from_start else str(route.to)
  var destination_key=str(route.to) if from_start else str(route.from)
  if not station_passengers.has(origin_key):
@@ -483,14 +496,14 @@ func _collect_route_passengers(route:Dictionary, from_start:bool):
  var station_data=station_passengers[origin_key]
  var waiting=station_data.get("waiting",{})
  var available=int(waiting.get(destination_key,0))
- var capacity=12+int(city_stats[origin_city].level)*3
+ var capacity=12+int(city_stats[origin_city].level)*3+max(0,int(bus.get("level",1))-1)*4+int(bus.get("capacity_level",0))*3
  var served=min(available,capacity)
  waiting[destination_key]=available-served
  station_data.waiting=waiting
  station_data.total_served=int(station_data.get("total_served",0))+served
  station_passengers[origin_key]=station_data
  city_stats[origin_city].total_served+=served
- var income_multiplier=1.0+income_upgrade_level*0.15+max(0,int(city_stats[origin_city].level)-1)*0.05
+ var income_multiplier=1.0+max(0,int(bus.get("level",1))-1)*0.12+int(bus.get("income_level",0))*0.12+max(0,int(city_stats[origin_city].level)-1)*0.05
  var income=int(round(served*bus_fare_income*income_multiplier))
  if served>0:
   _add_experience(served*2)
@@ -528,6 +541,92 @@ func _draw_upgrade_panel(s):
   var col=Color("#27836c") if money>=cost else Color("#a64c4c")
   draw_rect(upgrade_button_rect,col,true,10*scale_factor)
   draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای شهر  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,18*scale_factor,TEXT)
+func _bus_upgrade_cost(bus:Dictionary,stat:int)->int:
+ var stat_level=int(bus.get(["speed_level","capacity_level","income_level"][stat],0))
+ var base_cost=[800,950,1100][stat]
+ return base_cost*(int(bus.get("level",1))+stat_level)
+
+func _upgrade_bus_stat(stat:int):
+ if buses.is_empty() or selected_bus<0 or selected_bus>=buses.size():
+  return
+ var bus=buses[selected_bus]
+ var cost=_bus_upgrade_cost(bus,stat)
+ if money<cost:
+  return
+ money-=cost
+ var field=["speed_level","capacity_level","income_level"][stat]
+ bus[field]=int(bus.get(field,0))+1
+ buses[selected_bus]=bus
+ queue_redraw()
+
+func _merge_selected_bus():
+ if buses.size()<2 or selected_bus<0 or selected_bus>=buses.size():
+  return
+ var chosen=buses[selected_bus]
+ var chosen_level=int(chosen.get("level",1))
+ var chosen_route=int(chosen.get("route",-1))
+ for i in range(buses.size()):
+  if i==selected_bus:
+   continue
+  var other=buses[i]
+  if int(other.get("level",1))!=chosen_level or int(other.get("route",-1))!=chosen_route:
+   continue
+  chosen.level=chosen_level+1
+  chosen.speed_level=0
+  chosen.capacity_level=0
+  chosen.income_level=0
+  chosen.trips=int(chosen.get("trips",0))+int(other.get("trips",0))
+  chosen.t=0.0
+  chosen.segment=0
+  chosen.reverse=false
+  chosen.wait_timer=0.0
+  chosen.dispatch_delay=0.0
+  buses[selected_bus]=chosen
+  buses.remove_at(i)
+  if i<selected_bus:
+   selected_bus-=1
+  selected_bus=clampi(selected_bus,0,buses.size()-1)
+  queue_redraw()
+  return
+
+func _draw_fleet_panel(s):
+ if not fleet_mode:
+  return
+ var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
+ draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
+ if buses.is_empty():
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+58),"هنوز اتوبوسی نخریده‌ای؛ ابتدا یک خط بساز و اتوبوس بخر.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,17*scale_factor,Color("#365b75"))
+  return
+ selected_bus=clampi(selected_bus,0,buses.size()-1)
+ var bus=buses[selected_bus]
+ var bus_level=int(bus.get("level",1))
+ draw_rect(fleet_prev_rect,Color("#7895a5"),true,8*scale_factor)
+ draw_rect(fleet_next_rect,Color("#7895a5"),true,8*scale_factor)
+ draw_string(ui_font,fleet_prev_rect.position+Vector2(0,fleet_prev_rect.size.y*.70),"‹",HORIZONTAL_ALIGNMENT_CENTER,fleet_prev_rect.size.x,25*scale_factor,TEXT)
+ draw_string(ui_font,fleet_next_rect.position+Vector2(0,fleet_next_rect.size.y*.70),"›",HORIZONTAL_ALIGNMENT_CENTER,fleet_next_rect.size.x,25*scale_factor,TEXT)
+ var route_name="بدون خط"
+ var ri=int(bus.get("route",-1))
+ if ri>=0 and ri<routes.size():
+  var from_i=int(str(routes[ri].from).split(":")[0])
+  var to_i=int(str(routes[ri].to).split(":")[0])
+  route_name=city_defs[from_i].n+" ↔ "+city_defs[to_i].n
+ var summary="اتوبوس %d از %d   •   سطح %d   •   سفرها: %d   •   %s"%(selected_bus+1,buses.size(),bus_level,int(bus.get("trips",0)),route_name)
+ draw_string(ui_font,Vector2(rect.position.x+rect.size.x*.20,rect.position.y+rect.size.y*.31),summary,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x*.60,17*scale_factor,Color("#365b75"))
+ var labels=["سرعت %d  •  %s"%[int(bus.get("speed_level",0)),_money(_bus_upgrade_cost(bus,0))],"ظرفیت %d  •  %s"%[int(bus.get("capacity_level",0)),_money(_bus_upgrade_cost(bus,1))],"درآمد %d  •  %s"%[int(bus.get("income_level",0)),_money(_bus_upgrade_cost(bus,2))]]
+ for i in range(3):
+  var col=Color("#27836c") if money>=_bus_upgrade_cost(bus,i) else Color("#a64c4c")
+  draw_rect(fleet_action_rects[i],col,true,8*scale_factor)
+  draw_string(ui_font,fleet_action_rects[i].position+Vector2(3,fleet_action_rects[i].size.y*.67),labels[i],HORIZONTAL_ALIGNMENT_CENTER,fleet_action_rects[i].size.x-6,13*scale_factor,TEXT)
+ var merge_index=-1
+ for i in range(buses.size()):
+  if i!=selected_bus and int(buses[i].get("level",1))==bus_level and int(buses[i].get("route",-1))==ri:
+   merge_index=i
+   break
+ var merge_col=Color("#6b65a8") if merge_index>=0 else Color("#87949a")
+ draw_rect(fleet_action_rects[3],merge_col,true,8*scale_factor)
+ var merge_label="ادغام با اتوبوس هم‌سطح" if merge_index>=0 else "هم‌سطحِ هم‌خط موجود نیست"
+ draw_string(ui_font,fleet_action_rects[3].position+Vector2(3,fleet_action_rects[3].size.y*.67),merge_label,HORIZONTAL_ALIGNMENT_CENTER,fleet_action_rects[3].size.x-6,12*scale_factor,TEXT)
+
 func _draw_route_panel(s):
  if not route_mode:
   return
@@ -548,7 +647,7 @@ func _draw_route_panel(s):
    var line=city_defs[from_index].n+"  ↔  "+city_defs[to_index].n+"     اتوبوس: "+str(bus_count)
    draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+62+i*25),line,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
 func _draw_bus_button(s):
- if upgrade_mode or route_mode:
+ if upgrade_mode or route_mode or fleet_mode:
   return
  var ready_to_buy=not routes.is_empty()
  var col=Color("#237d70") if ready_to_buy and money>=bus_cost else Color("#526b78")
@@ -560,16 +659,18 @@ func _buy_bus():
  if routes.is_empty() or money<bus_cost:
   return
  money-=bus_cost
- buses.append({"route":-1,"segment":0,"t":0.0,"reverse":false})
+ buses.append({"route":-1,"segment":0,"t":0.0,"reverse":false,"level":1,"speed_level":0,"capacity_level":0,"income_level":0,"trips":0,"wait_timer":0.0,"dispatch_delay":0.0})
  _assign_idle_buses()
  queue_redraw()
 func _footer(s):
  var y=s.y*.89
  draw_rect(Rect2(s.x*.025,y,s.x*.95,s.y*.075),Color("#d7e5f3"),true,12*scale_factor)
- var labels=["نقشه","خطوط","ارتقا","فروشگاه","تنظیمات"]
+ var labels=["نقشه","خطوط","ارتقا","ناوگان","تنظیمات"]
  for i in range(labels.size()):
   var w=s.x*.18;var x=s.x*.035+i*s.x*.19
   var tint=Color("#aec8e2")
+  if i==3 and fleet_mode:
+   tint=Color("#5b9b91")
   if i==1 and route_mode:
    tint=Color("#5b9b91")
   if i==2 and upgrade_mode:
@@ -651,8 +752,33 @@ func _start(pos):
  if upgrade_tab_rect.has_point(pos):
   upgrade_mode=not upgrade_mode
   route_mode=false
+  fleet_mode=false
   selected_city=-1
   queue_redraw()
+  return
+ if fleet_tab_rect.has_point(pos):
+  fleet_mode=not fleet_mode
+  route_mode=false
+  upgrade_mode=false
+  selected_bus=clampi(selected_bus,0,max(0,buses.size()-1))
+  queue_redraw()
+  return
+ if fleet_mode:
+  if fleet_prev_rect.has_point(pos) and not buses.is_empty():
+   selected_bus=(selected_bus-1+buses.size())%buses.size()
+   queue_redraw()
+   return
+  if fleet_next_rect.has_point(pos) and not buses.is_empty():
+   selected_bus=(selected_bus+1)%buses.size()
+   queue_redraw()
+   return
+  for action_i in range(fleet_action_rects.size()):
+   if fleet_action_rects[action_i].has_point(pos):
+    if action_i<3:
+     _upgrade_bus_stat(action_i)
+    else:
+     _merge_selected_bus()
+    return
   return
  if upgrade_mode and upgrade_button_rect.has_point(pos):
   _upgrade_selected_city()
