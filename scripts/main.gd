@@ -274,12 +274,14 @@ func _load_game():
   if not is_finite(offline_rate):
    offline_rate=0.0
   offline_rate=min(offline_rate,100000.0)
+ # Restore the saved balance first; apply offline earnings afterwards so
+ # loading the balance cannot overwrite the calculated reward.
+ money=max(0,int(data.get("money",money)))
  if saved_at>0 and offline_rate>0.0:
   offline_income_popup=_calculate_offline_income(saved_at,offline_rate,int(Time.get_unix_time_from_system()))
   if offline_income_popup>0:
    money+=offline_income_popup
    save_dirty=true
- money=max(0,int(data.get("money",money)))
  experience=max(0,int(data.get("experience",experience)))
  experience_to_next=max(1,int(data.get("experience_to_next",experience_to_next)))
  level=max(1,int(data.get("level",level)))
