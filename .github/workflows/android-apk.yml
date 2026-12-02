@@ -40,6 +40,10 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --quit
 
+      - name: Test save and load persistence
+        if: github.event_name == 'pull_request'
+        run: godot --headless --path . --script res://tests/test_save_load.gd
+
       - name: Smoke test game startup
         if: github.event_name == 'pull_request'
         run: godot --headless --path . --quit-after 2
