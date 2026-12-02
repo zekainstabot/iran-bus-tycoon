@@ -20,7 +20,7 @@ func _run_save_load_test():
  source.income_upgrade_level=1
  source.stations={"0:0":true,"0:1":true}
  source.roads=[{"a":"0:0","b":"0:1"}]
- source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"]}]
+ source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"],"headway":7.0,"paused":true}]
  source.buses=[{"route":0,"segment":1,"t":0.35,"reverse":false,"level":3,"speed_level":2,"capacity_level":1,"income_level":4,"trips":17,"wait_timer":1.5,"dispatch_delay":0.0}]
  source.city_stats[0]={"level":3,"passengers":12,"total_served":88}
  source.station_passengers={"0:0":{"waiting":{"0:1":23},"total_served":88}}
@@ -37,6 +37,8 @@ func _run_save_load_test():
  assert(restored.level==4 and restored.gems==9 and restored.keys==3,"player progression was not restored")
  assert(restored.stations.size()==2,"stations were not restored")
  assert(restored.roads.size()==1 and restored.routes.size()==1,"network was not restored")
+ assert(is_equal_approx(float(restored.routes[0].get("headway",0.0)),7.0),"route headway was not saved")
+ assert(bool(restored.routes[0].get("paused",false)),"route pause state was not saved")
  assert(restored.buses.size()==1,"bus fleet was not restored")
  assert(int(restored.buses[0].get("level",0))==3,"bus level was not restored")
  assert(int(restored.buses[0].get("income_level",0))==4,"bus upgrades were not restored")
