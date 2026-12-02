@@ -170,9 +170,6 @@ func _draw():
   draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
  else:
   draw_string(ui_font,Vector2(s.x*.07,s.y*.19),"نقشه ایران  •  "+str(provinces.size())+" استان",HORIZONTAL_ALIGNMENT_CENTER,s.x*.86,20*scale_factor,Color("#294d60"))
-  var map_panel=map_rect.grow(7*scale_factor)
-  draw_rect(map_panel,Color("#f5f1e7"),true,12*scale_factor)
-  draw_rect(map_panel,Color("#526775"),false,12*scale_factor,2.0*scale_factor)
   _draw_provinces()
   _draw_roads()
   _draw_city_nodes()
@@ -262,28 +259,10 @@ func _draw_provinces():
    draw_polyline(outline,BORDER,1.5*scale_factor,true)
 
 func _fill_polygon_scanlines(poly:PackedVector2Array,fill:Color):
- # Keep fill work bounded to the visible map and use wider scan bands.
- # The previous 1px scanline generated thousands of draw calls on every pinch frame.
- var min_y=maxf(map_rect.position.y,poly[0].y)
- var max_y=minf(map_rect.end.y,poly[0].y)
- for pt in poly:
-  min_y=maxf(map_rect.position.y,minf(min_y,pt.y))
-  max_y=minf(map_rect.end.y,maxf(max_y,pt.y))
- if max_y<min_y:
-  return
- var step=3.0
- var y=min_y
- while y<=max_y:
-  var xs=PackedFloat32Array()
-  for i in range(poly.size()):
-   var a=poly[i]
-   var b=poly[(i+1)%poly.size()]
-   if (a.y<=y and b.y>y) or (b.y<=y and a.y>y):
-    xs.append(a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y))
-  xs.sort()
-  for k in range(0,xs.size()-1,2):
-   draw_line(Vector2(xs[k],y),Vector2(xs[k+1],y),fill,step+1.2,true)
-  y+=step
+ # Use Godot's native polygon renderer instead of thousands of CPU scanline draw calls.
+ # This keeps pinch zoom responsive on mobile devices.
+ draw_colored_polygon(poly,fill)
+
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
  for r in roads:
