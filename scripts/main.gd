@@ -427,16 +427,8 @@ func _bus_onboard_count(bus:Dictionary)->int:
  return total
 
 func _bus_capacity(bus:Dictionary)->int:
- var city_index=0
- var ri=int(bus.get("route",-1))
- if ri>=0 and ri<routes.size() and not routes[ri].path.is_empty():
-  var path:Array=routes[ri].path
-  var stop_index=clampi(int(bus.get("segment",0)),0,path.size()-1)
-  city_index=int(str(path[stop_index]).split(":")[0])
- var city_level=1
- if city_index>=0 and city_index<city_stats.size():
-  city_level=int(city_stats[city_index].get("level",1))
- return 12+city_level*3+max(0,int(bus.get("level",1))-1)*4+int(bus.get("capacity_level",0))*3
+ # Capacity belongs to the vehicle, not the city or station it is currently visiting.
+ return 15+max(0,int(bus.get("level",1))-1)*4+max(0,int(bus.get("capacity_level",0)))*3
 
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
@@ -769,7 +761,7 @@ func _collect_route_passengers(route:Dictionary, from_start:bool, bus:Dictionary
  var station_data=station_passengers[origin_key]
  var waiting=station_data.get("waiting",{})
  var available=int(waiting.get(destination_key,0))
- var capacity=12+int(city_stats[origin_city].level)*3+max(0,int(bus.get("level",1))-1)*4+int(bus.get("capacity_level",0))*3
+ var capacity=_bus_capacity(bus)
  var served=min(available,capacity)
  waiting[destination_key]=available-served
  station_data.waiting=waiting
