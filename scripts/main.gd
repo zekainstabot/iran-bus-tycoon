@@ -84,7 +84,7 @@ func _process(delta):
   var path=routes[ri].path
   if path.size()<2:
    continue
-  var effective_speed=bus_speed*(1.0+float(bus.get("level",1)-1)*0.10+float(bus.get("speed_level",0))*0.08)
+  var effective_speed=bus_speed*(1.0+float(int(bus.get("level",1))-1)*0.10+float(bus.get("speed_level",0))*0.08)
   bus.t=float(bus.t)+delta*effective_speed
   if bus.t>=1.0:
    bus.t=0.0
@@ -542,8 +542,10 @@ func _draw_upgrade_panel(s):
   draw_rect(upgrade_button_rect,col,true,10*scale_factor)
   draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای شهر  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,18*scale_factor,TEXT)
 func _bus_upgrade_cost(bus:Dictionary,stat:int)->int:
- var stat_level=int(bus.get(["speed_level","capacity_level","income_level"][stat],0))
- var base_cost=[800,950,1100][stat]
+ var stat_fields=["speed_level","capacity_level","income_level"]
+ var base_costs=[800,950,1100]
+ var stat_level=int(bus.get(stat_fields[stat],0))
+ var base_cost=base_costs[stat]
  return base_cost*(int(bus.get("level",1))+stat_level)
 
 func _upgrade_bus_stat(stat:int):
@@ -554,7 +556,8 @@ func _upgrade_bus_stat(stat:int):
  if money<cost:
   return
  money-=cost
- var field=["speed_level","capacity_level","income_level"][stat]
+ var stat_fields=["speed_level","capacity_level","income_level"]
+ var field=stat_fields[stat]
  bus[field]=int(bus.get(field,0))+1
  buses[selected_bus]=bus
  queue_redraw()
@@ -743,6 +746,7 @@ func _start(pos):
  if route_tab_rect.has_point(pos):
   route_mode=not route_mode
   upgrade_mode=false
+  fleet_mode=false
   selected_city=-1
   queue_redraw()
   return
