@@ -178,7 +178,9 @@ func _draw():
   _draw_roads()
   _draw_city_nodes()
   _draw_buses()
+ _draw_bus_button(s)
  _draw_upgrade_panel(s)
+ _draw_route_panel(s)
  _footer(s)
  if drag_active:
   var a=_pos_key(drag_from)
@@ -461,6 +463,25 @@ func _draw_upgrade_panel(s):
   var col=Color("#27836c") if money>=cost else Color("#a64c4c")
   draw_rect(upgrade_button_rect,col,true,10*scale_factor)
   draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای شهر  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,18*scale_factor,TEXT)
+func _draw_route_panel(s):
+ if not route_mode:
+  return
+ var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
+ draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
+ draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+30),"خطوط فعال شرکت",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
+ if routes.is_empty():
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+70),"هنوز خطی ساخته نشده؛ دو ایستگاه را با جاده به هم وصل کن.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
+ else:
+  for i in range(min(routes.size(),3)):
+   var route=routes[i]
+   var from_index=int(str(route.from).split(":")[0])
+   var to_index=int(str(route.to).split(":")[0])
+   var bus_count=0
+   for bus in buses:
+    if int(bus.route)==i:
+     bus_count+=1
+   var line=city_defs[from_index].n+"  ↔  "+city_defs[to_index].n+"     اتوبوس: "+str(bus_count)
+   draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+62+i*25),line,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
 func _draw_bus_button(s):
  if upgrade_mode or route_mode:
   return
@@ -553,8 +574,18 @@ func _update_pinch():
  pinch_distance=distance
  queue_redraw()
 func _start(pos):
+ if route_tab_rect.has_point(pos):
+  route_mode=not route_mode
+  upgrade_mode=false
+  selected_city=-1
+  queue_redraw()
+  return
+ if bus_button_rect.has_point(pos) and not upgrade_mode and not route_mode:
+  _buy_bus()
+  return
  if upgrade_tab_rect.has_point(pos):
   upgrade_mode=not upgrade_mode
+  route_mode=false
   selected_city=-1
   queue_redraw()
   return
@@ -572,7 +603,7 @@ func _start(pos):
   if map_panel_contains(pos):map_pan_active=true;map_pan_start=pos;map_pan_origin=map_pan
   return
  var hit_city=int(hit.split(":")[0])
- if city_defs[hit_city].n!="تبریز" or int(hit.split(":")[1])!=0:
+ if city_defs[hit_city].n!="تبریز":
   queue_redraw()
   return
  if not stations.has(hit):
@@ -608,8 +639,9 @@ func _end(pos):
  queue_redraw()
 func _nearest(pos,radius):
  var best="";var bd=radius
- for ci in range(city_defs.size()):
-  for si in range(city_defs[ci].slots):
+ # Only Tabriz is unlocked at the start; keep locked city slots non-interactive.
+ for ci in range(1):
+  for si in range(3):
    var d=pos.distance_to(_city_point(ci,si))
    if d<bd:bd=d;best=_key(ci,si)
  return best
