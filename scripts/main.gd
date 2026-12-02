@@ -981,6 +981,8 @@ func _update_pinch():
 func _start(pos):
  if route_tab_rect.has_point(pos):
   route_mode=not route_mode
+  if not route_mode:
+   route_first=""
   upgrade_mode=false
   fleet_mode=false
   selected_city=-1
@@ -989,6 +991,7 @@ func _start(pos):
  if route_mode:
   if upgrade_tab_rect.has_point(pos):
    route_mode=false
+   route_first=""
    upgrade_mode=true
    fleet_mode=false
    selected_city=-1
@@ -996,6 +999,7 @@ func _start(pos):
    return
   if fleet_tab_rect.has_point(pos):
    route_mode=false
+   route_first=""
    fleet_mode=true
    upgrade_mode=false
    selected_bus=clampi(selected_bus,0,max(0,buses.size()-1))
