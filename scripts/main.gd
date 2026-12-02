@@ -830,9 +830,17 @@ func _draw_upgrade_panel(s):
  if not upgrade_mode:return
  var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
  draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
- if selected_station_key=="" or not stations.has(selected_station_key):
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+48),"یک ایستگاه ساخته‌شده را انتخاب کن",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+82),"ارتقای ایستگاه ظرفیت سالن و سرعت جذب مسافر را افزایش می‌دهد.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,14*scale_factor,Color("#547084"))
+ if selected_city>=0 and selected_city<city_stats.size():
+  var city_level_value=int(city_stats[selected_city].get("level",1))
+  var city_cost=1500*city_level_value
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+30),city_defs[selected_city].n+" • شهر سطح "+str(city_level_value),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,18*scale_factor,Color("#365b75"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+55),"ارتقای شهر ضریب درآمد سفرها و سرعت اعزام اتوبوس‌ها را افزایش می‌دهد.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,13*scale_factor,Color("#547084"))
+  var city_col=Color("#27836c") if money>=city_cost else Color("#a64c4c")
+  draw_rect(upgrade_button_rect,city_col,true,10*scale_factor)
+  draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای شهر  •  "+_money(city_cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,16*scale_factor,TEXT)
+ elif selected_station_key=="" or not stations.has(selected_station_key):
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+48),"یک ایستگاه یا نقطهٔ خالی شهر را انتخاب کن",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+82),"ارتقای شهر درآمد سفرها را؛ ارتقای ایستگاه ظرفیت و جذب مسافر را افزایش می‌دهد.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,14*scale_factor,Color("#547084"))
  else:
   var ci=int(selected_station_key.split(":")[0])
   var st=station_passengers.get(selected_station_key,{"total_served":0})
@@ -1284,12 +1292,20 @@ func _start(pos):
     return
   return
  if upgrade_mode and upgrade_button_rect.has_point(pos):
-  _upgrade_selected_station()
+  if selected_city>=0:
+   _upgrade_selected_city()
+  else:
+   _upgrade_selected_station()
   return
  if upgrade_mode:
-  var station_hit=_nearest(pos,32*scale_factor)
-  if station_hit!="" and stations.has(station_hit):
-   selected_station_key=station_hit
+  var upgrade_hit=_nearest(pos,32*scale_factor)
+  if upgrade_hit!="":
+   if stations.has(upgrade_hit):
+    selected_station_key=upgrade_hit
+    selected_city=-1
+   else:
+    selected_city=int(upgrade_hit.split(":")[0])
+    selected_station_key=""
    queue_redraw()
   return
  var hit=_nearest(pos,27*scale_factor);if hit=="":
