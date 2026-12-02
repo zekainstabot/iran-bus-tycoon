@@ -889,6 +889,19 @@ func _draw_fleet_panel(s):
  var route_label="تغییر خط" if not has_onboard else "پس از تخلیه"
  draw_string(ui_font,fleet_action_rects[4].position+Vector2(3,fleet_action_rects[4].size.y*.67),route_label,HORIZONTAL_ALIGNMENT_CENTER,fleet_action_rects[4].size.x-6,12*scale_factor,TEXT)
 
+func _route_waiting_total(route:Dictionary)->int:
+ var total=0
+ for stop_key in route.get("path",[]):
+  total+=_waiting_total_at_station(str(stop_key))
+ return total
+
+func _route_onboard_total(route_index:int)->int:
+ var total=0
+ for bus in buses:
+  if int(bus.get("route",-1))==route_index:
+   total+=_bus_onboard_count(bus)
+ return total
+
 func _draw_route_panel(s):
  if not route_mode:
   return
@@ -909,7 +922,7 @@ func _draw_route_panel(s):
    if int(bus.get("route",-1))==i:
     bus_count+=1
   var status="متوقف" if bool(route.get("paused",false)) else "فعال"
-  var line="%s  ↔  %s   •   %d ایستگاه   •   %d اتوبوس   •   %s"%[city_defs[from_index].n,city_defs[to_index].n,route.path.size(),bus_count,status]
+  var line="%s ↔ %s • %d ایستگاه • %d اتوبوس • %d منتظر • %d سوار • %s"%[city_defs[from_index].n,city_defs[to_index].n,route.path.size(),bus_count,_route_waiting_total(route),_route_onboard_total(i),status]
   var tint=Color("#c8e3dc") if i==selected_route else Color("#edf3f7")
   draw_rect(route_row_rects[i],tint,true,5*scale_factor)
   draw_string(ui_font,Vector2(route_row_rects[i].position.x+8,route_row_rects[i].position.y+route_row_rects[i].size.y*.82),line,HORIZONTAL_ALIGNMENT_LEFT,route_row_rects[i].size.x-16,13*scale_factor,Color("#365b75"))
