@@ -22,7 +22,7 @@ func _run_save_load_test():
  source.station_levels={"0:0":3,"0:1":1}
  source.roads=[{"a":"0:0","b":"0:1"}]
  source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"],"headway":7.0,"paused":true,"revenue":9876,"passengers_delivered":42}]
- source.buses=[{"route":0,"segment":1,"t":0.35,"reverse":false,"level":3,"speed_level":2,"capacity_level":1,"income_level":4,"trips":17,"wait_timer":1.5,"dispatch_delay":0.0}]
+ source.buses=[{"route":0,"segment":1,"t":0.35,"reverse":false,"level":3,"speed_level":2,"capacity_level":1,"income_level":4,"trips":17,"wait_timer":1.5,"dispatch_delay":0.0,"revenue":6543,"passengers_delivered":21}]
  source.city_stats[0]={"level":3,"passengers":12,"total_served":88}
  source.station_passengers={"0:0":{"waiting":{"0:1":23},"total_served":88}}
  source._save_game()
@@ -48,6 +48,8 @@ func _run_save_load_test():
  assert(restored.buses.size()==1,"bus fleet was not restored")
  assert(int(restored.buses[0].get("level",0))==3,"bus level was not restored")
  assert(int(restored.buses[0].get("income_level",0))==4,"bus upgrades were not restored")
+ assert(int(restored.buses[0].get("revenue",0))==6543,"bus revenue was not saved")
+ assert(int(restored.buses[0].get("passengers_delivered",0))==21,"bus delivered passenger total was not saved")
  assert(int(restored.city_stats[0].get("total_served",0))==88,"city stats were not restored")
  assert(int(restored.station_passengers["0:0"]["waiting"]["0:1"])==23,"waiting passengers were not restored")
 
