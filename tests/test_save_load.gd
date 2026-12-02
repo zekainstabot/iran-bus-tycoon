@@ -63,6 +63,12 @@ func _run_save_load_test():
  }
  var test_route={"from":"0:0","to":"2:0","path":["0:0","1:0","2:0"]}
  var test_bus={"level":1,"capacity_level":0,"income_level":0,"onboard":[]}
+ assert(source._bus_capacity(test_bus)==15,"base bus capacity must not depend on city level")
+ test_bus.level=3
+ test_bus.capacity_level=2
+ assert(source._bus_capacity(test_bus)==29,"bus capacity upgrades were not applied correctly")
+ test_bus.level=1
+ test_bus.capacity_level=0
  source._handle_bus_stop(test_bus,test_route,0,true)
  assert(test_bus.onboard.size()==2,"bus did not board passengers for both upcoming stops")
  assert(int(source.station_passengers["0:0"]["waiting"]["1:0"])==0,"origin passengers were not removed from the queue")
