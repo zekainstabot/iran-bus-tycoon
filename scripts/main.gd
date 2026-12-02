@@ -250,6 +250,11 @@ func _load_game():
  if file==null:
   push_warning("Save load failed: "+str(FileAccess.get_open_error()))
   return
+ # Reject unexpectedly large local save files before parsing them.
+ if file.get_length()>2*1024*1024:
+  file.close()
+  push_warning("Save file is too large; starting a new game.")
+  return
  var parser=JSON.new()
  var parse_result=parser.parse(file.get_as_text())
  file.close()
@@ -257,16 +262,23 @@ func _load_game():
   push_warning("Save file is invalid; starting a new game.")
   return
  var data:Dictionary=parser.data
+ # Validate the save schema before applying any saved rewards or state.
+ if int(data.get("version",0))!=1:
+  push_warning("Save version is not supported; starting a new game.")
+  return
  var saved_at=int(data.get("saved_at_unix",0))
- var offline_rate=max(0.0,float(data.get("offline_income_rate",0.0)))
+ var raw_offline_rate=data.get("offline_income_rate",0.0)
+ var offline_rate=0.0
+ if raw_offline_rate is int or raw_offline_rate is float:
+  offline_rate=max(0.0,float(raw_offline_rate))
+  if not is_finite(offline_rate):
+   offline_rate=0.0
+  offline_rate=min(offline_rate,100000.0)
  if saved_at>0 and offline_rate>0.0:
   offline_income_popup=_calculate_offline_income(saved_at,offline_rate,int(Time.get_unix_time_from_system()))
   if offline_income_popup>0:
    money+=offline_income_popup
    save_dirty=true
- if int(data.get("version",0))!=1:
-  push_warning("Save version is not supported; starting a new game.")
-  return
  money=max(0,int(data.get("money",money)))
  experience=max(0,int(data.get("experience",experience)))
  experience_to_next=max(1,int(data.get("experience_to_next",experience_to_next)))
