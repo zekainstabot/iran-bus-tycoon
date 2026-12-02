@@ -46,7 +46,7 @@ jobs:
         run: godot --headless --editor --path . --quit
 
       - name: Test save and load persistence
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/fix/playable-tabriz-and-bus-purchase'
         timeout-minutes: 6
         run: timeout --signal=TERM --kill-after=15s 5m godot --headless --path . --script res://tests/test_save_load.gd
 
