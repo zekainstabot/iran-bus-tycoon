@@ -67,17 +67,16 @@ jobs:
           test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Shared release key alias is missing."; exit 1)
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/zeka-release.keystore
           test -s /tmp/zeka-release.keystore
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          p = Path("export_presets.cfg")
-          s = p.read_text()
-          s += '\nkeystore/release="/tmp/zeka-release.keystore"\n'
-          s += 'keystore/release_user="' + os.environ["ANDROID_KEY_ALIAS"].replace('"', '') + '"\n'
-          s += 'keystore/release_password="' + os.environ["ANDROID_KEYSTORE_PASSWORD"].replace('"', '') + '"\n'
-          p.write_text(s)
-          PY
-
+          escape_godot_value() {
+            printf '%s' "$1" | sed 's/[\\"]/\\\\&/g'
+          }
+          KEY_ALIAS_ESCAPED="$(escape_godot_value "$ANDROID_KEY_ALIAS")"
+          KEY_PASSWORD_ESCAPED="$(escape_godot_value "$ANDROID_KEYSTORE_PASSWORD")"
+          {
+            printf '\nkeystore/release="/tmp/zeka-release.keystore"\n'
+            printf 'keystore/release_user="%s"\n' "$KEY_ALIAS_ESCAPED"
+            printf 'keystore/release_password="%s"\n' "$KEY_PASSWORD_ESCAPED"
+          } >> export_presets.cfg
       - name: Export signed Android APK
         if: github.event_name != 'pull_request'
         run: godot --headless --path . --export-release "Android" build/IranBusTycoon.apk
