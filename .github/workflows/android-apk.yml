@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   build-android:
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.3
@@ -42,7 +43,8 @@ jobs:
 
       - name: Test save and load persistence
         if: github.event_name == 'pull_request'
-        run: godot --headless --path . --script res://tests/test_save_load.gd
+        timeout-minutes: 6
+        run: timeout --signal=TERM --kill-after=15s 5m godot --headless --path . --script res://tests/test_save_load.gd
 
       - name: Smoke test game startup
         if: github.event_name == 'pull_request'
