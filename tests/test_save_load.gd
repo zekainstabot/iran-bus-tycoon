@@ -134,6 +134,17 @@ func _run_save_load_test():
  assert(source._station_level("0:0")==old_station_level+1,"station upgrade did not increase its level")
  assert(source.money==10000-3600,"station upgrade did not deduct the correct cost")
 
+ # Route performance reporting: completed round trips and average revenue.
+ var performance_route={"revenue":12000,"passengers_delivered":30}
+ source._record_route_trip(performance_route)
+ source._record_route_trip(performance_route)
+ assert(source._route_trips(performance_route)==2,"completed route trips were not counted")
+ assert(source._route_average_revenue(performance_route)==6000,"average revenue per trip is incorrect")
+ assert(source._route_average_fare(performance_route)==400,"average fare per delivered passenger is incorrect")
+ var legacy_route={"revenue":500,"passengers_delivered":0}
+ assert(source._route_trips(legacy_route)==0,"legacy route should default to zero completed trips")
+ assert(source._route_average_revenue(legacy_route)==0,"average revenue must be zero before a completed trip")
+
  print("STATION_PROGRESSION_TEST_OK")
  print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
