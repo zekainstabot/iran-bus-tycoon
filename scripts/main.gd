@@ -286,20 +286,31 @@ func _draw_station_icon(p:Vector2,active:bool):
  draw_rect(Rect2(p+Vector2(-4,-5)*scale_factor,Vector2(8,10)*scale_factor),Color("#eaf7ed"),true,1*scale_factor)
 func _draw_city_nodes():
  for ci in range(city_defs.size()):
+  if not _city_unlocked(ci):
+   continue
   var c=city_defs[ci]
-  # The first three independent station slots in Tabriz are playable at game start.
-  if c.n=="تبریز":
-   for si in range(3):
-    var p=_city_point(ci,si)
-    var k=_key(ci,si)
-    if stations.has(k):
-     _draw_station_icon(p,true)
-    else:
-     draw_circle(p,15*scale_factor,Color("#fffdf2"))
-     draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
-     _draw_station_icon(p,false)
-   var label_point=_city_point(ci,1)
-   draw_string(ui_font,label_point+Vector2(18,-22)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
+  var slot_count=3 if ci==0 else int(c.slots)
+  for si in range(slot_count):
+   var p=_city_point(ci,si)
+   var k=_key(ci,si)
+   if stations.has(k):
+    _draw_station_icon(p,true)
+   else:
+    draw_circle(p,15*scale_factor,Color("#fffdf2"))
+    draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
+    _draw_station_icon(p,false)
+  var label_point=_city_point(ci,0)
+  draw_string(ui_font,label_point+Vector2(18,-22)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
+
+func _city_unlock_level(ci:int)->int:
+ if ci<=0:
+  return 1
+ # Three new destinations become available per level, keeping the first
+ # playable region around Tabriz as the opening progression.
+ return 2+int((ci-1)/3)
+
+func _city_unlocked(ci:int)->bool:
+ return ci>=0 and ci<city_defs.size() and level>=_city_unlock_level(ci)
 func _draw_buses():
  for bus in buses:
   var ri=int(bus.route)
@@ -458,7 +469,8 @@ func _collect_route_passengers(route:Dictionary, from_start:bool):
  city_stats[origin_city].total_served+=served
  var income_multiplier=1.0+income_upgrade_level*0.15+max(0,int(city_stats[origin_city].level)-1)*0.05
  var income=int(round(served*bus_fare_income*income_multiplier))
- _add_experience(served*2+1)
+ if served>0:
+  _add_experience(served*2)
  return income
 
 func _waiting_total(ci):
@@ -477,7 +489,6 @@ func _upgrade_selected_city():
  if money<cost:return
  money-=cost
  st.level+=1
- income_upgrade_level+=1
  queue_redraw()
 func _draw_upgrade_panel(s):
  if not upgrade_mode:return
@@ -634,7 +645,7 @@ func _start(pos):
   if map_panel_contains(pos):map_pan_active=true;map_pan_start=pos;map_pan_origin=map_pan
   return
  var hit_city=int(hit.split(":")[0])
- if city_defs[hit_city].n!="تبریز":
+ if not _city_unlocked(hit_city):
   queue_redraw()
   return
  if not stations.has(hit):
@@ -673,11 +684,15 @@ func _end(pos):
  queue_redraw()
 func _nearest(pos,radius):
  var best="";var bd=radius
- # Only Tabriz is unlocked at the start; keep locked city slots non-interactive.
- for ci in range(1):
-  for si in range(3):
+ for ci in range(city_defs.size()):
+  if not _city_unlocked(ci):
+   continue
+  var slot_count=3 if ci==0 else int(city_defs[ci].slots)
+  for si in range(slot_count):
    var d=pos.distance_to(_city_point(ci,si))
-   if d<bd:bd=d;best=_key(ci,si)
+   if d<bd:
+    bd=d
+    best=_key(ci,si)
  return best
 func _pos_key(k):var a=k.split(":");return _city_point(int(a[0]),int(a[1]))
 func _road_cost(a,b):return max(250,int(a.distance_to(b)/scale_factor*1.4))
