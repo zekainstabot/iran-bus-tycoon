@@ -59,6 +59,8 @@ func _run_save_load_test():
  # the intermediate station, and earn the fare only when passengers arrive.
  source.money=0
  source.experience=0
+ # Isolate the stop-sequence scenario from the earlier save/load fixture.
+ source.city_stats[0]["total_served"]=0
  source.stations={"0:0":true,"1:0":true,"2:0":true}
  source.station_passengers={
   "0:0":{"waiting":{"1:0":5,"2:0":3},"total_served":0},
