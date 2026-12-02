@@ -1194,7 +1194,7 @@ func _draw_fleet_panel(s):
   var slot_edge=Color("#27836c") if valid_drop else (Color("#398c9a") if active else Color("#879ba4"))
   draw_rect(slot,slot_fill,true,5*scale_factor)
   draw_rect(slot,slot_edge,false,3*scale_factor if valid_drop else 2*scale_factor)
-  var slot_text="اتوبوس %d  •  سطح %d"%(bus_index+1,int(vehicle.get("level",1)))
+  var slot_text="اتوبوس %d  •  سطح %d" % [bus_index+1,int(vehicle.get("level",1))]
   if valid_drop:
    slot_text+="  •  رها کن"
   draw_string(ui_font,slot.position+Vector2(2,slot.size.y*.72),slot_text,HORIZONTAL_ALIGNMENT_CENTER,slot.size.x-4,12*scale_factor,Color("#365b75"))
@@ -1212,7 +1212,7 @@ func _draw_fleet_panel(s):
   var to_i=int(str(routes[ri].to).split(":")[0])
   route_name=city_defs[from_i].n+" ↔ "+city_defs[to_i].n
  var occupancy="%d/%d مسافر"%[_bus_onboard_count(bus),_bus_capacity(bus)]
- var summary="انتخاب %d از %d  •  سطح %d  •  %s  •  %s"%(selected_bus+1,buses.size(),bus_level,occupancy,route_name)
+ var summary="انتخاب %d از %d  •  سطح %d  •  %s  •  %s" % [selected_bus+1,buses.size(),bus_level,occupancy,route_name]
  draw_string(ui_font,Vector2(rect.position.x+rect.size.x*.12,rect.position.y+rect.size.y*.24),summary,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x*.76,14*scale_factor,Color("#365b75"))
  var labels=["سرعت %d  •  %s"%[int(bus.get("speed_level",0)),_money(_bus_upgrade_cost(bus,0))],"ظرفیت %d  •  %s"%[int(bus.get("capacity_level",0)),_money(_bus_upgrade_cost(bus,1))],"درآمد %d  •  %s"%[int(bus.get("income_level",0)),_money(_bus_upgrade_cost(bus,2))]]
  for i in range(3):
