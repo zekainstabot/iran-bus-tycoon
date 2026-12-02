@@ -223,6 +223,12 @@ func _save_game():
  save_dirty=false
  save_timer=0.0
 
+func _calculate_offline_income(saved_at:int,rate:float,now_unix:int)->int:
+ if saved_at<=0 or rate<=0.0:
+  return 0
+ var away_seconds=clampi(now_unix-saved_at,0,OFFLINE_INCOME_MAX_SECONDS)
+ return int(floor(rate*float(away_seconds)))
+
 func _load_game():
  if not FileAccess.file_exists(SAVE_PATH):
   return
@@ -240,8 +246,7 @@ func _load_game():
  var saved_at=int(data.get("saved_at_unix",0))
  var offline_rate=max(0.0,float(data.get("offline_income_rate",0.0)))
  if saved_at>0 and offline_rate>0.0:
-  var away_seconds=clampi(int(Time.get_unix_time_from_system())-saved_at,0,OFFLINE_INCOME_MAX_SECONDS)
-  offline_income_popup=int(floor(offline_rate*float(away_seconds)))
+  offline_income_popup=_calculate_offline_income(saved_at,offline_rate,int(Time.get_unix_time_from_system()))
   if offline_income_popup>0:
    money+=offline_income_popup
    save_dirty=true
