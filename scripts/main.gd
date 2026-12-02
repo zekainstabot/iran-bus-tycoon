@@ -449,6 +449,8 @@ func _draw_city_nodes():
    var k=_key(ci,si)
    if stations.has(k):
     _draw_station_icon(p,true)
+    if upgrade_mode and selected_station_key==k:
+     draw_arc(p,25*scale_factor,0,TAU,32,Color("#d18b32"),3*scale_factor,true)
     if _station_level(k)>1:
      draw_circle(p+Vector2(-13,13)*scale_factor,7*scale_factor,Color("#526f9b"))
      draw_string(ui_font,p+Vector2(-18,17)*scale_factor,str(_station_level(k)),HORIZONTAL_ALIGNMENT_CENTER,10*scale_factor,9*scale_factor,TEXT)
