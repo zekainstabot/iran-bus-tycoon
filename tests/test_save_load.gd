@@ -235,6 +235,18 @@ func _run_save_load_test():
  assert(not source._merge_bus_pair(0,1),"drag-target merge accepted vehicles of different levels")
  assert(source.buses.size()==2,"rejected drag-target merge changed the fleet")
 
+ # Mission progress and one-time reward claims.
+ source.stations={"0:0":true,"0:1":true}
+ source.mission_claimed={}
+ source.money=100
+ assert(source._mission_progress("station_2")==2,"station mission progress did not reflect opened stations")
+ assert(source._claim_mission("station_2"),"completed station mission could not be claimed")
+ assert(source.money==900,"mission reward was not paid exactly")
+ assert(not source._claim_mission("station_2"),"mission reward could be claimed twice")
+ source._save_game()
+ restored._load_game()
+ assert(bool(restored.mission_claimed.get("station_2",false)),"claimed mission state was not saved")
+
  print("STATION_PROGRESSION_TEST_OK")
  print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
