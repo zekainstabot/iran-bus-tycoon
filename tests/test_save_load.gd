@@ -147,6 +147,28 @@ func _run_save_load_test():
  assert(source._route_trips(legacy_route)==0,"legacy route should default to zero completed trips")
  assert(source._route_average_revenue(legacy_route)==0,"average revenue must be zero before a completed trip")
 
+ # Same-direction buses on a shared segment must keep a visible gap.
+ source.buses=[
+  {"route":0,"segment":0,"t":0.20,"reverse":false},
+  {"route":0,"segment":0,"t":0.60,"reverse":false},
+  {"route":0,"segment":1,"t":0.70,"reverse":false},
+  {"route":1,"segment":0,"t":0.80,"reverse":false}
+ ]
+ var safe_follow=source._bus_following_limit(0,0,0,false,0.20)
+ assert(is_equal_approx(safe_follow,0.42),"following bus did not maintain the minimum road gap")
+ var safe_other_segment=source._bus_following_limit(0,0,0,false,0.20)
+ assert(safe_other_segment<0.60,"same-segment leader was not considered")
+ source.buses=[
+  {"route":0,"segment":0,"t":0.25,"reverse":true},
+  {"route":0,"segment":0,"t":0.65,"reverse":true}
+ ]
+ assert(is_equal_approx(source._bus_following_limit(0,0,0,true,0.25),0.47),"reverse-direction following gap is incorrect")
+ source.buses=[
+  {"route":0,"segment":0,"t":0.60,"reverse":false},
+  {"route":0,"segment":0,"t":0.20,"reverse":true}
+ ]
+ assert(is_equal_approx(source._bus_following_limit(0,0,0,false,0.20),1.0),"opposite-direction bus incorrectly blocked movement")
+
  print("STATION_PROGRESSION_TEST_OK")
  print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
