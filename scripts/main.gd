@@ -161,7 +161,7 @@ func _map_xy(lon,lat):
  var base=map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
  return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
 func _city_point(ci,si=0):
- var c=city_defs[ci];var offsets=[Vector2(-16,-9),Vector2(0,0),Vector2(16,9),Vector2(-9,17),Vector2(9,-17),Vector2(0,24)]
+ var c=city_defs[ci];var offsets=[Vector2(-52,0),Vector2(0,0),Vector2(52,0),Vector2(-26,38),Vector2(26,-38),Vector2(0,58)]
  return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
 func _key(ci,si):return "%d:%d" % [ci, si]
 func _draw():
