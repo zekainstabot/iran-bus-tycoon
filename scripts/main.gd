@@ -1413,10 +1413,14 @@ func _start(pos):
    _mark_save_dirty()
    _save_game()
   return
- if selected_locked_province!="" and province_unlock_rect.has_point(pos):
-  _unlock_province(selected_locked_province)
-  return
- if selected_locked_province!="" and not Rect2(get_viewport_rect().size.x*.055,get_viewport_rect().size.y*.695,get_viewport_rect().size.x*.89,get_viewport_rect().size.y*.16).has_point(pos):
+ if selected_locked_province!="":
+  if province_unlock_rect.has_point(pos):
+   _unlock_province(selected_locked_province)
+   return
+  var current_size=get_viewport_rect().size
+  var province_panel_hit=Rect2(current_size.x*.055,current_size.y*.695,current_size.x*.89,current_size.y*.16)
+  if province_panel_hit.has_point(pos):
+   return
   selected_locked_province=""
  if route_tab_rect.has_point(pos):
   route_mode=not route_mode
