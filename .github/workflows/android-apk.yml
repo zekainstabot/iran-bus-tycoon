@@ -2,14 +2,21 @@ name: Android APK
 
 on:
   push:
+    branches: [main, fix/playable-tabriz-and-bus-purchase]
+  pull_request:
     branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   build-android:
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.3
@@ -38,7 +45,17 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --quit
 
+      - name: Test save and load persistence
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/fix/playable-tabriz-and-bus-purchase'
+        timeout-minutes: 6
+        run: timeout --signal=TERM --kill-after=15s 5m godot --headless --path . --script res://tests/test_save_load.gd
+
+      - name: Smoke test game startup
+        if: github.event_name == 'pull_request'
+        run: godot --headless --path . --quit-after 2
+
       - name: Configure shared Android release signing key (required)
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -50,24 +67,26 @@ jobs:
           test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Shared release key alias is missing."; exit 1)
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/zeka-release.keystore
           test -s /tmp/zeka-release.keystore
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          p = Path("export_presets.cfg")
-          s = p.read_text()
-          s += '\nkeystore/release="/tmp/zeka-release.keystore"\n'
-          s += 'keystore/release_user="' + os.environ["ANDROID_KEY_ALIAS"].replace('"', '') + '"\n'
-          s += 'keystore/release_password="' + os.environ["ANDROID_KEYSTORE_PASSWORD"].replace('"', '') + '"\n'
-          p.write_text(s)
-          PY
-
+          escape_godot_value() {
+            printf '%s' "$1" | sed 's/[\\"]/\\\\&/g'
+          }
+          KEY_ALIAS_ESCAPED="$(escape_godot_value "$ANDROID_KEY_ALIAS")"
+          KEY_PASSWORD_ESCAPED="$(escape_godot_value "$ANDROID_KEYSTORE_PASSWORD")"
+          {
+            printf '\nkeystore/release="/tmp/zeka-release.keystore"\n'
+            printf 'keystore/release_user="%s"\n' "$KEY_ALIAS_ESCAPED"
+            printf 'keystore/release_password="%s"\n' "$KEY_PASSWORD_ESCAPED"
+          } >> export_presets.cfg
       - name: Export signed Android APK
+        if: github.event_name != 'pull_request'
         run: godot --headless --path . --export-release "Android" build/IranBusTycoon.apk
 
       - name: Check APK
+        if: github.event_name != 'pull_request'
         run: test -s build/IranBusTycoon.apk
 
       - name: Upload signed installable APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: IranBusTycoon-Android-Release-APK
