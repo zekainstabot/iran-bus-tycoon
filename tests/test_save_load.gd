@@ -88,6 +88,15 @@ func _run_save_load_test():
  assert(not source._bus_is_at_stop({"segment":0,"t":0.45}),"bus mid-road must not be considered stopped")
  source._set_route_paused(0,false)
  assert(not bool(source.routes[0].paused),"route resume state was not set")
+
+ # Creating a route between non-adjacent connected stations must include
+ # every intermediate stop from the road network.
+ source.roads=[{"a":"0:0","b":"0:1"},{"a":"0:1","b":"0:2"}]
+ source.routes=[]
+ assert(source._create_route("0:0","0:2"),"connected multi-stop route was not created")
+ assert(source.routes[0].path==["0:0","0:1","0:2"],"route omitted an intermediate station")
+ assert(not source._create_route("0:2","0:0"),"duplicate reverse route was allowed")
+ print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
  print("FLEET_ROUTE_TEST_OK")
  print("ROUTE_STOP_TEST_OK")
