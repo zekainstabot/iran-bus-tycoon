@@ -62,6 +62,17 @@ func _run_save_load_test():
  assert(source.money>0,"fare was not paid when passengers reached their destination")
  assert(int(source.city_stats[0].total_served)==5,"origin city service total was not updated")
  assert(test_bus.onboard.size()>=1,"passengers for the next stop were not retained onboard")
+
+ # Fleet route changes must preserve passengers already onboard.
+ source.routes=[test_route,{"from":"2:0","to":"0:0","path":["2:0","1:0","0:0"]}]
+ source.buses=[{"route":0,"segment":0,"t":0.0,"reverse":false,"onboard":[{"destination":"2:0","origin":"0:0","origin_city":0,"board_index":0,"count":1}]}]
+ source.selected_bus=0
+ source._reassign_selected_bus_route()
+ assert(int(source.buses[0].route)==0,"bus was rerouted while passengers were onboard")
+ source.buses[0].onboard=[]
+ source._reassign_selected_bus_route()
+ assert(int(source.buses[0].route)==1,"empty bus could not switch to the next route")
+ print("FLEET_ROUTE_TEST_OK")
  print("ROUTE_STOP_TEST_OK")
  print("SAVE_LOAD_TEST_OK")
  quit(0)
