@@ -1,4 +1,4 @@
-# Iran Bus Tycoon — Prototype 0.1
+# Iran Bus Tycoon — Prototype 0.3
 
 Godot 4 starter prototype.
 
@@ -36,6 +36,10 @@ Province boundaries derived from `Iran-geojson-map-boundaries` by ssepehrnoush, 
 These are temporary balancing values. Bus assignment to selectable routes, schedules, passenger demand, and a full fleet management screen are not implemented yet.
 
 
-## Android test build
+## Android build status
 
-GitHub Actions builds a debug Android APK for ARM64 on pushes to `main`. Download the `IranBusTycoon-Android-APK` artifact from the latest successful Android APK workflow run.
+Android export is configured for ARM64 (`com.zekamedia.iranbustycoon`, version `0.1.0`). Release readiness is still under review; a successful CI test does not mean Myket has approved the game. Do not distribute a build until the signed APK has passed manifest, permission, installation, and runtime checks.
+
+## Privacy
+
+The current prototype is designed to work offline. Its current save data is stored locally in the app's private storage; the Android export preset disables the Internet permission. See the [Persian privacy policy](docs/privacy-policy-fa.md) and [Myket release checklist](docs/MYKET_RELEASE_CHECKLIST_FA.md). These documents describe the inspected prototype and must be updated if data collection, networking, ads, analytics, or purchases are added.
