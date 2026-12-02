@@ -50,6 +50,11 @@ var selected_bus=0
 var fleet_prev_rect=Rect2()
 var fleet_next_rect=Rect2()
 var fleet_action_rects=[]
+var fleet_slot_rects=[]
+var fleet_slot_bus_indices=[]
+var fleet_drag_active=false
+var fleet_drag_index=-1
+var fleet_drag_pos=Vector2.ZERO
 var fleet_tab_rect=Rect2()
 var selected_city=-1
 var city_stats=[]
@@ -280,6 +285,9 @@ func _update_layout():
  fleet_tab_rect=Rect2(s.x*.605,s.y*.898,s.x*.18,s.y*.058)
  fleet_prev_rect=Rect2(s.x*.075,s.y*.725,s.x*.10,s.y*.045)
  fleet_next_rect=Rect2(s.x*.825,s.y*.725,s.x*.10,s.y*.045)
+ fleet_slot_rects.clear()
+ for slot_i in range(4):
+  fleet_slot_rects.append(Rect2(s.x*(.115+slot_i*.195),s.y*.748,s.x*.17,s.y*.031))
  fleet_action_rects.clear()
  for action_i in range(5):
   fleet_action_rects.append(Rect2(s.x*(.055+action_i*.181),s.y*.785,s.x*.17,s.y*.047))
@@ -927,7 +935,14 @@ func _merge_selected_bus():
  var target_index=_find_merge_target(selected_bus)
  if target_index<0:
   return
- var chosen=buses[selected_bus]
+ _merge_bus_pair(selected_bus,target_index)
+
+func _merge_bus_pair(source_index:int,target_index:int)->bool:
+ if source_index<0 or source_index>=buses.size() or target_index<0 or target_index>=buses.size() or source_index==target_index:
+  return false
+ if not _bus_can_merge(buses[source_index],buses[target_index]):
+  return false
+ var chosen=buses[source_index]
  var other=buses[target_index]
  chosen.level=int(chosen.get("level",1))+1
  # Keep the selected bus's current station, direction, and upgrades. A merge
@@ -935,13 +950,14 @@ func _merge_selected_bus():
  chosen.trips=int(chosen.get("trips",0))+int(other.get("trips",0))
  chosen.revenue=int(chosen.get("revenue",0))+int(other.get("revenue",0))
  chosen.passengers_delivered=int(chosen.get("passengers_delivered",0))+int(other.get("passengers_delivered",0))
- buses[selected_bus]=chosen
+ buses[source_index]=chosen
  buses.remove_at(target_index)
  _mark_save_dirty()
- if target_index<selected_bus:
-  selected_bus-=1
- selected_bus=clampi(selected_bus,0,buses.size()-1)
+ if target_index<source_index:
+  source_index-=1
+ selected_bus=clampi(source_index,0,buses.size()-1)
  queue_redraw()
+ return true
 
 func _draw_fleet_panel(s):
  if not fleet_mode:
@@ -952,12 +968,27 @@ func _draw_fleet_panel(s):
   draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+58),"هنوز اتوبوسی نخریده‌ای؛ ابتدا یک خط بساز و اتوبوس بخر.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,17*scale_factor,Color("#365b75"))
   return
  selected_bus=clampi(selected_bus,0,buses.size()-1)
- var bus=buses[selected_bus]
- var bus_level=int(bus.get("level",1))
  draw_rect(fleet_prev_rect,Color("#7895a5"),true,8*scale_factor)
  draw_rect(fleet_next_rect,Color("#7895a5"),true,8*scale_factor)
  draw_string(ui_font,fleet_prev_rect.position+Vector2(0,fleet_prev_rect.size.y*.70),"‹",HORIZONTAL_ALIGNMENT_CENTER,fleet_prev_rect.size.x,25*scale_factor,TEXT)
  draw_string(ui_font,fleet_next_rect.position+Vector2(0,fleet_next_rect.size.y*.70),"›",HORIZONTAL_ALIGNMENT_CENTER,fleet_next_rect.size.x,25*scale_factor,TEXT)
+ var first_index=clampi(selected_bus-1,0,max(0,buses.size()-4))
+ fleet_slot_bus_indices.clear()
+ for slot_i in range(fleet_slot_rects.size()):
+  var bus_index=first_index+slot_i
+  if bus_index>=buses.size():
+   fleet_slot_bus_indices.append(-1)
+   continue
+  fleet_slot_bus_indices.append(bus_index)
+  var slot=fleet_slot_rects[slot_i]
+  var vehicle=buses[bus_index]
+  var active=bus_index==selected_bus
+  draw_rect(slot,Color("#c8e0e8") if active else Color("#dce7eb"),true,5*scale_factor)
+  draw_rect(slot,Color("#398c9a") if active else Color("#879ba4"),false,2*scale_factor)
+  var slot_text="اتوبوس %d  •  سطح %d"%(bus_index+1,int(vehicle.get("level",1)))
+  draw_string(ui_font,slot.position+Vector2(2,slot.size.y*.72),slot_text,HORIZONTAL_ALIGNMENT_CENTER,slot.size.x-4,12*scale_factor,Color("#365b75"))
+ var bus=buses[selected_bus]
+ var bus_level=int(bus.get("level",1))
  var route_name="بدون خط"
  var ri=int(bus.get("route",-1))
  if ri>=0 and ri<routes.size():
@@ -965,8 +996,8 @@ func _draw_fleet_panel(s):
   var to_i=int(str(routes[ri].to).split(":")[0])
   route_name=city_defs[from_i].n+" ↔ "+city_defs[to_i].n
  var occupancy="%d/%d مسافر"%[_bus_onboard_count(bus),_bus_capacity(bus)]
- var summary="اتوبوس %d از %d   •   سطح %d   •   %s   •   %s"%(selected_bus+1,buses.size(),bus_level,occupancy,route_name)
- draw_string(ui_font,Vector2(rect.position.x+rect.size.x*.20,rect.position.y+rect.size.y*.31),summary,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x*.60,17*scale_factor,Color("#365b75"))
+ var summary="انتخاب %d از %d  •  سطح %d  •  %s  •  %s"%(selected_bus+1,buses.size(),bus_level,occupancy,route_name)
+ draw_string(ui_font,Vector2(rect.position.x+rect.size.x*.12,rect.position.y+rect.size.y*.24),summary,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x*.76,14*scale_factor,Color("#365b75"))
  var labels=["سرعت %d  •  %s"%[int(bus.get("speed_level",0)),_money(_bus_upgrade_cost(bus,0))],"ظرفیت %d  •  %s"%[int(bus.get("capacity_level",0)),_money(_bus_upgrade_cost(bus,1))],"درآمد %d  •  %s"%[int(bus.get("income_level",0)),_money(_bus_upgrade_cost(bus,2))]]
  for i in range(3):
   var col=Color("#27836c") if money>=_bus_upgrade_cost(bus,i) else Color("#a64c4c")
@@ -1115,7 +1146,7 @@ func _input(e):
    _start(e.position)
   else:
    _end(e.position)
- elif e is InputEventMouseMotion and (drag_active or map_pan_active):
+ elif e is InputEventMouseMotion and (drag_active or map_pan_active or fleet_drag_active):
   _move(e.position)
 
 func _begin_pinch():
@@ -1215,6 +1246,15 @@ func _start(pos):
   queue_redraw()
   return
  if fleet_mode:
+  for slot_i in range(min(fleet_slot_rects.size(),fleet_slot_bus_indices.size())):
+   var slot_index=int(fleet_slot_bus_indices[slot_i])
+   if slot_index>=0 and fleet_slot_rects[slot_i].has_point(pos):
+    selected_bus=slot_index
+    fleet_drag_active=true
+    fleet_drag_index=slot_index
+    fleet_drag_pos=pos
+    queue_redraw()
+    return
   if fleet_prev_rect.has_point(pos) and not buses.is_empty():
    selected_bus=(selected_bus-1+buses.size())%buses.size()
    queue_redraw()
@@ -1259,6 +1299,10 @@ func _start(pos):
   queue_redraw();return
  drag_from=hit;drag_to=pos;drag_active=true;queue_redraw()
 func _move(pos):
+ if fleet_drag_active:
+  fleet_drag_pos=pos
+  queue_redraw()
+  return
  if map_pan_active:
   map_pan=map_pan_origin+(pos-map_pan_start)
   queue_redraw()
@@ -1269,6 +1313,23 @@ func _move(pos):
  if drag_target_key==drag_from:drag_target_key=""
  queue_redraw()
 func _end(pos):
+ if fleet_drag_active:
+  var source_index=fleet_drag_index
+  var target_index=-1
+  for slot_i in range(min(fleet_slot_rects.size(),fleet_slot_bus_indices.size())):
+   if fleet_slot_rects[slot_i].has_point(pos):
+    target_index=int(fleet_slot_bus_indices[slot_i])
+    break
+  fleet_drag_active=false
+  fleet_drag_index=-1
+  if target_index>=0 and target_index!=source_index:
+   if _merge_bus_pair(source_index,target_index):
+    queue_redraw()
+    return
+  elif source_index>=0 and source_index<buses.size():
+   selected_bus=source_index
+  queue_redraw()
+  return
  if map_pan_active:
   map_pan_active=false
   queue_redraw()
