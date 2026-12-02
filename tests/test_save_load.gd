@@ -64,7 +64,7 @@ func _run_save_load_test():
  source.stations={"0:0":true,"1:0":true,"2:0":true}
  source.station_passengers={
   "0:0":{"waiting":{"1:0":5,"2:0":3},"total_served":0},
-  "1:0":{"waiting":{"2:0":2},"total_served":0},
+  "1:0":{"waiting":{"0:0":2},"total_served":0},
   "2:0":{"waiting":{},"total_served":0}
  }
  var test_route={"from":"0:0","to":"2:0","path":["0:0","1:0","2:0"]}
