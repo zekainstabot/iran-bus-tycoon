@@ -172,6 +172,36 @@ func _run_save_load_test():
  ]
  assert(is_equal_approx(source._bus_following_limit(0,0,0,false,0.20),1.0),"opposite-direction bus incorrectly blocked movement")
 
+ # Motorpolia-style same-grade vehicle merge, adapted safely to route buses.
+ source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"]}]
+ source.buses=[
+  {"route":0,"level":2,"segment":1,"t":0.0,"reverse":false,"wait_timer":2.0,"dispatch_delay":1.0,"onboard":[],"speed_level":2,"capacity_level":1,"income_level":3,"trips":4,"revenue":900,"passengers_delivered":12},
+  {"route":0,"level":2,"segment":0,"t":0.0,"reverse":false,"wait_timer":0.0,"dispatch_delay":0.0,"onboard":[],"speed_level":0,"capacity_level":0,"income_level":0,"trips":3,"revenue":500,"passengers_delivered":7}
+ ]
+ source.selected_bus=0
+ assert(source._find_merge_target(0)==1,"eligible same-level bus was not found for merging")
+ source._merge_selected_bus()
+ assert(source.buses.size()==1,"merge did not consume exactly one matching bus")
+ assert(int(source.buses[0].level)==3,"merge did not increase the vehicle level")
+ assert(int(source.buses[0].segment)==1 and is_equal_approx(float(source.buses[0].t),0.0),"merge teleported the selected bus from its current station")
+ assert(int(source.buses[0].speed_level)==2 and int(source.buses[0].capacity_level)==1 and int(source.buses[0].income_level)==3,"merge erased existing vehicle upgrades")
+ assert(int(source.buses[0].trips)==7 and int(source.buses[0].revenue)==1400 and int(source.buses[0].passengers_delivered)==19,"merge lost accumulated vehicle statistics")
+
+ source.buses=[
+  {"route":0,"level":2,"segment":0,"t":0.0,"onboard":[]},
+  {"route":0,"level":2,"segment":0,"t":0.0,"onboard":[{"count":1}]}
+ ]
+ source.selected_bus=0
+ assert(source._find_merge_target(0)==-1,"bus carrying passengers was allowed to merge")
+ source._merge_selected_bus()
+ assert(source.buses.size()==2,"blocked merge removed a bus carrying passengers")
+ source.buses[1].onboard=[]
+ source.buses[1].t=0.5
+ assert(source._find_merge_target(0)==-1,"bus in transit was allowed to merge")
+ source.buses[1].t=0.0
+ source.buses[1].route=1
+ assert(source._find_merge_target(0)==-1,"bus assigned to another route was allowed to merge")
+
  print("STATION_PROGRESSION_TEST_OK")
  print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
