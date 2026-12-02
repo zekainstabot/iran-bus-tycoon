@@ -247,6 +247,20 @@ func _run_save_load_test():
  restored._load_game()
  assert(bool(restored.mission_claimed.get("station_2",false)),"claimed mission state was not saved")
 
+ # Province-region unlocks: Tabriz starts open, then adjacent regions progress in order.
+ source.level=2
+ source.money=10000
+ source.unlocked_provinces=["آذربایجان شرقی"]
+ assert(source._next_locked_province()=="اردبیل","first region after East Azerbaijan was incorrect")
+ assert(not source._province_can_unlock("آذربایجان غربی"),"a later region skipped the required previous region")
+ assert(source._province_can_unlock("اردبیل"),"next province should unlock at its required level and cost")
+ assert(source._unlock_province("اردبیل"),"next province could not be unlocked")
+ assert(source.money==7500,"province unlock did not deduct its exact cost")
+ assert(source._city_unlocked(10),"first city in newly unlocked Ardabil province remained locked")
+ assert(source._next_locked_province()=="آذربایجان غربی","province sequence did not advance")
+ source._save_game()
+ restored._load_game()
+ assert(restored.unlocked_provinces.has("اردبیل"),"unlocked province was not persisted")
  print("STATION_PROGRESSION_TEST_OK")
  print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
