@@ -54,6 +54,8 @@ var fleet_tab_rect=Rect2()
 var selected_city=-1
 var city_stats=[]
 var station_passengers={}
+var station_levels={}
+var selected_station_key=""
 var passenger_clock=0.0
 var passenger_spawn_interval=5.0
 var save_timer=0.0
@@ -185,7 +187,7 @@ func _mark_save_dirty():
  save_dirty=true
 
 func _save_game():
- var payload={"version":1,"money":money,"experience":experience,"experience_to_next":experience_to_next,"level":level,"gems":gems,"keys":keys,"speed_upgrade_level":speed_upgrade_level,"income_upgrade_level":income_upgrade_level,"stations":stations,"roads":roads,"routes":routes,"buses":buses,"city_stats":city_stats,"station_passengers":station_passengers}
+ var payload={"version":1,"money":money,"experience":experience,"experience_to_next":experience_to_next,"level":level,"gems":gems,"keys":keys,"speed_upgrade_level":speed_upgrade_level,"income_upgrade_level":income_upgrade_level,"stations":stations,"roads":roads,"routes":routes,"buses":buses,"city_stats":city_stats,"station_passengers":station_passengers,"station_levels":station_levels}
  var file=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
  if file==null:
   push_warning("Save failed: "+str(FileAccess.get_open_error()))
@@ -241,6 +243,9 @@ func _load_game():
  var saved_passengers=data.get("station_passengers",{})
  if saved_passengers is Dictionary:
   station_passengers=saved_passengers
+ var saved_station_levels=data.get("station_levels",{})
+ if saved_station_levels is Dictionary:
+  station_levels=saved_station_levels
  _assign_idle_buses()
  save_dirty=false
  print("SAVE LOADED: level=",level," stations=",stations.size()," buses=",buses.size()," routes=",routes.size())
@@ -444,6 +449,9 @@ func _draw_city_nodes():
    var k=_key(ci,si)
    if stations.has(k):
     _draw_station_icon(p,true)
+    if _station_level(k)>1:
+     draw_circle(p+Vector2(-13,13)*scale_factor,7*scale_factor,Color("#526f9b"))
+     draw_string(ui_font,p+Vector2(-18,17)*scale_factor,str(_station_level(k)),HORIZONTAL_ALIGNMENT_CENTER,10*scale_factor,9*scale_factor,TEXT)
     var waiting_count=_waiting_total_at_station(k)
     if waiting_count>0:
      var badge_pos=p+Vector2(13,-15)*scale_factor
@@ -627,21 +635,54 @@ func _add_experience(amount:int):
    gems+=1
  _mark_save_dirty()
 
-func _generate_passengers():
- # Passengers travel between individual built terminals, not merely between city names.
+func _station_level(station_key:String)->int:
+ return max(1,int(station_levels.get(station_key,1)))
+
+func _station_capacity(station_key:String)->int:
+ return 30+(_station_level(station_key)-1)*20
+
+func _station_upgrade_cost(station_key:String)->int:
+ return 1800*_station_level(station_key)
+
+func _upgrade_selected_station():
+ if selected_station_key=="" or not stations.has(selected_station_key):
+  return
+ var cost=_station_upgrade_cost(selected_station_key)
+ if money<cost:
+  return
+ money-=cost
+ station_levels[selected_station_key]=_station_level(selected_station_key)+1
  _mark_save_dirty()
+ queue_redraw()
+
+func _generate_passengers():
+ # Passenger generation scales with each terminal's level and respects its waiting-area capacity.
  var built_stations=stations.keys()
  for origin_key in built_stations:
   if not station_passengers.has(origin_key):
    station_passengers[origin_key]={"waiting":{},"total_served":0}
-  var waiting=station_passengers[origin_key].get("waiting",{})
+  var waiting:Dictionary=station_passengers[origin_key].get("waiting",{})
+  var waiting_total=_waiting_total_at_station(str(origin_key))
+  var room=max(0,_station_capacity(str(origin_key))-waiting_total)
+  if room<=0:
+   continue
+  var destinations=[]
   for destination_key in built_stations:
    if destination_key==origin_key:
     continue
-   if _find_path(str(origin_key),str(destination_key)).size()<2:
-    continue
-   waiting[str(destination_key)]=min(999,int(waiting.get(str(destination_key),0))+1)
+   if _find_path(str(origin_key),str(destination_key)).size()>=2:
+    destinations.append(str(destination_key))
+  if destinations.is_empty():
+   continue
+  var per_destination=_station_level(str(origin_key))
+  for destination_key in destinations:
+   if room<=0:
+    break
+   var added=min(room,per_destination)
+   waiting[destination_key]=int(waiting.get(destination_key,0))+added
+   room-=added
   station_passengers[origin_key].waiting=waiting
+ _mark_save_dirty()
 
 func _distance_km_between_keys(a_key:String,b_key:String)->float:
  var ai=int(a_key.split(":")[0])
@@ -756,17 +797,23 @@ func _draw_upgrade_panel(s):
  if not upgrade_mode:return
  var rect=Rect2(s.x*.05,s.y*.70,s.x*.90,s.y*.145)
  draw_rect(rect,Color("#edf3f7"),true,14*scale_factor)
- if selected_city<0:
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+48),"یک شهر دارای ایستگاه را انتخاب کن",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+82),"شهرها هر ۵ ثانیه مسافر تولید می‌کنند.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,15*scale_factor,Color("#547084"))
+ if selected_station_key=="" or not stations.has(selected_station_key):
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+48),"یک ایستگاه ساخته‌شده را انتخاب کن",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+82),"ارتقای ایستگاه ظرفیت سالن و سرعت جذب مسافر را افزایش می‌دهد.",HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,14*scale_factor,Color("#547084"))
  else:
-  var st=city_stats[selected_city]
-  var cost=1500*int(st.level)
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+35),city_defs[selected_city].n+"  •  سطح "+str(st.level),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,19*scale_factor,Color("#365b75"))
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+66),"مسافران منتظر: "+str(_waiting_total(selected_city))+"   |   جابه‌جا‌شده: "+str(st.total_served),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,14*scale_factor,Color("#547084"))
+  var ci=int(selected_station_key.split(":")[0])
+  var st=station_passengers.get(selected_station_key,{"total_served":0})
+  var station_name=city_defs[ci].n
+  var waiting=_waiting_total_at_station(selected_station_key)
+  var served=int(st.get("total_served",0))
+  var station_level_value=_station_level(selected_station_key)
+  var capacity=_station_capacity(selected_station_key)
+  var cost=_station_upgrade_cost(selected_station_key)
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+30),station_name+" • ایستگاه سطح "+str(station_level_value),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,18*scale_factor,Color("#365b75"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+55),"منتظر: %d/%d  •  جابه‌جا‌شده: %d  •  تولید در هر نوبت: %d نفر"%(waiting,capacity,served,station_level_value),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,13*scale_factor,Color("#547084"))
   var col=Color("#27836c") if money>=cost else Color("#a64c4c")
   draw_rect(upgrade_button_rect,col,true,10*scale_factor)
-  draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای شهر  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,18*scale_factor,TEXT)
+  draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای ایستگاه  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,16*scale_factor,TEXT)
 func _bus_upgrade_cost(bus:Dictionary,stat:int)->int:
  var stat_fields=["speed_level","capacity_level","income_level"]
  var base_costs=[800,950,1100]
@@ -1118,13 +1165,12 @@ func _start(pos):
     return
   return
  if upgrade_mode and upgrade_button_rect.has_point(pos):
-  _upgrade_selected_city()
+  _upgrade_selected_station()
   return
  if upgrade_mode:
-  var city_hit=_nearest(pos,32*scale_factor)
-  if city_hit!="":
-   var ci=int(city_hit.split(":")[0])
-   if _city_has_station(ci):selected_city=ci
+  var station_hit=_nearest(pos,32*scale_factor)
+  if station_hit!="" and stations.has(station_hit):
+   selected_station_key=station_hit
    queue_redraw()
   return
  var hit=_nearest(pos,27*scale_factor);if hit=="":
@@ -1138,6 +1184,7 @@ func _start(pos):
   if money>=station_cost:
    money-=station_cost
    stations[hit]=true
+   station_levels[hit]=1
    station_passengers[hit]={"waiting":{},"total_served":0}
    _mark_save_dirty()
   queue_redraw();return
