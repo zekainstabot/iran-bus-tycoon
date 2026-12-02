@@ -51,6 +51,9 @@ var mission_claimed={}
 var mission_claim_rects=[]
 var mission_claim_ids=[]
 var mission_tab_rect=Rect2()
+var unlocked_provinces:Array[String]=["آذربایجان شرقی"]
+var selected_locked_province=""
+var province_unlock_rect=Rect2()
 var selected_bus=0
 var fleet_prev_rect=Rect2()
 var fleet_next_rect=Rect2()
@@ -76,6 +79,7 @@ var offline_income_popup=0
 var offline_income_popup_rect=Rect2()
 var offline_income_dismiss_rect=Rect2()
 const OFFLINE_INCOME_MAX_SECONDS=28800
+const PROVINCE_UNLOCK_ORDER=["آذربایجان شرقی","اردبیل","آذربایجان غربی","زنجان","گیلان","کردستان","قزوین","همدان","البرز","تهران","مازندران","گلستان","سمنان","خراسان شمالی","خراسان رضوی","خراسان جنوبی","کرمان","یزد","اصفهان","مرکزی","چهارمحال و بختیاری","فارس","کهگیلویه و بویر احمد","بوشهر","هرمزگان","سیستان و بلوچستان","قم","لرستان","خوزستان","ایلام","کرمانشاه"]
 const SAVE_PATH="user://iran_bus_tycoon_save.json"
 var city_defs=[{"n":"تبریز","province":"آذربایجان شرقی","p":Vector2(46.29,38.08),"slots":3},{"n":"مرند","province":"آذربایجان شرقی","p":Vector2(45.77,38.43),"slots":3},{"n":"اهر","province":"آذربایجان شرقی","p":Vector2(47.07,38.48),"slots":2},{"n":"شبستر","province":"آذربایجان شرقی","p":Vector2(45.70,38.18),"slots":2},{"n":"سراب","province":"آذربایجان شرقی","p":Vector2(47.54,37.94),"slots":2},{"n":"میانه","province":"آذربایجان شرقی","p":Vector2(47.70,37.42),"slots":2},{"n":"بناب","province":"آذربایجان شرقی","p":Vector2(46.06,37.34),"slots":2},{"n":"مراغه","province":"آذربایجان شرقی","p":Vector2(46.27,37.39),"slots":3},{"n":"عجب‌شیر","province":"آذربایجان شرقی","p":Vector2(45.88,37.48),"slots":1},{"n":"اسکو","province":"آذربایجان شرقی","p":Vector2(46.12,37.92),"slots":1},{"n":"اردبیل","province":"اردبیل","p":Vector2(48.29,38.25),"slots":3},{"n":"پارس‌آباد","province":"اردبیل","p":Vector2(47.92,39.65),"slots":1},{"n":"مشگین‌شهر","province":"اردبیل","p":Vector2(47.68,38.40),"slots":2},{"n":"خلخال","province":"اردبیل","p":Vector2(48.53,37.62),"slots":1},{"n":"ارومیه","province":"آذربایجان غربی","p":Vector2(45.07,37.55),"slots":3},{"n":"خوی","province":"آذربایجان غربی","p":Vector2(44.95,38.55),"slots":2},{"n":"سلماس","province":"آذربایجان غربی","p":Vector2(44.77,38.20),"slots":1},{"n":"مهاباد","province":"آذربایجان غربی","p":Vector2(45.72,36.76),"slots":2},{"n":"میاندوآب","province":"آذربایجان غربی","p":Vector2(46.10,36.97),"slots":1},{"n":"زنجان","province":"زنجان","p":Vector2(48.50,36.67),"slots":3},{"n":"ابهر","province":"زنجان","p":Vector2(49.22,36.15),"slots":2},{"n":"خرمدره","province":"زنجان","p":Vector2(49.19,36.21),"slots":1},{"n":"رشت","province":"گیلان","p":Vector2(49.58,37.28),"slots":4},{"n":"بندرانزلی","province":"گیلان","p":Vector2(49.46,37.47),"slots":2},{"n":"لاهیجان","province":"گیلان","p":Vector2(50.00,37.20),"slots":2},{"n":"قزوین","province":"قزوین","p":Vector2(50.00,36.27),"slots":4},{"n":"تاکستان","province":"قزوین","p":Vector2(49.70,36.07),"slots":2},{"n":"سنندج","province":"کردستان","p":Vector2(46.99,35.31),"slots":4},{"n":"سقز","province":"کردستان","p":Vector2(46.27,36.25),"slots":2},{"n":"مریوان","province":"کردستان","p":Vector2(46.18,35.52),"slots":2},{"n":"همدان","province":"همدان","p":Vector2(48.51,34.80),"slots":4},{"n":"ملایر","province":"همدان","p":Vector2(48.82,34.30),"slots":2},{"n":"نهاوند","province":"همدان","p":Vector2(48.37,34.19),"slots":2},{"n":"تهران","province":"تهران","p":Vector2(51.3890,35.6892),"slots":6},{"n":"ورامین","province":"تهران","p":Vector2(51.6472,35.3252),"slots":2},{"n":"شهریار","province":"تهران","p":Vector2(51.0596,35.6596),"slots":2},{"n":"دماوند","province":"تهران","p":Vector2(52.0695,35.7178),"slots":1},{"n":"اسلام‌شهر","province":"تهران","p":Vector2(51.2300,35.5440),"slots":2},{"n":"کرج","province":"البرز","p":Vector2(50.9391,35.8400),"slots":4},{"n":"فردیس","province":"البرز","p":Vector2(50.9781,35.7248),"slots":2},{"n":"هشتگرد","province":"البرز","p":Vector2(50.6793,35.9618),"slots":1},{"n":"نظرآباد","province":"البرز","p":Vector2(50.6070,35.9541),"slots":1},{"n":"ساری","province":"مازندران","p":Vector2(53.0601,36.5633),"slots":4},{"n":"آمل","province":"مازندران","p":Vector2(52.3507,36.4696),"slots":3},{"n":"بابل","province":"مازندران","p":Vector2(52.6789,36.5513),"slots":3},{"n":"قائم‌شهر","province":"مازندران","p":Vector2(52.8600,36.4631),"slots":2},{"n":"چالوس","province":"مازندران","p":Vector2(51.4204,36.6550),"slots":2},{"n":"نوشهر","province":"مازندران","p":Vector2(51.4962,36.6489),"slots":2},{"n":"خدابنده","province":"زنجان","p":Vector2(48.5910,36.1140),"slots":2},{"n":"سلطانیه","province":"زنجان","p":Vector2(48.7950,36.4350),"slots":1},{"n":"ماهنشان","province":"زنجان","p":Vector2(47.6780,36.7440),"slots":1},{"n":"طارم","province":"زنجان","p":Vector2(48.9600,36.9300),"slots":1},{"n":"گرگان","province":"گلستان","p":Vector2(54.4342,36.8427),"slots":4},{"n":"گنبدکاووس","province":"گلستان","p":Vector2(55.1672,37.2500),"slots":2},{"n":"علی‌آباد کتول","province":"گلستان","p":Vector2(54.8667,36.9100),"slots":2},{"n":"بندرترکمن","province":"گلستان","p":Vector2(54.0630,36.9000),"slots":1},{"n":"سمنان","province":"سمنان","p":Vector2(53.3971,35.5769),"slots":3},{"n":"شاهرود","province":"سمنان","p":Vector2(54.9763,36.4182),"slots":3},{"n":"دامغان","province":"سمنان","p":Vector2(54.3480,36.1683),"slots":2},{"n":"گرمسار","province":"سمنان","p":Vector2(52.3400,35.2180),"slots":2},{"n":"مهدی‌شهر","province":"سمنان","p":Vector2(53.3230,35.7050),"slots":1},{"n":"بجنورد","province":"خراسان شمالی","p":Vector2(57.3290,37.4747),"slots":4},{"n":"شیروان","province":"خراسان شمالی","p":Vector2(57.9279,37.4092),"slots":2},{"n":"اسفراین","province":"خراسان شمالی","p":Vector2(57.5101,37.0764),"slots":2},{"n":"جاجرم","province":"خراسان شمالی","p":Vector2(56.3758,36.9519),"slots":1},{"n":"آشخانه","province":"خراسان شمالی","p":Vector2(56.7280,37.5610),"slots":1},{"n":"مشهد","province":"خراسان رضوی","p":Vector2(59.6062,36.2972),"slots":6},{"n":"نیشابور","province":"خراسان رضوی","p":Vector2(58.7958,36.2133),"slots":3},{"n":"سبزوار","province":"خراسان رضوی","p":Vector2(57.6818,36.2126),"slots":3},{"n":"قوچان","province":"خراسان رضوی","p":Vector2(58.5095,37.1060),"slots":2},{"n":"تربت حیدریه","province":"خراسان رضوی","p":Vector2(59.2195,35.2739),"slots":2},{"n":"کاشمر","province":"خراسان رضوی","p":Vector2(58.4650,35.2380),"slots":2},{"n":"گناباد","province":"خراسان رضوی","p":Vector2(58.6830,34.3520),"slots":2},{"n":"تربت جام","province":"خراسان رضوی","p":Vector2(60.6220,35.2430),"slots":2},{"n":"بیرجند","province":"خراسان جنوبی","p":Vector2(59.2211,32.8649),"slots":4},{"n":"قائن","province":"خراسان جنوبی","p":Vector2(59.1844,33.7265),"slots":2},{"n":"فردوس","province":"خراسان جنوبی","p":Vector2(58.1725,34.0185),"slots":2},{"n":"طبس","province":"خراسان جنوبی","p":Vector2(56.9244,33.5959),"slots":2},{"n":"نهبندان","province":"خراسان جنوبی","p":Vector2(60.0386,31.5419),"slots":1},{"n":"سرایان","province":"خراسان جنوبی","p":Vector2(58.5210,33.8600),"slots":1},{"n":"کرمان","province":"کرمان","p":Vector2(57.0788,30.2839),"slots":6},{"n":"رفسنجان","province":"کرمان","p":Vector2(55.9939,30.4067),"slots":3},{"n":"سیرجان","province":"کرمان","p":Vector2(55.6727,29.4514),"slots":3},{"n":"بم","province":"کرمان","p":Vector2(58.3560,29.1060),"slots":2},{"n":"جیرفت","province":"کرمان","p":Vector2(57.7372,28.6751),"slots":2},{"n":"زرند","province":"کرمان","p":Vector2(56.5632,30.8127),"slots":2},{"n":"بردسیر","province":"کرمان","p":Vector2(56.5742,29.9275),"slots":1},{"n":"یزد","province":"یزد","p":Vector2(54.3675,31.8974),"slots":6},{"n":"میبد","province":"یزد","p":Vector2(54.0150,32.2260),"slots":2},{"n":"اردکان","province":"یزد","p":Vector2(54.0175,32.3100),"slots":2},{"n":"بافق","province":"یزد","p":Vector2(55.4020,31.6120),"slots":2},{"n":"مهریز","province":"یزد","p":Vector2(54.4310,31.5910),"slots":1},{"n":"تفت","province":"یزد","p":Vector2(54.2080,31.7450),"slots":1},{"n":"ابرکوه","province":"یزد","p":Vector2(53.2750,31.1300),"slots":1},{"n":"اصفهان","province":"اصفهان","p":Vector2(51.6670,32.6546),"slots":6},{"n":"کاشان","province":"اصفهان","p":Vector2(51.4364,33.9850),"slots":3},{"n":"نجف‌آباد","province":"اصفهان","p":Vector2(51.3668,32.6344),"slots":2},{"n":"شاهین‌شهر","province":"اصفهان","p":Vector2(51.5526,32.8657),"slots":2},{"n":"شهرضا","province":"اصفهان","p":Vector2(51.8668,32.0089),"slots":2},{"n":"گلپایگان","province":"اصفهان","p":Vector2(50.2880,33.4537),"slots":1},{"n":"خمینی‌شهر","province":"اصفهان","p":Vector2(51.5210,32.7000),"slots":1},{"n":"شیراز","province":"فارس","p":Vector2(52.5311,29.5918),"slots":6},{"n":"مرودشت","province":"فارس","p":Vector2(52.8025,29.8742),"slots":3},{"n":"کازرون","province":"فارس","p":Vector2(51.6540,29.6195),"slots":2},{"n":"فسا","province":"فارس","p":Vector2(53.6482,28.9383),"slots":2},{"n":"جهرم","province":"فارس","p":Vector2(53.5600,28.5000),"slots":2},{"n":"لار","province":"فارس","p":Vector2(54.3340,27.6710),"slots":2},{"n":"آباده","province":"فارس","p":Vector2(52.6500,31.1600),"slots":1},{"n":"اقلید","province":"فارس","p":Vector2(52.6860,30.8980),"slots":1},{"n":"بوشهر","province":"بوشهر","p":Vector2(50.8385,28.9234),"slots":4},{"n":"برازجان","province":"بوشهر","p":Vector2(51.2180,29.2660),"slots":2},{"n":"گناوه","province":"بوشهر","p":Vector2(50.5160,29.5790),"slots":2},{"n":"کنگان","province":"بوشهر","p":Vector2(52.0650,27.8370),"slots":2},{"n":"خورموج","province":"بوشهر","p":Vector2(51.3800,28.6500),"slots":1},{"n":"بندرعباس","province":"هرمزگان","p":Vector2(56.2666,27.1865),"slots":5},{"n":"میناب","province":"هرمزگان","p":Vector2(57.0800,27.1460),"slots":2},{"n":"قشم","province":"هرمزگان","p":Vector2(56.2719,26.9581),"slots":2},{"n":"بندرلنگه","province":"هرمزگان","p":Vector2(54.8800,26.5570),"slots":2},{"n":"رودان","province":"هرمزگان","p":Vector2(57.1900,27.4400),"slots":1},{"n":"جاسک","province":"هرمزگان","p":Vector2(57.7700,25.6430),"slots":1},{"n":"زاهدان","province":"سیستان و بلوچستان","p":Vector2(60.8629,29.4963),"slots":5},{"n":"زابل","province":"سیستان و بلوچستان","p":Vector2(61.4950,31.0280),"slots":2},{"n":"ایرانشهر","province":"سیستان و بلوچستان","p":Vector2(60.6848,27.2025),"slots":2},{"n":"چابهار","province":"سیستان و بلوچستان","p":Vector2(60.6430,25.2910),"slots":2},{"n":"سراوان","province":"سیستان و بلوچستان","p":Vector2(62.3340,27.3700),"slots":1},{"n":"خاش","province":"سیستان و بلوچستان","p":Vector2(61.2150,28.2210),"slots":1},{"n":"نیک‌شهر","province":"سیستان و بلوچستان","p":Vector2(60.2140,26.2300),"slots":1},{"n":"قم","province":"قم","p":Vector2(50.8764,34.6416),"slots":4},{"n":"جعفریه","province":"قم","p":Vector2(50.5680,34.7740),"slots":1},{"n":"اراک","province":"مرکزی","p":Vector2(49.6892,34.0917),"slots":4},{"n":"ساوه","province":"مرکزی","p":Vector2(50.3560,35.0210),"slots":3},{"n":"خمین","province":"مرکزی","p":Vector2(50.0780,33.6400),"slots":2},{"n":"محلات","province":"مرکزی","p":Vector2(50.4500,33.9080),"slots":1},{"n":"دلیجان","province":"مرکزی","p":Vector2(50.6830,33.9900),"slots":1},{"n":"شهرکرد","province":"چهارمحال و بختیاری","p":Vector2(50.8570,32.3250),"slots":4},{"n":"بروجن","province":"چهارمحال و بختیاری","p":Vector2(51.2880,31.9650),"slots":2},{"n":"فارسان","province":"چهارمحال و بختیاری","p":Vector2(50.5610,32.2570),"slots":1},{"n":"لردگان","province":"چهارمحال و بختیاری","p":Vector2(50.8290,31.5100),"slots":1},{"n":"یاسوج","province":"کهگیلویه و بویر احمد","p":Vector2(51.5880,30.6680),"slots":4},{"n":"دوگنبدان","province":"کهگیلویه و بویر احمد","p":Vector2(50.7980,30.3580),"slots":2},{"n":"دهدشت","province":"کهگیلویه و بویر احمد","p":Vector2(50.5650,30.7940),"slots":1},{"n":"اهواز","province":"خوزستان","p":Vector2(48.6842,31.3183),"slots":6},{"n":"دزفول","province":"خوزستان","p":Vector2(48.4050,32.3830),"slots":3},{"n":"آبادان","province":"خوزستان","p":Vector2(48.2800,30.3470),"slots":2},{"n":"خرمشهر","province":"خوزستان","p":Vector2(48.1830,30.4400),"slots":2},{"n":"ماهشهر","province":"خوزستان","p":Vector2(49.1890,30.5560),"slots":2},{"n":"شوشتر","province":"خوزستان","p":Vector2(48.8560,32.0450),"slots":2},{"n":"بهبهان","province":"خوزستان","p":Vector2(50.2410,30.5950),"slots":2},{"n":"اندیمشک","province":"خوزستان","p":Vector2(48.3590,32.4600),"slots":1},{"n":"خرم‌آباد","province":"لرستان","p":Vector2(48.3558,33.4878),"slots":4},{"n":"بروجرد","province":"لرستان","p":Vector2(48.7510,33.8970),"slots":3},{"n":"دورود","province":"لرستان","p":Vector2(49.0640,33.4950),"slots":2},{"n":"الیگودرز","province":"لرستان","p":Vector2(49.6950,33.4000),"slots":2},{"n":"کوهدشت","province":"لرستان","p":Vector2(47.6060,33.5350),"slots":1},{"n":"ایلام","province":"ایلام","p":Vector2(46.4227,33.6374),"slots":4},{"n":"دهلران","province":"ایلام","p":Vector2(47.2670,32.6940),"slots":2},{"n":"آبدانان","province":"ایلام","p":Vector2(47.4700,32.9920),"slots":1},{"n":"کرمانشاه","province":"کرمانشاه","p":Vector2(47.0650,34.3142),"slots":5},{"n":"اسلام‌آباد غرب","province":"کرمانشاه","p":Vector2(46.5270,34.1090),"slots":2},{"n":"کنگاور","province":"کرمانشاه","p":Vector2(47.9650,34.5040),"slots":2},{"n":"سنقر","province":"کرمانشاه","p":Vector2(47.6000,34.7830),"slots":1},{"n":"هرسین","province":"کرمانشاه","p":Vector2(47.5860,34.2720),"slots":1},{"n":"پاوه","province":"کرمانشاه","p":Vector2(46.3560,35.0430),"slots":1}]
 func _ready():
@@ -217,7 +221,7 @@ func _mark_save_dirty():
 func _save_game():
  var session_elapsed=max(60.0,float(int(Time.get_unix_time_from_system())-session_started_unix)) if session_started_unix>0 else 0.0
  var offline_income_rate=float(session_income_earned)/session_elapsed if session_elapsed>0.0 else 0.0
- var payload={"version":1,"saved_at_unix":int(Time.get_unix_time_from_system()),"offline_income_rate":offline_income_rate,"money":money,"experience":experience,"experience_to_next":experience_to_next,"level":level,"gems":gems,"keys":keys,"speed_upgrade_level":speed_upgrade_level,"income_upgrade_level":income_upgrade_level,"stations":stations,"roads":roads,"routes":routes,"buses":buses,"city_stats":city_stats,"station_passengers":station_passengers,"station_levels":station_levels,"mission_claimed":mission_claimed}
+ var payload={"version":1,"saved_at_unix":int(Time.get_unix_time_from_system()),"offline_income_rate":offline_income_rate,"money":money,"experience":experience,"experience_to_next":experience_to_next,"level":level,"gems":gems,"keys":keys,"speed_upgrade_level":speed_upgrade_level,"income_upgrade_level":income_upgrade_level,"stations":stations,"roads":roads,"routes":routes,"buses":buses,"city_stats":city_stats,"station_passengers":station_passengers,"station_levels":station_levels,"mission_claimed":mission_claimed,"unlocked_provinces":unlocked_provinces}
  var file=FileAccess.open(SAVE_PATH,FileAccess.WRITE)
  if file==null:
   push_warning("Save failed: "+str(FileAccess.get_open_error()))
@@ -292,6 +296,14 @@ func _load_game():
   var saved_missions=data.get("mission_claimed",{})
   if saved_missions is Dictionary:
    mission_claimed=saved_missions
+ var saved_provinces=data.get("unlocked_provinces",["آذربایجان شرقی"])
+ if saved_provinces is Array:
+  unlocked_provinces.clear()
+  for province_name in saved_provinces:
+   if str(province_name) in PROVINCE_UNLOCK_ORDER and not unlocked_provinces.has(str(province_name)):
+    unlocked_provinces.append(str(province_name))
+ if not unlocked_provinces.has("آذربایجان شرقی"):
+  unlocked_provinces.push_front("آذربایجان شرقی")
  _assign_idle_buses()
  save_dirty=false
  print("SAVE LOADED: level=",level," stations=",stations.size()," buses=",buses.size()," routes=",routes.size())
@@ -317,6 +329,7 @@ func _update_layout():
  route_tab_rect=Rect2(s.x*.225,s.y*.898,s.x*.18,s.y*.058)
  fleet_tab_rect=Rect2(s.x*.605,s.y*.898,s.x*.18,s.y*.058)
  mission_tab_rect=Rect2(s.x*.795,s.y*.898,s.x*.18,s.y*.058)
+ province_unlock_rect=Rect2(s.x*.59,s.y*.785,s.x*.34,s.y*.055)
  mission_claim_rects.clear()
  for mission_i in range(2):
   mission_claim_rects.append(Rect2(s.x*.70,s.y*.728+mission_i*s.y*.065,s.x*.22,s.y*.045))
@@ -369,6 +382,8 @@ func _draw():
  _draw_fleet_panel(s)
  _draw_missions_panel(s)
  _footer(s)
+ if selected_locked_province!="":
+  _draw_province_unlock_panel(s)
  if offline_income_popup>0:
   _draw_offline_income_popup(s)
  if drag_active:
@@ -437,8 +452,10 @@ func _draw_provinces():
  # Draw the 31 province boundaries only. City/county polygons are not loaded.
  for province in provinces:
   var province_name=str(province.name)
-  var active=province_name.contains("آذربایجان شرقی")
+  var active=unlocked_provinces.has(province_name)
   var fill=Color("#78b96f") if active else Color("#d8c7a8")
+  if selected_locked_province==province_name:
+   fill=Color("#e8b65b")
   for ring in province.rings:
    var polygon=PackedVector2Array()
    for geo_point in ring:
@@ -526,15 +543,71 @@ func _draw_city_nodes():
   var label_point=_city_point(ci,0)
   draw_string(ui_font,label_point+Vector2(18,-22)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
 
+func _province_unlock_index(province_name:String)->int:
+ return PROVINCE_UNLOCK_ORDER.find(province_name)
+
+func _province_unlock_cost(province_name:String)->int:
+ var index=_province_unlock_index(province_name)
+ return 2500+max(0,index-1)*1750
+
+func _next_locked_province()->String:
+ for province_name in PROVINCE_UNLOCK_ORDER:
+  if not unlocked_provinces.has(province_name):
+   return province_name
+ return ""
+
+func _province_can_unlock(province_name:String)->bool:
+ if province_name=="" or province_name!=_next_locked_province():
+  return false
+ var index=_province_unlock_index(province_name)
+ var required_level=max(1,index+1)
+ return level>=required_level and money>=_province_unlock_cost(province_name)
+
+func _unlock_province(province_name:String)->bool:
+ if not _province_can_unlock(province_name):
+  return false
+ money-=_province_unlock_cost(province_name)
+ unlocked_provinces.append(province_name)
+ selected_locked_province=""
+ _mark_save_dirty()
+ queue_redraw()
+ return true
+
+func _province_at(pos:Vector2)->String:
+ for province in provinces:
+  var province_name=str(province.name)
+  if unlocked_provinces.has(province_name):
+   continue
+  for ring in province.rings:
+   var polygon=PackedVector2Array()
+   for geo_point in ring:
+    polygon.append(_map_xy(geo_point.x,geo_point.y))
+   if polygon.size()>=3 and Geometry2D.is_point_in_polygon(pos,polygon):
+    return province_name
+ return ""
+
+func _draw_province_unlock_panel(s):
+ var panel=Rect2(s.x*.055,s.y*.695,s.x*.89,s.y*.16)
+ draw_rect(panel,Color("#f5f0e5"),true,14*scale_factor)
+ var province_name=selected_locked_province
+ var index=_province_unlock_index(province_name)
+ var required_level=max(1,index+1)
+ draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+29),"استان "+province_name,HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,19*scale_factor,Color("#34566a"))
+ draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+55),"بازکردن منطقه بعدی • سطح %d • هزینه %s تومان"%[required_level,_money(_province_unlock_cost(province_name))],HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,14*scale_factor,Color("#526b77"))
+ var is_next=province_name==_next_locked_province()
+ var can_open=_province_can_unlock(province_name)
+ var label="بازکردن استان" if can_open else ("ابتدا استان قبلی را باز کن" if not is_next else ("برای بازکردن به سطح %d برس"%required_level if level<required_level else "پول کافی نیست"))
+ var tint=Color("#23836d") if can_open else Color("#87969b")
+ draw_rect(province_unlock_rect,tint,true,9*scale_factor)
+ draw_string(ui_font,province_unlock_rect.position+Vector2(0,province_unlock_rect.size.y*.66),label,HORIZONTAL_ALIGNMENT_CENTER,province_unlock_rect.size.x,14*scale_factor,TEXT)
+
 func _city_unlock_level(ci:int)->int:
  if ci<=0:
   return 1
- # Three new destinations become available per level, keeping the first
- # playable region around Tabriz as the opening progression.
  return 2+int((ci-1)/3)
 
 func _city_unlocked(ci:int)->bool:
- return ci>=0 and ci<city_defs.size() and level>=_city_unlock_level(ci)
+ return ci>=0 and ci<city_defs.size() and unlocked_provinces.has(str(city_defs[ci].province)) and level>=_city_unlock_level(ci)
 func _draw_buses():
  for bus in buses:
   var ri=int(bus.route)
@@ -1428,6 +1501,11 @@ func _start(pos):
      _reassign_selected_bus_route()
     return
   return
+ if selected_locked_province!="" and province_unlock_rect.has_point(pos):
+  _unlock_province(selected_locked_province)
+  return
+ if selected_locked_province!="" and not province_unlock_rect.has_point(pos):
+  selected_locked_province=""
  if upgrade_mode and upgrade_button_rect.has_point(pos):
   if selected_city>=0:
    _upgrade_selected_city()
@@ -1444,6 +1522,11 @@ func _start(pos):
     selected_city=int(upgrade_hit.split(":")[0])
     selected_station_key=""
    queue_redraw()
+  return
+ var locked_province=_province_at(pos) if map_panel_contains(pos) else ""
+ if locked_province!="":
+  selected_locked_province=locked_province
+  queue_redraw()
   return
  var hit=_nearest(pos,27*scale_factor);if hit=="":
   if map_panel_contains(pos):map_pan_active=true;map_pan_start=pos;map_pan_origin=map_pan
