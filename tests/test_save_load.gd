@@ -129,6 +129,16 @@ func _run_save_load_test():
  source.station_passengers["0:0"]["waiting"]["0:1"]=49
  source._generate_passengers()
  assert(source._waiting_total_at_station("0:0")==50,"station passenger capacity was exceeded")
+ # City upgrades follow the reference game's city-progression layer.
+ source.city_stats[0]={"level":2,"passengers":0,"total_served":0}
+ source.selected_city=0
+ source.money=5000
+ source._upgrade_selected_city()
+ assert(int(source.city_stats[0].level)==3,"city upgrade did not increase city level")
+ assert(source.money==2000,"city upgrade did not deduct the level-scaled cost")
+ assert(source._vehicle_send_delay({"from":"0:0","to":"0:1"},true)<2.8,"city level did not improve vehicle dispatch delay")
+ source.selected_city=-1
+
  source.money=10000
  source.selected_station_key="0:0"
  var old_station_level=source._station_level("0:0")
