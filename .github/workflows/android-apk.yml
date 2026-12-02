@@ -113,6 +113,21 @@ jobs:
         if: github.event_name != 'pull_request'
         run: godot --headless --path . --export-release "Android" build/IranBusTycoon.apk
 
+      - name: Verify APK signature and package metadata
+        if: github.event_name != 'pull_request'
+        run: |
+          set -eu
+          AAPT="$(find /opt /usr -type f -name aapt -perm -111 2>/dev/null | head -n 1)"
+          APKSIGNER="$(find /opt /usr -type f -name apksigner -perm -111 2>/dev/null | head -n 1)"
+          test -n "$AAPT" || (echo "::error::Android aapt tool not found."; exit 1)
+          test -n "$APKSIGNER" || (echo "::error::Android apksigner tool not found."; exit 1)
+          test -s build/IranBusTycoon.apk
+          "$APKSIGNER" verify --verbose --print-certs build/IranBusTycoon.apk | tee build/apk-signature-report.txt
+          "$AAPT" dump badging build/IranBusTycoon.apk | tee build/apk-badging.txt
+          grep -F "package: name='com.zekamedia.iranbustycoon'" build/apk-badging.txt
+          grep -F "versionCode='1'" build/apk-badging.txt
+          grep -F "versionName='0.1.0'" build/apk-badging.txt
+
       - name: Check APK
         if: github.event_name != 'pull_request'
         run: test -s build/IranBusTycoon.apk
