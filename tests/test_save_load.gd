@@ -19,6 +19,7 @@ func _run_save_load_test():
  source.speed_upgrade_level=2
  source.income_upgrade_level=1
  source.stations={"0:0":true,"0:1":true}
+ source.station_levels={"0:0":3,"0:1":1}
  source.roads=[{"a":"0:0","b":"0:1"}]
  source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"],"headway":7.0,"paused":true}]
  source.buses=[{"route":0,"segment":1,"t":0.35,"reverse":false,"level":3,"speed_level":2,"capacity_level":1,"income_level":4,"trips":17,"wait_timer":1.5,"dispatch_delay":0.0}]
@@ -36,6 +37,9 @@ func _run_save_load_test():
  assert(restored.experience==73 and restored.experience_to_next==145,"XP was not restored")
  assert(restored.level==4 and restored.gems==9 and restored.keys==3,"player progression was not restored")
  assert(restored.stations.size()==2,"stations were not restored")
+ assert(int(restored.station_levels.get("0:0",0))==3,"station level was not restored")
+ assert(restored._station_capacity("0:0")==70,"station capacity did not scale with level")
+ assert(restored._station_upgrade_cost("0:0")==5400,"station upgrade cost is incorrect")
  assert(restored.roads.size()==1 and restored.routes.size()==1,"network was not restored")
  assert(is_equal_approx(float(restored.routes[0].get("headway",0.0)),7.0),"route headway was not saved")
  assert(bool(restored.routes[0].get("paused",false)),"route pause state was not saved")
@@ -99,6 +103,24 @@ func _run_save_load_test():
  assert(source._create_route("0:0","0:2"),"connected multi-stop route was not created")
  assert(source.routes[0].path==["0:0","0:1","0:2"],"route omitted an intermediate station")
  assert(not source._create_route("0:2","0:0"),"duplicate reverse route was allowed")
+ # Station progression increases passenger generation and storage without exceeding capacity.
+ source.stations={"0:0":true,"0:1":true}
+ source.station_levels={"0:0":2,"0:1":1}
+ source.roads=[{"a":"0:0","b":"0:1"}]
+ source.station_passengers={"0:0":{"waiting":{"0:1":0},"total_served":0},"0:1":{"waiting":{"0:0":0},"total_served":0}}
+ source._generate_passengers()
+ assert(int(source.station_passengers["0:0"]["waiting"]["0:1"])==2,"station level did not increase passenger generation")
+ source.station_passengers["0:0"]["waiting"]["0:1"]=29
+ source._generate_passengers()
+ assert(source._waiting_total_at_station("0:0")==30,"station passenger capacity was exceeded")
+ source.money=10000
+ source.selected_station_key="0:0"
+ var old_station_level=source._station_level("0:0")
+ source._upgrade_selected_station()
+ assert(source._station_level("0:0")==old_station_level+1,"station upgrade did not increase its level")
+ assert(source.money==10000-3600,"station upgrade did not deduct the correct cost")
+
+ print("STATION_PROGRESSION_TEST_OK")
  print("MULTI_STOP_ROUTE_TEST_OK")
  print("ROUTE_SCHEDULE_TEST_OK")
  print("FLEET_ROUTE_TEST_OK")
