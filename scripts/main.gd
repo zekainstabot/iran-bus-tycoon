@@ -714,7 +714,7 @@ func _handle_bus_stop(bus:Dictionary,route:Dictionary,stop_index:int,forward:boo
  var stop_key=str(path[stop_index])
  var onboard:Array=bus.get("onboard",[])
  var remaining=[]
- var capacity_limit=12+int(city_stats[int(stop_key.split(":")[0])].get("level",1))*3+max(0,int(bus.get("level",1))-1)*4+int(bus.get("capacity_level",0))*3
+ var capacity_limit=_bus_capacity(bus)
  var onboard_count=0
  for passenger_group in onboard:
   onboard_count+=int(passenger_group.get("count",0))
@@ -732,7 +732,12 @@ func _handle_bus_stop(bus:Dictionary,route:Dictionary,stop_index:int,forward:boo
    var fare_multiplier=1.0+distance_km/250.0
    fare_multiplier*=1.0+max(0,int(bus.get("level",1))-1)*0.12+int(bus.get("income_level",0))*0.12
    fare_multiplier*=1.0+max(0,int(city_stats[origin_city].get("level",1))-1)*0.05
-   money+=int(round(count*bus_fare_income*fare_multiplier))
+   var fare=int(round(count*bus_fare_income*fare_multiplier))
+   money+=fare
+   route["revenue"]=int(route.get("revenue",0))+fare
+   route["passengers_delivered"]=int(route.get("passengers_delivered",0))+count
+   bus["revenue"]=int(bus.get("revenue",0))+fare
+   bus["passengers_delivered"]=int(bus.get("passengers_delivered",0))+count
    _add_experience(count*(2+int(distance_km/200.0)))
    onboard_count-=count
   else:
@@ -951,6 +956,12 @@ func _route_onboard_total(route_index:int)->int:
    total+=_bus_onboard_count(bus)
  return total
 
+func _route_revenue(route:Dictionary)->int:
+ return max(0,int(route.get("revenue",0)))
+
+func _route_delivered(route:Dictionary)->int:
+ return max(0,int(route.get("passengers_delivered",0)))
+
 func _draw_route_panel(s):
  if not route_mode:
   return
@@ -971,10 +982,10 @@ func _draw_route_panel(s):
    if int(bus.get("route",-1))==i:
     bus_count+=1
   var status="متوقف" if bool(route.get("paused",false)) else "فعال"
-  var line="%s ↔ %s • %d ایستگاه • %d اتوبوس • %d منتظر • %d سوار • %s"%[city_defs[from_index].n,city_defs[to_index].n,route.path.size(),bus_count,_route_waiting_total(route),_route_onboard_total(i),status]
+  var line="%s ↔ %s • %d اتوبوس • %d منتظر • %d سوار • %d جابه‌جا • درآمد %s • %s"%[city_defs[from_index].n,city_defs[to_index].n,bus_count,_route_waiting_total(route),_route_onboard_total(i),_route_delivered(route),_money(_route_revenue(route)),status]
   var tint=Color("#c8e3dc") if i==selected_route else Color("#edf3f7")
   draw_rect(route_row_rects[i],tint,true,5*scale_factor)
-  draw_string(ui_font,Vector2(route_row_rects[i].position.x+8,route_row_rects[i].position.y+route_row_rects[i].size.y*.82),line,HORIZONTAL_ALIGNMENT_LEFT,route_row_rects[i].size.x-16,13*scale_factor,Color("#365b75"))
+  draw_string(ui_font,Vector2(route_row_rects[i].position.x+4,route_row_rects[i].position.y+route_row_rects[i].size.y*.82),line,HORIZONTAL_ALIGNMENT_LEFT,route_row_rects[i].size.x-8,10*scale_factor,Color("#365b75"))
  var chosen=routes[selected_route]
  var pause_label="ادامه حرکت" if bool(chosen.get("paused",false)) else "توقف در ایستگاه بعدی"
  draw_rect(route_pause_rect,Color("#587e83"),true,7*scale_factor)
