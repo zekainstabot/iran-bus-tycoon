@@ -42,5 +42,26 @@ func _run_save_load_test():
  assert(int(restored.buses[0].get("income_level",0))==4,"bus upgrades were not restored")
  assert(int(restored.city_stats[0].get("total_served",0))==88,"city stats were not restored")
  assert(int(restored.station_passengers["0:0"]["waiting"]["0:1"])==23,"waiting passengers were not restored")
+
+ # Exercise the Motorpolia-style stop sequence: board at origin, deliver at
+ # the intermediate station, and earn the fare only when passengers arrive.
+ source.money=0
+ source.experience=0
+ source.stations={"0:0":true,"1:0":true,"2:0":true}
+ source.station_passengers={
+  "0:0":{"waiting":{"1:0":5,"2:0":3},"total_served":0},
+  "1:0":{"waiting":{"2:0":2},"total_served":0},
+  "2:0":{"waiting":{},"total_served":0}
+ }
+ var test_route={"from":"0:0","to":"2:0","path":["0:0","1:0","2:0"]}
+ var test_bus={"level":1,"capacity_level":0,"income_level":0,"onboard":[]}
+ source._handle_bus_stop(test_bus,test_route,0,true)
+ assert(test_bus.onboard.size()==2,"bus did not board passengers for both upcoming stops")
+ assert(int(source.station_passengers["0:0"]["waiting"]["1:0"])==0,"origin passengers were not removed from the queue")
+ source._handle_bus_stop(test_bus,test_route,1,true)
+ assert(source.money>0,"fare was not paid when passengers reached their destination")
+ assert(int(source.city_stats[0].total_served)==5,"origin city service total was not updated")
+ assert(test_bus.onboard.size()>=1,"passengers for the next stop were not retained onboard")
+ print("ROUTE_STOP_TEST_OK")
  print("SAVE_LOAD_TEST_OK")
  quit(0)
