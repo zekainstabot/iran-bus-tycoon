@@ -8,6 +8,11 @@ var route_mode=false
 var route_first=""
 var route_tab_rect=Rect2()
 var route_colors=[Color("#e46f50"),Color("#8c65c7"),Color("#279b9a"),Color("#d18b32"),Color("#557dc1")]
+var selected_route=0
+var route_row_rects=[]
+var route_pause_rect=Rect2()
+var route_headway_minus_rect=Rect2()
+var route_headway_plus_rect=Rect2()
 var money=5000
 var station_cost=1000
 var bus_cost=2500
@@ -90,6 +95,8 @@ func _process(delta):
    continue
   var path=routes[ri].path
   if path.size()<2:
+   continue
+  if bool(routes[ri].get("paused",false)) and _bus_is_at_terminal(bus,path.size()):
    continue
   var effective_speed=bus_speed*(1.0+float(int(bus.get("level",1))-1)*0.10+float(bus.get("speed_level",0))*0.08)
   bus.t=float(bus.t)+delta*effective_speed
@@ -261,6 +268,12 @@ func _update_layout():
  fleet_action_rects.clear()
  for action_i in range(5):
   fleet_action_rects.append(Rect2(s.x*(.055+action_i*.181),s.y*.785,s.x*.17,s.y*.047))
+ route_row_rects.clear()
+ for route_i in range(3):
+  route_row_rects.append(Rect2(s.x*.07,s.y*.715+route_i*s.y*.025,s.x*.86,s.y*.024))
+ route_pause_rect=Rect2(s.x*.07,s.y*.795,s.x*.38,s.y*.038)
+ route_headway_minus_rect=Rect2(s.x*.52,s.y*.795,s.x*.15,s.y*.038)
+ route_headway_plus_rect=Rect2(s.x*.73,s.y*.795,s.x*.20,s.y*.038)
 func _map_xy(lon,lat):
  var x_norm=(lon-bounds.position.x)/bounds.size.x
  var min_y=_mercator_y(bounds.position.y)
@@ -501,7 +514,8 @@ func _create_route(start_key:String,end_key:String):
  for existing in routes:
   if (existing.from==start_key and existing.to==end_key) or (existing.from==end_key and existing.to==start_key):
    return false
- routes.append({"from":start_key,"to":end_key,"path":path})
+ routes.append({"from":start_key,"to":end_key,"path":path,"headway":5.0,"paused":false})
+ selected_route=routes.size()-1
  # Routes are infrastructure; buses must be purchased from the fleet button.
  return true
 
@@ -510,6 +524,28 @@ func _vehicle_send_delay(route:Dictionary,at_start:bool)->float:
  var city_index=int(city_key.split(":")[0])
  var city_level=int(city_stats[city_index].get("level",1))
  return max(0.8,2.8-float(city_level-1)*0.18)
+
+func _route_headway(route:Dictionary)->float:
+ return clampf(float(route.get("headway",5.0)),2.0,30.0)
+
+func _bus_is_at_terminal(bus:Dictionary,path_size:int)->bool:
+ var segment=int(bus.get("segment",0))
+ var reverse=bool(bus.get("reverse",false))
+ return (segment==0 and not reverse) or (segment==path_size-2 and reverse)
+
+func _set_route_paused(route_index:int,paused:bool):
+ if route_index<0 or route_index>=routes.size():
+  return
+ routes[route_index].paused=paused
+ _mark_save_dirty()
+ queue_redraw()
+
+func _adjust_route_headway(route_index:int,amount:float):
+ if route_index<0 or route_index>=routes.size():
+  return
+ routes[route_index].headway=clampf(_route_headway(routes[route_index])+amount,2.0,30.0)
+ _mark_save_dirty()
+ queue_redraw()
 
 func _assign_idle_buses():
  # Multiple vehicles can share a connected road, as in Motorpolia.
@@ -536,7 +572,7 @@ func _assign_idle_buses():
   bus.reverse=false
   bus.trips=0
   bus.wait_timer=0.0
-  bus.dispatch_delay=float(vehicles_already_on_route)*_vehicle_send_delay(routes[target_route],true)
+  bus.dispatch_delay=float(vehicles_already_on_route)*_route_headway(routes[target_route])
   _handle_bus_stop(bus,routes[target_route],0,true)
  _mark_save_dirty()
 
