@@ -156,8 +156,11 @@ func _run_save_load_test():
  ]
  var safe_follow=source._bus_following_limit(0,0,0,false,0.20)
  assert(is_equal_approx(safe_follow,0.42),"following bus did not maintain the minimum road gap")
- var safe_other_segment=source._bus_following_limit(0,0,0,false,0.20)
- assert(safe_other_segment<0.60,"same-segment leader was not considered")
+ source.buses=[
+  {"route":0,"segment":0,"t":0.20,"reverse":false},
+  {"route":0,"segment":1,"t":0.70,"reverse":false}
+ ]
+ assert(is_equal_approx(source._bus_following_limit(0,0,0,false,0.20),1.0),"bus on another segment incorrectly blocked movement")
  source.buses=[
   {"route":0,"segment":0,"t":0.25,"reverse":true},
   {"route":0,"segment":0,"t":0.65,"reverse":true}
