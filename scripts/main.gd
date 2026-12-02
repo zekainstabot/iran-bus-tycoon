@@ -985,7 +985,7 @@ func _draw_upgrade_panel(s):
   var capacity=_station_capacity(selected_station_key)
   var cost=_station_upgrade_cost(selected_station_key)
   draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+30),station_name+" • ایستگاه سطح "+str(station_level_value),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,18*scale_factor,Color("#365b75"))
-  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+55),"منتظر: %d/%d  •  جابه‌جا‌شده: %d  •  تولید در هر نوبت: %d نفر"%(waiting,capacity,served,station_level_value),HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,13*scale_factor,Color("#547084"))
+  draw_string(ui_font,Vector2(rect.position.x+18,rect.position.y+55),"منتظر: %d/%d  •  جابه‌جا‌شده: %d  •  تولید در هر نوبت: %d نفر" % [waiting,capacity,served,station_level_value],HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-36,13*scale_factor,Color("#547084"))
   var col=Color("#27836c") if money>=cost else Color("#a64c4c")
   draw_rect(upgrade_button_rect,col,true,10*scale_factor)
   draw_string(ui_font,upgrade_button_rect.position+Vector2(10,upgrade_button_rect.size.y*.64),"ارتقای ایستگاه  •  "+_money(cost),HORIZONTAL_ALIGNMENT_CENTER,upgrade_button_rect.size.x-20,16*scale_factor,TEXT)
