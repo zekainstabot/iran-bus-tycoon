@@ -54,6 +54,38 @@ jobs:
         if: github.event_name == 'pull_request'
         run: godot --headless --path . --quit-after 2
 
+      - name: Export unsigned debug APK for manifest audit
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/IranBusTycoon-audit.apk
+          test -s build/IranBusTycoon-audit.apk
+
+      - name: Audit packaged Android permissions
+        if: github.event_name == 'pull_request'
+        run: |
+          AAPT="$(find /opt /usr -type f -name aapt -perm -111 2>/dev/null | head -n 1)"
+          if [ -z "$AAPT" ]; then
+            echo "::error::Android aapt tool not found; packaged manifest could not be audited."
+            exit 1
+          fi
+          "$AAPT" dump permissions build/IranBusTycoon-audit.apk | tee build/android-permissions.txt
+          if grep -E 'uses-permission.*(READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CONTACTS|WRITE_CONTACTS|RECORD_AUDIO|CAMERA|ACCESS_FINE_LOCATION|ACCESS_BACKGROUND_LOCATION|READ_CALL_LOG|WRITE_CALL_LOG|QUERY_ALL_PACKAGES)' build/android-permissions.txt; then
+            echo "::error::Unexpected sensitive Android permission found. Review before release."
+            exit 1
+          fi
+
+      - name: Upload unsigned audit APK and permission report
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: IranBusTycoon-Android-Manifest-Audit
+          path: |
+            build/IranBusTycoon-audit.apk
+            build/android-permissions.txt
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Configure shared Android release signing key (required)
         if: github.event_name != 'pull_request'
         env:
