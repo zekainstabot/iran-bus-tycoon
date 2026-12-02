@@ -1,0 +1,46 @@
+extends SceneTree
+
+func _initialize():
+ call_deferred("_run_save_load_test")
+
+func _run_save_load_test():
+ var game_script=load("res://scripts/main.gd")
+ assert(game_script!=null,"main.gd must load")
+ var source=game_script.new()
+ source.city_stats.clear()
+ for i in range(source.city_defs.size()):
+  source.city_stats.append({"level":1,"passengers":0,"total_served":0})
+ source.money=123456
+ source.experience=73
+ source.experience_to_next=145
+ source.level=4
+ source.gems=9
+ source.keys=3
+ source.speed_upgrade_level=2
+ source.income_upgrade_level=1
+ source.stations={"0:0":true,"0:1":true}
+ source.roads=[{"a":"0:0","b":"0:1"}]
+ source.routes=[{"from":"0:0","to":"0:1","path":["0:0","0:1"]}]
+ source.buses=[{"route":0,"segment":1,"t":0.35,"reverse":false,"level":3,"speed_level":2,"capacity_level":1,"income_level":4,"trips":17,"wait_timer":1.5,"dispatch_delay":0.0}]
+ source.city_stats[0]={"level":3,"passengers":12,"total_served":88}
+ source.station_passengers={"0:0":{"waiting":{"0:1":23},"total_served":88}}
+ source._save_game()
+
+ var restored=game_script.new()
+ restored.city_stats.clear()
+ for i in range(restored.city_defs.size()):
+  restored.city_stats.append({"level":1,"passengers":0,"total_served":0})
+ restored._load_game()
+
+ assert(restored.money==123456,"money was not restored")
+ assert(restored.experience==73 and restored.experience_to_next==145,"XP was not restored")
+ assert(restored.level==4 and restored.gems==9 and restored.keys==3,"player progression was not restored")
+ assert(restored.stations.size()==2,"stations were not restored")
+ assert(restored.roads.size()==1 and restored.routes.size()==1,"network was not restored")
+ assert(restored.buses.size()==1,"bus fleet was not restored")
+ assert(int(restored.buses[0].get("level",0))==3,"bus level was not restored")
+ assert(int(restored.buses[0].get("income_level",0))==4,"bus upgrades were not restored")
+ assert(int(restored.city_stats[0].get("total_served",0))==88,"city stats were not restored")
+ assert(int(restored.station_passengers["0:0"]["waiting"]["0:1"])==23,"waiting passengers were not restored")
+ print("SAVE_LOAD_TEST_OK")
+ quit(0)
