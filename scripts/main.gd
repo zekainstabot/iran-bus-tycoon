@@ -378,8 +378,7 @@ func _create_route(start_key:String,end_key:String):
   if (existing.from==start_key and existing.to==end_key) or (existing.from==end_key and existing.to==start_key):
    return false
  routes.append({"from":start_key,"to":end_key,"path":path})
- # A newly completed connection starts carrying buses immediately.
- buses.append({"route":routes.size()-1,"segment":0,"t":0.0,"reverse":false})
+ # Routes are infrastructure; buses must be purchased from the fleet button.
  return true
 
 func _assign_idle_buses():
