@@ -105,7 +105,7 @@ func _process(delta):
   var current_progress=float(bus.t)
   var proposed_progress=current_progress+delta*effective_speed
   var following_limit=_bus_following_limit(bus_index,ri,int(bus.get("segment",0)),bool(bus.get("reverse",false)),current_progress)
-  bus.t=min(proposed_progress,following_limit)
+  bus.t=max(current_progress,min(proposed_progress,following_limit))
   if bus.t<=current_progress+0.0001:
    changed=true
    continue
