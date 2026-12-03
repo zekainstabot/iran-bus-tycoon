@@ -50,7 +50,7 @@ jobs:
             apt-get update
             apt-get install -y --no-install-recommends python3
           fi
-          python3 -c 'import urllib.request; urllib.request.urlretrieve("https://commons.wikimedia.org/wiki/Special:FilePath/IranProvinces.png", "assets/iran_provinces.png")'
+          python3 -c 'import urllib.request; urllib.request.urlretrieve("https://upload.wikimedia.org/wikipedia/commons/7/d1/IranProvinces.png", "assets/iran_provinces.png")'
           test -s assets/iran_provinces.png
           python3 -c 'from pathlib import Path; p=Path("assets/iran_provinces.png"); h=p.read_bytes()[:8]; assert h == bytes([137,80,78,71,13,10,26,10]), "Downloaded map is not a PNG"; print(f"Verified PNG: {p.stat().st_size} bytes")'
       - name: Import project
