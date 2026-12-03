@@ -376,8 +376,9 @@ func _map_xy(lon,lat):
  var base=map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
  return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
 func _city_point(ci,si=0):
- var c=city_defs[ci];var offsets=[Vector2(-52,0),Vector2(0,0),Vector2(52,0),Vector2(-26,38),Vector2(26,-38),Vector2(0,58)]
- return _map_xy(c.p.x,c.p.y)+offsets[si%offsets.size()]*scale_factor
+ # Every city's single station is anchored to its geographic map coordinate.
+ var c=city_defs[ci]
+ return _map_xy(c.p.x,c.p.y)
 func _key(ci,si):return "%d:%d" % [ci, si]
 func _draw():
  var s=get_viewport_rect().size
@@ -569,11 +570,13 @@ func _draw_roads():
    draw_line(a,b,Color("#fffdf2"),7*scale_factor,true)
    draw_line(a,b,col,2.2*scale_factor,true)
 func _draw_station_icon(p:Vector2,active:bool):
+ # Station artwork scales with the same zoom transform as the map.
+ var station_scale=scale_factor*map_zoom
  var body=Color("#16a99b") if active else Color("#e8a53c")
- draw_rect(Rect2(p+Vector2(-9,-8)*scale_factor,Vector2(20,19)*scale_factor),Color("#536d70"),true,4*scale_factor)
- draw_rect(Rect2(p+Vector2(-10,-10)*scale_factor,Vector2(20,19)*scale_factor),body,true,4*scale_factor)
- draw_colored_polygon(PackedVector2Array([p+Vector2(-12,-10)*scale_factor,p+Vector2(0,-17)*scale_factor,p+Vector2(12,-10)*scale_factor]),Color("#f7d45c"))
- draw_rect(Rect2(p+Vector2(-4,-5)*scale_factor,Vector2(8,10)*scale_factor),Color("#eaf7ed"),true,1*scale_factor)
+ draw_rect(Rect2(p+Vector2(-9,-8)*station_scale,Vector2(20,19)*station_scale),Color("#536d70"),true,4*station_scale)
+ draw_rect(Rect2(p+Vector2(-10,-10)*station_scale,Vector2(20,19)*station_scale),body,true,4*station_scale)
+ draw_colored_polygon(PackedVector2Array([p+Vector2(-12,-10)*station_scale,p+Vector2(0,-17)*station_scale,p+Vector2(12,-10)*station_scale]),Color("#f7d45c"))
+ draw_rect(Rect2(p+Vector2(-4,-5)*station_scale,Vector2(8,10)*station_scale),Color("#eaf7ed"),true,1*station_scale)
 func _waiting_total_at_station(station_key:String)->int:
  if not station_passengers.has(station_key):
   return 0
@@ -594,32 +597,34 @@ func _bus_capacity(bus:Dictionary)->int:
  return 15+max(0,int(bus.get("level",1))-1)*4+max(0,int(bus.get("capacity_level",0)))*3
 
 func _draw_city_nodes():
+ var station_scale=scale_factor*map_zoom
  for ci in range(city_defs.size()):
   if not _city_unlocked(ci):
    continue
   var c=city_defs[ci]
-  var slot_count=3 if ci==0 else int(c.slots)
-  for si in range(slot_count):
-   var p=_city_point(ci,si)
-   var k=_key(ci,si)
-   if stations.has(k):
-    _draw_station_icon(p,true)
-    if upgrade_mode and selected_station_key==k:
-     draw_arc(p,25*scale_factor,0,TAU,32,Color("#d18b32"),3*scale_factor,true)
-    if _station_level(k)>1:
-     draw_circle(p+Vector2(-13,13)*scale_factor,7*scale_factor,Color("#526f9b"))
-     draw_string(ui_font,p+Vector2(-18,17)*scale_factor,str(_station_level(k)),HORIZONTAL_ALIGNMENT_CENTER,10*scale_factor,9*scale_factor,TEXT)
-    var waiting_count=_waiting_total_at_station(k)
-    if waiting_count>0:
-     var badge_pos=p+Vector2(13,-15)*scale_factor
-     draw_circle(badge_pos,10*scale_factor,Color("#d18b32"))
-     draw_string(ui_font,badge_pos+Vector2(-7,4)*scale_factor,str(min(waiting_count,99)),HORIZONTAL_ALIGNMENT_CENTER,14*scale_factor,11*scale_factor,TEXT)
-   else:
-    draw_circle(p,15*scale_factor,Color("#fffdf2"))
-    draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
-    _draw_station_icon(p,false)
+  # One station marker per city: province station count therefore equals its city count.
+  var p=_city_point(ci,0)
+  var k=_city_station_key(ci)
+  if k=="":
+   k=_key(ci,0)
+  if stations.has(k):
+   _draw_station_icon(p,true)
+   if upgrade_mode and selected_station_key==k:
+    draw_arc(p,25*station_scale,0,TAU,32,Color("#d18b32"),3*station_scale,true)
+   if _station_level(k)>1:
+    draw_circle(p+Vector2(-13,13)*station_scale,7*station_scale,Color("#526f9b"))
+    draw_string(ui_font,p+Vector2(-18,17)*station_scale,str(_station_level(k)),HORIZONTAL_ALIGNMENT_CENTER,10*station_scale,9*station_scale,TEXT)
+   var waiting_count=_waiting_total_at_station(k)
+   if waiting_count>0:
+    var badge_pos=p+Vector2(13,-15)*station_scale
+    draw_circle(badge_pos,10*station_scale,Color("#d18b32"))
+    draw_string(ui_font,badge_pos+Vector2(-7,4)*station_scale,str(min(waiting_count,99)),HORIZONTAL_ALIGNMENT_CENTER,14*station_scale,11*station_scale,TEXT)
+  else:
+   draw_circle(p,15*station_scale,Color("#fffdf2"))
+   draw_arc(p,18*station_scale,0,TAU,28,Color("#e4a43c"),3*station_scale,true)
+   _draw_station_icon(p,false)
   var label_point=_city_point(ci,0)
-  draw_string(ui_font,label_point+Vector2(18,-22)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
+  draw_string(ui_font,label_point+Vector2(18,-22)*station_scale,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*station_scale,Color("#285a58"))
 
 func _province_unlock_index(province_name:String)->int:
  return PROVINCE_UNLOCK_ORDER.find(province_name)
@@ -735,13 +740,11 @@ func _draw_buses():
   draw_colored_polygon(windshield,Color("#f5d66b"))
   draw_line(p-direction*5*scale_factor+side*5*scale_factor,p-direction*5*scale_factor-side*5*scale_factor,Color("#d5f1f3"),1.5*scale_factor,true)
 func _city_has_station(ci):
- for si in range(city_defs[ci].slots):
-  if stations.has(_key(ci,si)):
-   return true
- return false
+ return _city_station_key(ci)!=""
 
 func _city_station_key(ci):
- for si in range(city_defs[ci].slots):
+ # Keep older saves compatible: if a legacy extra slot exists, reuse it as this city's marker.
+ for si in range(3 if ci==0 else int(city_defs[ci].slots)):
   var k=_key(ci,si)
   if stations.has(k):
    return k
@@ -1681,16 +1684,16 @@ func _end(pos):
  drag_target_key=""
  queue_redraw()
 func _nearest(pos,radius):
- var best="";var bd=radius
+ var best=""
+ var bd=radius*map_zoom
  for ci in range(city_defs.size()):
   if not _city_unlocked(ci):
    continue
-  var slot_count=3 if ci==0 else int(city_defs[ci].slots)
-  for si in range(slot_count):
-   var d=pos.distance_to(_city_point(ci,si))
-   if d<bd:
-    bd=d
-    best=_key(ci,si)
+  var d=pos.distance_to(_city_point(ci,0))
+  if d<bd:
+   bd=d
+   var existing_key=_city_station_key(ci)
+   best=existing_key if existing_key!="" else _key(ci,0)
  return best
 func _pos_key(k):var a=k.split(":");return _city_point(int(a[0]),int(a[1]))
 func _road_cost(a,b):return max(250,int(a.distance_to(b)/scale_factor*1.4))
