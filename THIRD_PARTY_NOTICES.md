@@ -18,3 +18,12 @@ ODbL 1.0:
 https://opendatacommons.org/licenses/odbl/1-0/
 
 Before distributing a release, verify that the exact imported dataset version and all derivative database obligations are satisfied, and preserve the attribution in the game or an accessible credits screen where appropriate.
+
+
+## Iran provinces map image
+
+- File: `assets/iran_provinces.png` (downloaded during the Android build from Wikimedia Commons)
+- Source: [IranProvinces.png](https://commons.wikimedia.org/wiki/File:IranProvinces.png)
+- Author: Marmoulak
+- License: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+- Changes: displayed as the in-game map image and scaled to the game map viewport.
