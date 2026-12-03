@@ -46,18 +46,13 @@ jobs:
         run: |
           set -eu
           mkdir -p assets
-          if command -v python3 >/dev/null 2>&1; then
-            python3 -c 'import urllib.request; urllib.request.urlretrieve("https://commons.wikimedia.org/wiki/Special:FilePath/IranProvinces.png", "assets/iran_provinces.png")'
-          else
+          if ! command -v python3 >/dev/null 2>&1; then
             apt-get update
-            apt-get install -y --no-install-recommends curl
-            curl --fail --location --retry 3 --retry-delay 2 \
-              "https://commons.wikimedia.org/wiki/Special:FilePath/IranProvinces.png" \
-              --output assets/iran_provinces.png
+            apt-get install -y --no-install-recommends python3
           fi
+          python3 -c 'import urllib.request; request=urllib.request.Request("https://commons.wikimedia.org/wiki/Special:FilePath/IranProvinces.png", headers={"User-Agent":"IranBusTycoonBuild/1.0"}); urllib.request.urlretrieve(request, "assets/iran_provinces.png")'
           test -s assets/iran_provinces.png
           python3 -c 'from pathlib import Path; p=Path("assets/iran_provinces.png"); h=p.read_bytes()[:8]; assert h == bytes([137,80,78,71,13,10,26,10]), "Downloaded map is not a PNG"; print(f"Verified PNG: {p.stat().st_size} bytes")'
-
       - name: Import project
         run: godot --headless --editor --path . --quit
 
