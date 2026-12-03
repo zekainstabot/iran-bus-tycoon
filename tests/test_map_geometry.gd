@@ -32,10 +32,10 @@ func _run():
    polygon.remove_at(polygon.size()-1)
    var area=0.0
    for i in range(polygon.size()):
-    var a=polygon[i]
-    var b=polygon[(i+1)%polygon.size()]
+    var a=polygon[i]-polygon[0]
+    var b=polygon[(i+1)%polygon.size()]-polygon[0]
     area+=a.x*b.y-b.x*a.y
-   if absf(area)<0.0000001:
+   if absf(area)<0.000000000001:
     failed.append(str(province.english)+": zero-area ring")
     continue
    var triangles=Geometry2D.triangulate_polygon(polygon)
