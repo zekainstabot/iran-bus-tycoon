@@ -2,7 +2,7 @@
 # CI: revalidate latest fleet UI syntax and gameplay tests.
 extends Node2D
 const BG=Color("#dce8e8");const LOCKED=Color("#d8c7a8");const ACTIVE=Color("#78b96f");const BORDER=Color("#526775");const ROAD=Color("#ffffff");const PREVIEW=Color("#62d49a");const BAD=Color("#ef5555");const STATION=Color("#f0bd55");const TEXT=Color("#f4f4ef");const MUTED=Color("#aab8bd")
-var provinces=[];var stations={}
+var provinces=[];var province_draw_cache:Array=[];var stations={}
 var roads:Array=[]
 var buses:Array=[]
 var routes:Array=[]
@@ -343,6 +343,7 @@ func _update_layout():
  var map_w=min(available_w,available_h/max(0.001,map_ratio))
  var map_h=map_w*map_ratio
  map_rect=Rect2(Vector2((s.x-map_w)*0.5,s.y*.53-map_h*.5),Vector2(map_w,map_h))
+ _rebuild_province_draw_cache()
  bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
@@ -469,52 +470,63 @@ func _header(s):
  draw_rect(info.grow(-2*scale_factor),Color("#d7e6f4"),true,9*scale_factor)
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.43),"IRAN • WORLD MAP",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,17*scale_factor,Color("#668ba6"))
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.78),"مرحله "+str(level)+"  •  تقسیمات استانی ایران",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,19*scale_factor,Color("#315f82"))
-func _draw_provinces():
- # Draw the 31 province boundaries only. City/county polygons are not loaded.
+func _rebuild_province_draw_cache():
+ province_draw_cache.clear()
  for province in provinces:
-  var province_name=_normalize_province_name(str(province.name))
-  var active=unlocked_provinces.has(province_name)
-  var fill=Color("#78b96f") if active else Color("#d8c7a8")
-  if selected_locked_province==province_name:
-   fill=Color("#e8b65b")
+  var cached_components:Array=[]
   for ring in province.rings:
    var polygon=PackedVector2Array()
    for geo_point in ring:
-    var point=_map_xy(geo_point.x,geo_point.y)
-    if polygon.is_empty() or polygon[polygon.size()-1].distance_to(point)>0.01:
-     polygon.append(point)
+    var lon=float(geo_point.x)
+    var lat=float(geo_point.y)
+    var x_norm=(lon-bounds.position.x)/bounds.size.x
+    var min_y=_mercator_y(bounds.position.y)
+    var max_y=_mercator_y(bounds.position.y+bounds.size.y)
+    var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
+    polygon.append(map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y))
    if polygon.size()>2 and polygon[0].distance_to(polygon[polygon.size()-1])<0.01:
     polygon.remove_at(polygon.size()-1)
    if polygon.size()<3:
     continue
-   # Repair self-crossing coastline traces into simple closed components,
-   # then triangulate each component in normalized local coordinates.
    for component in _split_self_intersections(polygon):
+    if component.size()<3:
+     continue
     var min_point=component[0]
     var max_point=component[0]
     for point in component:
      min_point=min_point.min(point)
      max_point=max_point.max(point)
     var extent=max(max_point.x-min_point.x,max_point.y-min_point.y)
-    var triangulation_input=PackedVector2Array()
+    var normalized=PackedVector2Array()
     var triangulation_scale=1000.0/max(extent,0.0000001)
     for point in component:
-     triangulation_input.append((point-min_point)*triangulation_scale)
-    var triangles=Geometry2D.triangulate_polygon(triangulation_input)
+     normalized.append((point-min_point)*triangulation_scale)
+    var triangles=Geometry2D.triangulate_polygon(normalized)
     if triangles.size()>=3:
-     for triangle_i in range(0,triangles.size()-2,3):
-      var triangle=PackedVector2Array([
-       component[triangles[triangle_i]],
-       component[triangles[triangle_i+1]],
-       component[triangles[triangle_i+2]]
-      ])
-      draw_colored_polygon(triangle,fill)
-     # Overlap province fill edges slightly to hide sub-pixel white cracks.
-     var outline=component.duplicate()
-     outline.append(outline[0])
-     draw_polyline(outline,fill,3.0*scale_factor,true)
-     # Draw the crisp province border above the fill overlap.
-     draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
+     cached_components.append({"points":component,"triangles":triangles})
+  province_draw_cache.append({"name":_normalize_province_name(str(province.name)),"components":cached_components})
+
+func _draw_provinces():
+ # Reuse cached triangulation; zoom only transforms cached vertices.
+ var center=map_rect.get_center()
+ for province in province_draw_cache:
+  var province_name=str(province.name)
+  var fill=Color("#78b96f") if unlocked_provinces.has(province_name) else Color("#d8c7a8")
+  if selected_locked_province==province_name:
+   fill=Color("#e8b65b")
+  for component in province.components:
+   var source:PackedVector2Array=component.points
+   var triangles:PackedInt32Array=component.triangles
+   var transformed=PackedVector2Array()
+   for point in source:
+    transformed.append(center+(point-center)*map_zoom+map_pan)
+   for triangle_i in range(0,triangles.size()-2,3):
+    draw_colored_polygon(PackedVector2Array([transformed[triangles[triangle_i]],transformed[triangles[triangle_i+1]],transformed[triangles[triangle_i+2]]]),fill)
+   if not transformed.is_empty():
+    var outline=transformed.duplicate()
+    outline.append(outline[0])
+    draw_polyline(outline,fill,3.0*scale_factor,true)
+    draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
 
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
