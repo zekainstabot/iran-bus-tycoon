@@ -513,7 +513,7 @@ func _rebuild_province_mesh():
  var background=ColorRect.new()
  background.position=Vector2.ZERO
  background.size=Vector2(texture_width,texture_height)
- background.color=Color("#d8c7a8")
+ background.color=Color("#ffffff")
  province_image_root.add_child(background)
  var texture_scale=Vector2(float(texture_width)/max(1.0,map_rect.size.x),float(texture_height)/max(1.0,map_rect.size.y))
  for province in province_draw_cache:
@@ -546,7 +546,7 @@ func _rebuild_province_mesh():
 
 func _draw_provinces():
  if province_image_viewport==null:
-  draw_rect(map_rect,Color("#d8c7a8"),true)
+  draw_rect(map_rect,Color("#ffffff"),true)
   return
  var center=map_rect.get_center()
  var destination=Rect2(center+(map_rect.position-center)*map_zoom+map_pan,map_rect.size*map_zoom)
