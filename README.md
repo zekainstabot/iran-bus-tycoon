@@ -18,7 +18,7 @@ Godot 4 starter prototype.
 - Prototype starter funds.
 
 ## Limitation
-Map geometry and city coordinates are illustrative placeholders. This is not a finished map or Android release.
+Map geometry and city coordinates are illustrative placeholders. This is not a finished game.
 
 
 ## Map data attribution
@@ -38,7 +38,9 @@ These are temporary balancing values. Bus assignment to selectable routes, sched
 
 ## Android build status
 
-Android export is configured for ARM64 (`com.zekamedia.iranbustycoon`, version `0.1.0`). Release readiness is still under review; a successful CI test does not mean Myket has approved the game. Do not distribute a build until the signed APK has passed manifest, permission, installation, and runtime checks.
+Android export is configured for ARM64 (`com.zekamedia.iranbustycoon`, version `0.1.0`, version code 1). On 3 December 2026, the latest branch commit passed the Android CI release job: Godot import, save/load test, signed APK export, APK signature verification, package/version checks, and APK validation. The pull-request CI also passed the startup smoke test and Android permission audit; the audit report listed only the package identifier and no requested Android permissions.
+
+This verifies the automated build checks only. The signed APK has **not** yet been installed and runtime-tested on physical Android devices, and Myket has not reviewed or approved it. Do not describe this prototype as Myket-ready or as a finished game.
 
 ## Privacy
 
