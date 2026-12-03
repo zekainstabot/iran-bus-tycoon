@@ -373,7 +373,9 @@ func _update_layout():
  route_headway_plus_rect=Rect2(s.x*.73,s.y*.795,s.x*.20,s.y*.038)
 func _map_xy(lon,lat):
  var x_norm=(lon-bounds.position.x)/bounds.size.x
- var y_norm=(bounds.position.y+bounds.size.y-lat)/max(0.000001,bounds.size.y)
+ var min_y=_mercator_y(bounds.position.y)
+ var max_y=_mercator_y(bounds.position.y+bounds.size.y)
+ var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
  var base=map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
  return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
 func _city_point(ci,si=0):
