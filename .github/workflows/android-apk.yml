@@ -47,7 +47,7 @@ jobs:
           set -eu
           mkdir -p assets
           curl --fail --location --retry 3 --retry-delay 2 \
-            "https://upload.wikimedia.org/wikipedia/commons/7/7d/IranProvinces.png" \
+            "https://commons.wikimedia.org/wiki/Special:FilePath/IranProvinces.png" \
             --output assets/iran_provinces.png
           test -s assets/iran_provinces.png
           file assets/iran_provinces.png
