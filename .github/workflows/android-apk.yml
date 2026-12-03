@@ -49,8 +49,21 @@ jobs:
           if [ -f assets/IranProvinces.png ] && [ ! -f assets/iran_provinces.png ]; then
             cp assets/IranProvinces.png assets/iran_provinces.png
           fi
-          test -s assets/iran_provinces.png || (echo "::error::Upload assets/iran_provinces.png (or assets/IranProvinces.png) to the release branch."; exit 1)
-          python3 -c 'from pathlib import Path; p=Path("assets/iran_provinces.png"); h=p.read_bytes()[:8]; assert h == bytes([137,80,78,71,13,10,26,10]), "Map asset is not a valid PNG"; print(f"Verified uploaded Iran map: {p.stat().st_size} bytes")'
+          if [ ! -s assets/iran_provinces.png ]; then
+            echo "Map image is not in this checkout; retrieving the uploaded release-branch asset."
+            if command -v curl >/dev/null 2>&1; then
+              curl -fL --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/zekainstabot/iran-bus-tycoon/release/myket-preparation/assets/IranProvinces.png" -o assets/iran_provinces.png
+            elif command -v wget >/dev/null 2>&1; then
+              wget -O assets/iran_provinces.png "https://raw.githubusercontent.com/zekainstabot/iran-bus-tycoon/release/myket-preparation/assets/IranProvinces.png"
+            else
+              echo "::error::Neither curl nor wget is available to retrieve the uploaded map image."
+              exit 1
+            fi
+          fi
+          test -s assets/iran_provinces.png
+          PNG_SIGNATURE="$(od -An -tx1 -N8 assets/iran_provinces.png | tr -d ' \n')"
+          test "$PNG_SIGNATURE" = "89504e470d0a1a0a" || (echo "::error::Uploaded map is not a valid PNG."; exit 1)
+          echo "Verified uploaded Iran map: $(wc -c < assets/iran_provinces.png) bytes"
 
       - name: Import project
         run: godot --headless --editor --path . --quit
