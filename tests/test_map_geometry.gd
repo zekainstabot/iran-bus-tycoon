@@ -96,7 +96,6 @@ func _split_self_intersections(source:PackedVector2Array)->Array:
      if k==j:
       break
      k=(k+1)%count
-    first.append(intersection)
     var second=PackedVector2Array([intersection])
     k=(j+1)%count
     while true:
@@ -104,10 +103,9 @@ func _split_self_intersections(source:PackedVector2Array)->Array:
      if k==i:
       break
      k=(k+1)%count
-    second.append(intersection)
-    if first.size()>=4:
+    if first.size()>=3:
      pending.append(first)
-    if second.size()>=4:
+    if second.size()>=3:
      pending.append(second)
     split_done=true
     break
