@@ -91,6 +91,7 @@ func _ready():
  for i in range(city_defs.size()):
   city_stats.append({"level":1,"passengers":0,"total_served":0})
  _load_game()
+ _rebuild_province_draw_cache()
  session_started_unix=int(Time.get_unix_time_from_system())
  set_process(true)
  queue_redraw()
@@ -220,6 +221,7 @@ func _load_boundaries():
 func _notification(what):
  if what==NOTIFICATION_WM_SIZE_CHANGED:
   _update_layout()
+  _rebuild_province_draw_cache()
   queue_redraw()
  elif what==NOTIFICATION_WM_CLOSE_REQUEST or what==NOTIFICATION_PREDELETE or what==NOTIFICATION_APPLICATION_PAUSED:
   _save_game()
@@ -498,13 +500,13 @@ func _rebuild_province_draw_cache():
   province_draw_cache.append({"name":_normalize_province_name(str(province.name)),"components":cached_components})
  _rebuild_province_mesh()
 
-# The province layer is rasterized once into an off-screen viewport. Zooming and
-# panning then draw one texture instead of retriangulating and outlining polygons.
+# Locked province silhouettes are rasterized once into a transparent texture.
+# During play/zoom/pan the game draws only this cached texture: no per-frame polygons.
 func _rebuild_province_mesh():
  if province_image_viewport==null:
   province_image_viewport=SubViewport.new()
   province_image_viewport.disable_3d=true
-  province_image_viewport.transparent_bg=false
+  province_image_viewport.transparent_bg=true
   province_image_viewport.render_target_clear_mode=SubViewport.CLEAR_MODE_ALWAYS
   add_child(province_image_viewport)
   province_image_root=Node2D.new()
@@ -514,48 +516,64 @@ func _rebuild_province_mesh():
  var texture_width=1600
  var texture_height=max(1,int(round(float(texture_width)*map_rect.size.y/max(1.0,map_rect.size.x))))
  province_image_viewport.size=Vector2i(texture_width,texture_height)
- var background=ColorRect.new()
- background.position=Vector2.ZERO
- background.size=Vector2(texture_width,texture_height)
- background.color=Color("#ffffff")
- province_image_root.add_child(background)
  var texture_scale=Vector2(float(texture_width)/max(1.0,map_rect.size.x),float(texture_height)/max(1.0,map_rect.size.y))
  for province in province_draw_cache:
   var province_name=str(province.name)
-  var fill=Color("#78b96f") if unlocked_provinces.has(province_name) else Color("#d8c7a8")
-  if selected_locked_province==province_name:
-   fill=Color("#e8b65b")
+  if unlocked_provinces.has(province_name):
+   continue
+  var largest_component:PackedVector2Array=PackedVector2Array()
   for component in province.components:
    var points:PackedVector2Array=component.points
    var texture_points=PackedVector2Array()
    for point in points:
     texture_points.append((point-map_rect.position)*texture_scale)
+   if texture_points.size()>largest_component.size():
+    largest_component=texture_points
    var shape=Polygon2D.new()
    shape.polygon=texture_points
-   shape.color=fill
+   shape.color=Color("#e8d9bf",0.88)
    province_image_root.add_child(shape)
    var outline_points=texture_points.duplicate()
    outline_points.append(outline_points[0])
-   var seam_cover=Line2D.new()
-   seam_cover.points=outline_points
-   seam_cover.width=4.0
-   seam_cover.default_color=fill
-   province_image_root.add_child(seam_cover)
    var outline=Line2D.new()
    outline.points=outline_points
-   outline.width=1.5
-   outline.default_color=Color("#786d5e")
+   outline.width=5.0
+   outline.default_color=Color("#9a8060",0.95)
    province_image_root.add_child(outline)
+  # Put one crisp, baked lock on the largest land component of this province.
+  if largest_component.size()>=3:
+   var center=Vector2.ZERO
+   for point in largest_component:
+    center+=point
+   center/=float(largest_component.size())
+   var lock_root=Node2D.new()
+   lock_root.position=center
+   province_image_root.add_child(lock_root)
+   var shackle=Line2D.new()
+   shackle.points=PackedVector2Array([Vector2(-19,-1),Vector2(-19,-17),Vector2(-13,-29),Vector2(0,-34),Vector2(13,-29),Vector2(19,-17),Vector2(19,-1)])
+   shackle.width=9.0
+   shackle.default_color=Color("#765f46")
+   shackle.begin_cap_mode=Line2D.LINE_CAP_ROUND
+   shackle.end_cap_mode=Line2D.LINE_CAP_ROUND
+   lock_root.add_child(shackle)
+   var body=Polygon2D.new()
+   body.polygon=PackedVector2Array([Vector2(-28,-5),Vector2(28,-5),Vector2(28,34),Vector2(-28,34)])
+   body.color=Color("#765f46")
+   lock_root.add_child(body)
+   var keyhole=Polygon2D.new()
+   keyhole.polygon=PackedVector2Array([Vector2(0,5),Vector2(8,13),Vector2(4,25),Vector2(-4,25),Vector2(-8,13)])
+   keyhole.color=Color("#f5ead8")
+   lock_root.add_child(keyhole)
  province_image_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _draw_provinces():
  var center=map_rect.get_center()
  var destination=Rect2(center+(map_rect.position-center)*map_zoom+map_pan,map_rect.size*map_zoom)
  draw_rect(destination,Color("#ffffff"),true)
- if province_map_texture==null:
-  return
- # A single static map image replaces the old per-province redraw and SubViewport.
- draw_texture_rect(province_map_texture,destination,false)
+ if province_map_texture!=null:
+  draw_texture_rect(province_map_texture,destination,false)
+ if province_image_viewport!=null:
+  draw_texture_rect(province_image_viewport.get_texture(),destination,false)
 
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
@@ -656,6 +674,7 @@ func _unlock_province(province_name:String)->bool:
  money-=_province_unlock_cost(province_name)
  unlocked_provinces.append(province_name)
  selected_locked_province=""
+ _rebuild_province_mesh()
  _mark_save_dirty()
  queue_redraw()
  return true
