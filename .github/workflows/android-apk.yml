@@ -50,6 +50,11 @@ jobs:
         timeout-minutes: 6
         run: timeout --signal=TERM --kill-after=15s 5m godot --headless --path . --script res://tests/test_save_load.gd
 
+      - name: Validate province map geometry
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/release/myket-preparation'
+        timeout-minutes: 3
+        run: timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_map_geometry.gd
+
       - name: Smoke test game startup
         if: github.event_name == 'pull_request'
         run: godot --headless --path . --quit-after 2
