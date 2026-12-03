@@ -571,7 +571,7 @@ func _draw_roads():
    draw_line(a,b,col,2.2*scale_factor,true)
 func _draw_station_icon(p:Vector2,active:bool):
  # Station artwork scales with the same zoom transform as the map.
- var station_scale=scale_factor*map_zoom
+ var station_scale=scale_factor*map_zoom*0.68
  var body=Color("#16a99b") if active else Color("#e8a53c")
  draw_rect(Rect2(p+Vector2(-9,-8)*station_scale,Vector2(20,19)*station_scale),Color("#536d70"),true,4*station_scale)
  draw_rect(Rect2(p+Vector2(-10,-10)*station_scale,Vector2(20,19)*station_scale),body,true,4*station_scale)
@@ -597,7 +597,7 @@ func _bus_capacity(bus:Dictionary)->int:
  return 15+max(0,int(bus.get("level",1))-1)*4+max(0,int(bus.get("capacity_level",0)))*3
 
 func _draw_city_nodes():
- var station_scale=scale_factor*map_zoom
+ var station_scale=scale_factor*map_zoom*0.68
  for ci in range(city_defs.size()):
   if not _city_unlocked(ci):
    continue
