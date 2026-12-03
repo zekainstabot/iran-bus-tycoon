@@ -2,7 +2,7 @@
 # CI: revalidate latest fleet UI syntax and gameplay tests.
 extends Node2D
 const BG=Color("#dce8e8");const LOCKED=Color("#d8c7a8");const ACTIVE=Color("#78b96f");const BORDER=Color("#526775");const ROAD=Color("#ffffff");const PREVIEW=Color("#62d49a");const BAD=Color("#ef5555");const STATION=Color("#f0bd55");const TEXT=Color("#f4f4ef");const MUTED=Color("#aab8bd")
-var provinces=[];var province_draw_cache:Array=[];var province_mesh: ArrayMesh;var stations={}
+var provinces=[];var province_draw_cache:Array=[];var province_image_viewport:SubViewport;var province_image_root:Node2D;var stations={}
 var roads:Array=[]
 var buses:Array=[]
 var routes:Array=[]
@@ -489,71 +489,68 @@ func _rebuild_province_draw_cache():
    if polygon.size()<3:
     continue
    for component in _split_self_intersections(polygon):
-    if component.size()<3:
-     continue
-    var min_point=component[0]
-    var max_point=component[0]
-    for point in component:
-     min_point=min_point.min(point)
-     max_point=max_point.max(point)
-    var extent=max(max_point.x-min_point.x,max_point.y-min_point.y)
-    var normalized=PackedVector2Array()
-    var triangulation_scale=1000.0/max(extent,0.0000001)
-    for point in component:
-     normalized.append((point-min_point)*triangulation_scale)
-    var triangles=Geometry2D.triangulate_polygon(normalized)
-    if triangles.size()>=3:
-     cached_components.append({"points":component,"triangles":triangles})
+    if component.size()>=3:
+     cached_components.append({"points":component})
   province_draw_cache.append({"name":_normalize_province_name(str(province.name)),"components":cached_components})
  _rebuild_province_mesh()
 
+# The province layer is rasterized once into an off-screen viewport. Zooming and
+# panning then draw one texture instead of retriangulating and outlining polygons.
 func _rebuild_province_mesh():
- var vertices=PackedVector3Array()
- var colors=PackedColorArray()
+ if province_image_viewport==null:
+  province_image_viewport=SubViewport.new()
+  province_image_viewport.disable_3d=true
+  province_image_viewport.transparent_bg=false
+  province_image_viewport.render_target_clear_mode=SubViewport.CLEAR_MODE_ALWAYS
+  add_child(province_image_viewport)
+  province_image_root=Node2D.new()
+  province_image_viewport.add_child(province_image_root)
+ for child in province_image_root.get_children():
+  child.free()
+ var texture_width=1600
+ var texture_height=max(1,int(round(float(texture_width)*map_rect.size.y/max(1.0,map_rect.size.x))))
+ province_image_viewport.size=Vector2i(texture_width,texture_height)
+ var background=ColorRect.new()
+ background.position=Vector2.ZERO
+ background.size=Vector2(texture_width,texture_height)
+ background.color=Color("#d8c7a8")
+ province_image_root.add_child(background)
+ var texture_scale=Vector2(float(texture_width)/max(1.0,map_rect.size.x),float(texture_height)/max(1.0,map_rect.size.y))
  for province in province_draw_cache:
   var province_name=str(province.name)
   var fill=Color("#78b96f") if unlocked_provinces.has(province_name) else Color("#d8c7a8")
   if selected_locked_province==province_name:
    fill=Color("#e8b65b")
   for component in province.components:
-   var source:PackedVector2Array=component.points
-   var triangles:PackedInt32Array=component.triangles
-   for triangle_i in range(0,triangles.size()-2,3):
-    for corner in range(3):
-     var point=source[triangles[triangle_i+corner]]
-     vertices.append(Vector3(point.x,point.y,0.0))
-     colors.append(fill)
- province_mesh=ArrayMesh.new()
- if vertices.size()>=3:
-  var arrays=[]
-  arrays.resize(Mesh.ARRAY_MAX)
-  arrays[Mesh.ARRAY_VERTEX]=vertices
-  arrays[Mesh.ARRAY_COLOR]=colors
-  province_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+   var points:PackedVector2Array=component.points
+   var texture_points=PackedVector2Array()
+   for point in points:
+    texture_points.append((point-map_rect.position)*texture_scale)
+   var shape=Polygon2D.new()
+   shape.polygon=texture_points
+   shape.color=fill
+   province_image_root.add_child(shape)
+   var outline_points=texture_points.duplicate()
+   outline_points.append(outline_points[0])
+   var seam_cover=Line2D.new()
+   seam_cover.points=outline_points
+   seam_cover.width=4.0
+   seam_cover.default_color=fill
+   province_image_root.add_child(seam_cover)
+   var outline=Line2D.new()
+   outline.points=outline_points
+   outline.width=1.5
+   outline.default_color=Color("#786d5e")
+   province_image_root.add_child(outline)
+ province_image_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _draw_provinces():
- # A solid underlay closes tiny topology cracks; a single cached mesh avoids
- # issuing a separate draw call for every triangle during pinch zoom.
- draw_rect(map_rect,Color("#d8c7a8"),true)
- if province_mesh!=null and province_mesh.get_surface_count()>0:
-  var center=map_rect.get_center()
-  var transform=Transform2D(Vector2(map_zoom,0),Vector2(0,map_zoom),center*(1.0-map_zoom)+map_pan)
-  draw_mesh(province_mesh,null,transform)
+ if province_image_viewport==null:
+  draw_rect(map_rect,Color("#d8c7a8"),true)
+  return
  var center=map_rect.get_center()
- for province in province_draw_cache:
-  var province_name=str(province.name)
-  var fill=Color("#78b96f") if unlocked_provinces.has(province_name) else Color("#d8c7a8")
-  if selected_locked_province==province_name:
-   fill=Color("#e8b65b")
-  for component in province.components:
-   var transformed=PackedVector2Array()
-   for point in component.points:
-    transformed.append(center+(point-center)*map_zoom+map_pan)
-   if not transformed.is_empty():
-    var outline=transformed.duplicate()
-    outline.append(outline[0])
-    draw_polyline(outline,fill,3.0*scale_factor,true)
-    draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
+ var destination=Rect2(center+(map_rect.position-center)*map_zoom+map_pan,map_rect.size*map_zoom)
+ draw_texture_rect(province_image_viewport.get_texture(),destination,false)
 
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
