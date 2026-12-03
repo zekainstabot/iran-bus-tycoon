@@ -509,8 +509,11 @@ func _draw_provinces():
        component[triangles[triangle_i+2]]
       ])
       draw_colored_polygon(triangle,fill)
+     # Overlap province fill edges slightly to hide sub-pixel white cracks.
      var outline=component.duplicate()
      outline.append(outline[0])
+     draw_polyline(outline,fill,3.0*scale_factor,true)
+     # Draw the crisp province border above the fill overlap.
      draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
 
 func _draw_roads():
