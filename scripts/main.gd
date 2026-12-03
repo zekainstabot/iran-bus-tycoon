@@ -487,13 +487,21 @@ func _draw_provinces():
     polygon.remove_at(polygon.size()-1)
    if polygon.size()<3:
     continue
-   # Guard the renderer against invalid/self-intersecting source rings.
+   # Triangulate once and draw the returned triangles explicitly.
+   # This avoids a second implicit triangulation of detailed concave province
+   # rings, which can leave unfilled white wedges in the map.
    var triangles=Geometry2D.triangulate_polygon(polygon)
    if triangles.size()>=3:
-    draw_colored_polygon(polygon,fill)
-   var outline=polygon.duplicate()
-   outline.append(outline[0])
-   draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
+    for triangle_i in range(0,triangles.size()-2,3):
+     var triangle=PackedVector2Array([
+      polygon[triangles[triangle_i]],
+      polygon[triangles[triangle_i+1]],
+      polygon[triangles[triangle_i+2]]
+     ])
+     draw_colored_polygon(triangle,fill)
+    var outline=polygon.duplicate()
+    outline.append(outline[0])
+    draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
 
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
