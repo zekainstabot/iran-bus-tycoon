@@ -2,7 +2,7 @@
 # CI: revalidate latest fleet UI syntax and gameplay tests.
 extends Node2D
 const BG=Color("#dce8e8");const LOCKED=Color("#d8c7a8");const ACTIVE=Color("#78b96f");const BORDER=Color("#526775");const ROAD=Color("#ffffff");const PREVIEW=Color("#62d49a");const BAD=Color("#ef5555");const STATION=Color("#f0bd55");const TEXT=Color("#f4f4ef");const MUTED=Color("#aab8bd")
-var provinces=[];var province_draw_cache:Array=[];var province_image_viewport:SubViewport;var province_image_root:Node2D;var stations={}
+var provinces=[];var province_draw_cache:Array=[];var province_image_viewport:SubViewport;var province_image_root:Node2D;var province_map_texture:Texture2D;var stations={}
 var roads:Array=[]
 var buses:Array=[]
 var routes:Array=[]
@@ -212,7 +212,10 @@ func _load_boundaries():
   push_error("IRAN PROVINCE MAP: no valid province boundary points found")
   return
  bounds=Rect2(min_lon-0.25,min_lat-0.25,(max_lon-min_lon)+0.5,(max_lat-min_lat)+0.5)
- print("IRAN PROVINCE MAP READY: ",provinces.size()," provinces, ",valid_points," boundary points, bounds=",bounds)
+ province_map_texture=load("res://assets/iran_provinces.png") as Texture2D
+ if province_map_texture==null:
+  push_error("IRAN MAP IMAGE: missing res://assets/iran_provinces.png")
+ print("IRAN PROVINCE MAP READY: ",provinces.size()," provinces, ",valid_points," boundary points, bounds=",bounds," image_loaded=",province_map_texture!=null)
 
 func _notification(what):
  if what==NOTIFICATION_WM_SIZE_CHANGED:
@@ -337,13 +340,13 @@ func _update_layout():
  # Use a geographic Mercator projection so Iran keeps its real-world proportions.
  var projected_height=_mercator_y(bounds.position.y+bounds.size.y)-_mercator_y(bounds.position.y)
  var projected_width=deg_to_rad(bounds.size.x)
- var map_ratio=projected_height/max(0.001,projected_width)
+ var map_ratio=813.0/879.0 # Match the aspect ratio of the single-piece Iran provinces map image.
  var available_w=s.x*.94
  var available_h=s.y*.64
  var map_w=min(available_w,available_h/max(0.001,map_ratio))
  var map_h=map_w*map_ratio
  map_rect=Rect2(Vector2((s.x-map_w)*0.5,s.y*.53-map_h*.5),Vector2(map_w,map_h))
- _rebuild_province_draw_cache()
+ province_draw_cache.clear()
  bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
@@ -370,9 +373,7 @@ func _update_layout():
  route_headway_plus_rect=Rect2(s.x*.73,s.y*.795,s.x*.20,s.y*.038)
 func _map_xy(lon,lat):
  var x_norm=(lon-bounds.position.x)/bounds.size.x
- var min_y=_mercator_y(bounds.position.y)
- var max_y=_mercator_y(bounds.position.y+bounds.size.y)
- var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
+ var y_norm=(bounds.position.y+bounds.size.y-lat)/max(0.000001,bounds.size.y)
  var base=map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
  return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
 func _city_point(ci,si=0):
@@ -391,7 +392,7 @@ func _draw():
   draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
  else:
   draw_string(ui_font,Vector2(s.x*.07,s.y*.19),"نقشه تقسیمات استانی ایران  •  ۳۱ استان",HORIZONTAL_ALIGNMENT_CENTER,s.x*.86,20*scale_factor,Color("#294d60"))
-  draw_string(ui_font,Vector2(s.x*.07,s.y*.215),"Map data: © OpenStreetMap contributors • ODbL 1.0",HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,11*scale_factor,Color("#536b77"))
+  draw_string(ui_font,Vector2(s.x*.07,s.y*.215),"Map image: Marmoulak • CC BY-SA 3.0",HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,11*scale_factor,Color("#536b77"))
   _draw_provinces()
   _draw_roads()
   _draw_city_nodes()
@@ -546,12 +547,13 @@ func _rebuild_province_mesh():
  province_image_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _draw_provinces():
- if province_image_viewport==null:
-  draw_rect(map_rect,Color("#ffffff"),true)
-  return
  var center=map_rect.get_center()
  var destination=Rect2(center+(map_rect.position-center)*map_zoom+map_pan,map_rect.size*map_zoom)
- draw_texture_rect(province_image_viewport.get_texture(),destination,false)
+ draw_rect(destination,Color("#ffffff"),true)
+ if province_map_texture==null:
+  return
+ # A single static map image replaces the old per-province redraw and SubViewport.
+ draw_texture_rect(province_map_texture,destination,false)
 
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
