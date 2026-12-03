@@ -2,7 +2,7 @@
 # CI: revalidate latest fleet UI syntax and gameplay tests.
 extends Node2D
 const BG=Color("#dce8e8");const LOCKED=Color("#d8c7a8");const ACTIVE=Color("#78b96f");const BORDER=Color("#526775");const ROAD=Color("#ffffff");const PREVIEW=Color("#62d49a");const BAD=Color("#ef5555");const STATION=Color("#f0bd55");const TEXT=Color("#f4f4ef");const MUTED=Color("#aab8bd")
-var provinces=[];var province_draw_cache:Array=[];var stations={}
+var provinces=[];var province_draw_cache:Array=[];var province_mesh: ArrayMesh;var stations={}
 var roads:Array=[]
 var buses:Array=[]
 var routes:Array=[]
@@ -505,10 +505,11 @@ func _rebuild_province_draw_cache():
     if triangles.size()>=3:
      cached_components.append({"points":component,"triangles":triangles})
   province_draw_cache.append({"name":_normalize_province_name(str(province.name)),"components":cached_components})
+ _rebuild_province_mesh()
 
-func _draw_provinces():
- # Reuse cached triangulation; zoom only transforms cached vertices.
- var center=map_rect.get_center()
+func _rebuild_province_mesh():
+ var vertices=PackedVector3Array()
+ var colors=PackedColorArray()
  for province in province_draw_cache:
   var province_name=str(province.name)
   var fill=Color("#78b96f") if unlocked_provinces.has(province_name) else Color("#d8c7a8")
@@ -517,11 +518,37 @@ func _draw_provinces():
   for component in province.components:
    var source:PackedVector2Array=component.points
    var triangles:PackedInt32Array=component.triangles
-   var transformed=PackedVector2Array()
-   for point in source:
-    transformed.append(center+(point-center)*map_zoom+map_pan)
    for triangle_i in range(0,triangles.size()-2,3):
-    draw_colored_polygon(PackedVector2Array([transformed[triangles[triangle_i]],transformed[triangles[triangle_i+1]],transformed[triangles[triangle_i+2]]]),fill)
+    for corner in range(3):
+     var point=source[triangles[triangle_i+corner]]
+     vertices.append(Vector3(point.x,point.y,0.0))
+     colors.append(fill)
+ province_mesh=ArrayMesh.new()
+ if vertices.size()>=3:
+  var arrays=[]
+  arrays.resize(Mesh.ARRAY_MAX)
+  arrays[Mesh.ARRAY_VERTEX]=vertices
+  arrays[Mesh.ARRAY_COLOR]=colors
+  province_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+
+func _draw_provinces():
+ # A solid underlay closes tiny topology cracks; a single cached mesh avoids
+ # issuing a separate draw call for every triangle during pinch zoom.
+ draw_rect(map_rect,Color("#d8c7a8"),true)
+ if province_mesh!=null and province_mesh.get_surface_count()>0:
+  var center=map_rect.get_center()
+  var transform=Transform2D(Vector2(map_zoom,0),Vector2(0,map_zoom),center*(1.0-map_zoom)+map_pan)
+  draw_mesh(province_mesh,null,transform)
+ var center=map_rect.get_center()
+ for province in province_draw_cache:
+  var province_name=str(province.name)
+  var fill=Color("#78b96f") if unlocked_provinces.has(province_name) else Color("#d8c7a8")
+  if selected_locked_province==province_name:
+   fill=Color("#e8b65b")
+  for component in province.components:
+   var transformed=PackedVector2Array()
+   for point in component.points:
+    transformed.append(center+(point-center)*map_zoom+map_pan)
    if not transformed.is_empty():
     var outline=transformed.duplicate()
     outline.append(outline[0])
