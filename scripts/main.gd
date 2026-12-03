@@ -521,33 +521,43 @@ func _rebuild_province_mesh():
   var province_name=str(province.name)
   if unlocked_provinces.has(province_name):
    continue
-  var largest_component:PackedVector2Array=PackedVector2Array()
+  var lock_center=Vector2.ZERO
+  var largest_triangle_area=0.0
   for component in province.components:
    var points:PackedVector2Array=component.points
    var texture_points=PackedVector2Array()
    for point in points:
     texture_points.append((point-map_rect.position)*texture_scale)
-   if texture_points.size()>largest_component.size():
-    largest_component=texture_points
+   if texture_points.size()<3:
+    continue
+   # Translucent fill keeps the original single-piece Iran map visible underneath.
    var shape=Polygon2D.new()
    shape.polygon=texture_points
-   shape.color=Color("#e8d9bf",0.88)
+   shape.color=Color("#e8d9bf",0.46)
    province_image_root.add_child(shape)
    var outline_points=texture_points.duplicate()
    outline_points.append(outline_points[0])
    var outline=Line2D.new()
    outline.points=outline_points
-   outline.width=5.0
-   outline.default_color=Color("#9a8060",0.95)
+   outline.width=3.0
+   outline.default_color=Color("#9a8060",0.90)
    province_image_root.add_child(outline)
-  # Put one crisp, baked lock on the largest land component of this province.
-  if largest_component.size()>=3:
-   var center=Vector2.ZERO
-   for point in largest_component:
-    center+=point
-   center/=float(largest_component.size())
+   # Place the lock at the center of the largest interior triangle, never at the
+   # average of boundary vertices (which can fall outside concave provinces).
+   var triangles=Geometry2D.triangulate_polygon(texture_points)
+   for ti in range(0,triangles.size(),3):
+    if ti+2>=triangles.size():
+     break
+    var a=texture_points[triangles[ti]]
+    var b=texture_points[triangles[ti+1]]
+    var c=texture_points[triangles[ti+2]]
+    var area=absf((b-a).cross(c-a))*0.5
+    if area>largest_triangle_area:
+     largest_triangle_area=area
+     lock_center=(a+b+c)/3.0
+  if largest_triangle_area>0.0:
    var lock_root=Node2D.new()
-   lock_root.position=center
+   lock_root.position=lock_center
    province_image_root.add_child(lock_root)
    var shackle=Line2D.new()
    shackle.points=PackedVector2Array([Vector2(-19,-1),Vector2(-19,-17),Vector2(-13,-29),Vector2(0,-34),Vector2(13,-29),Vector2(19,-17),Vector2(19,-1)])
@@ -565,7 +575,6 @@ func _rebuild_province_mesh():
    keyhole.color=Color("#f5ead8")
    lock_root.add_child(keyhole)
  province_image_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
-
 func _draw_provinces():
  var center=map_rect.get_center()
  var destination=Rect2(center+(map_rect.position-center)*map_zoom+map_pan,map_rect.size*map_zoom)
