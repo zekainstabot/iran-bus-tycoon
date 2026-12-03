@@ -487,31 +487,31 @@ func _draw_provinces():
     polygon.remove_at(polygon.size()-1)
    if polygon.size()<3:
     continue
-   # Triangulate in a normalized local coordinate space. Geographic rings
-   # can be extremely small (islets) or very large; normalization avoids
-   # precision loss in the triangulator while keeping source vertices intact.
-   var min_point=polygon[0]
-   var max_point=polygon[0]
-   for point in polygon:
-    min_point=min_point.min(point)
-    max_point=max_point.max(point)
-   var extent=max(max_point.x-min_point.x,max_point.y-min_point.y)
-   var triangulation_input=PackedVector2Array()
-   var triangulation_scale=1000.0/max(extent,0.0000001)
-   for point in polygon:
-    triangulation_input.append((point-min_point)*triangulation_scale)
-   var triangles=Geometry2D.triangulate_polygon(triangulation_input)
-   if triangles.size()>=3:
-    for triangle_i in range(0,triangles.size()-2,3):
-     var triangle=PackedVector2Array([
-      polygon[triangles[triangle_i]],
-      polygon[triangles[triangle_i+1]],
-      polygon[triangles[triangle_i+2]]
-     ])
-     draw_colored_polygon(triangle,fill)
-    var outline=polygon.duplicate()
-    outline.append(outline[0])
-    draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
+   # Repair self-crossing coastline traces into simple closed components,
+   # then triangulate each component in normalized local coordinates.
+   for component in _split_self_intersections(polygon):
+    var min_point=component[0]
+    var max_point=component[0]
+    for point in component:
+     min_point=min_point.min(point)
+     max_point=max_point.max(point)
+    var extent=max(max_point.x-min_point.x,max_point.y-min_point.y)
+    var triangulation_input=PackedVector2Array()
+    var triangulation_scale=1000.0/max(extent,0.0000001)
+    for point in component:
+     triangulation_input.append((point-min_point)*triangulation_scale)
+    var triangles=Geometry2D.triangulate_polygon(triangulation_input)
+    if triangles.size()>=3:
+     for triangle_i in range(0,triangles.size()-2,3):
+      var triangle=PackedVector2Array([
+       component[triangles[triangle_i]],
+       component[triangles[triangle_i+1]],
+       component[triangles[triangle_i+2]]
+      ])
+      draw_colored_polygon(triangle,fill)
+     var outline=component.duplicate()
+     outline.append(outline[0])
+     draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
 
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
@@ -1684,3 +1684,59 @@ func _money(v):
 
 func map_panel_contains(pos:Vector2)->bool:
  return map_rect.grow(10*scale_factor).has_point(pos)
+
+func _split_self_intersections(source:PackedVector2Array)->Array:
+ var pending:Array=[source]
+ var result:Array=[]
+ var guard=0
+ while not pending.is_empty() and guard<256:
+  guard+=1
+  var polygon:PackedVector2Array=pending.pop_back()
+  var split_done=false
+  var count=polygon.size()
+  for i in range(count):
+   var a=polygon[i]
+   var b=polygon[(i+1)%count]
+   var r=b-a
+   for j in range(i+2,count):
+    if i==0 and j==count-1:
+     continue
+    var c=polygon[j]
+    var d=polygon[(j+1)%count]
+    var s=d-c
+    var denominator=r.x*s.y-r.y*s.x
+    if absf(denominator)<0.000000001:
+     continue
+    var delta=c-a
+    var t=(delta.x*s.y-delta.y*s.x)/denominator
+    var u=(delta.x*r.y-delta.y*r.x)/denominator
+    if t<=0.000001 or t>=0.999999 or u<=0.000001 or u>=0.999999:
+     continue
+    var intersection=a+r*t
+    var first=PackedVector2Array([intersection])
+    var k=(i+1)%count
+    while true:
+     first.append(polygon[k])
+     if k==j:
+      break
+     k=(k+1)%count
+    first.append(intersection)
+    var second=PackedVector2Array([intersection])
+    k=(j+1)%count
+    while true:
+     second.append(polygon[k])
+     if k==i:
+      break
+     k=(k+1)%count
+    second.append(intersection)
+    if first.size()>=4:
+     pending.append(first)
+    if second.size()>=4:
+     pending.append(second)
+    split_done=true
+    break
+   if split_done:
+    break
+  if not split_done:
+   result.append(polygon)
+ return result
