@@ -708,7 +708,7 @@ func _draw_city_info_panel(s:Vector2):
   return
  var city=city_defs[selected_city_info]
  var panel_w=132.0*scale_factor
- var panel_h=43.0*scale_factor
+ var panel_h=55.0*scale_factor
  var station_pos=_city_point(selected_city_info,0)
  var panel_x=clampf(station_pos.x+20.0*scale_factor,8.0*scale_factor,s.x-panel_w-8.0*scale_factor)
  var panel_y=clampf(station_pos.y-panel_h-18.0*scale_factor,s.y*0.23,s.y*0.82-panel_h)
@@ -717,7 +717,10 @@ func _draw_city_info_panel(s:Vector2):
  draw_rect(city_info_rect,Color("#f4f7f2"),true,8.0*scale_factor)
  draw_rect(city_info_rect,Color("#587e83"),false,1.3*scale_factor)
  draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+20.0*scale_factor),str(city.n),HORIZONTAL_ALIGNMENT_CENTER,panel_w-28.0*scale_factor,16.0*scale_factor,Color("#285a58"))
- draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+35.0*scale_factor),str(city.province),HORIZONTAL_ALIGNMENT_CENTER,panel_w-10.0*scale_factor,10.0*scale_factor,Color("#647b83"))
+ draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+34.0*scale_factor),str(city.province),HORIZONTAL_ALIGNMENT_CENTER,panel_w-10.0*scale_factor,10.0*scale_factor,Color("#647b83"))
+ var city_station_key=_city_station_key(selected_city_info)
+ var buses_at_station=_station_bus_count(city_station_key) if city_station_key!="" else 0
+ draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+49.0*scale_factor),"اتوبوس: %d/5"%buses_at_station,HORIZONTAL_ALIGNMENT_CENTER,panel_w-10.0*scale_factor,11.0*scale_factor,Color("#237d70"))
  draw_string(ui_font,city_info_close_rect.position+Vector2(4.0*scale_factor,13.0*scale_factor),"×",HORIZONTAL_ALIGNMENT_CENTER,10.0*scale_factor,12.0*scale_factor,Color("#a34f45"))
 
 func _province_unlock_index(province_name:String)->int:
@@ -845,6 +848,23 @@ func _city_station_key(ci):
    return k
  return ""
 
+func _station_bus_count(station_key:String)->int:
+	var count=0
+	for ri in range(routes.size()):
+		var route:Dictionary=routes[ri]
+		if str(route.get("from",""))!=station_key and str(route.get("to",""))!=station_key:
+			continue
+		for bus in buses:
+			if int(bus.get("route",-1))==ri:
+				count+=1
+	return count
+
+func _route_has_station_capacity(route:Dictionary)->bool:
+	return _station_bus_count(str(route.get("from","")))<5 and _station_bus_count(str(route.get("to","")))<5
+
+func _has_capacity_for_new_route(start_key:String,end_key:String)->bool:
+	return _station_bus_count(start_key)<5 and _station_bus_count(end_key)<5
+
 func _find_path(start_key:String,end_key:String):
  var queue=[start_key]
  var previous={start_key:""}
@@ -873,6 +893,8 @@ func _find_path(start_key:String,end_key:String):
  return path
 
 func _create_route(start_key:String,end_key:String):
+ if not _has_capacity_for_new_route(start_key,end_key):
+  return false
  var path=_find_path(start_key,end_key)
  if path.size()<2:
   return false
@@ -961,6 +983,16 @@ func _assign_idle_buses():
    counts.append(count)
   var target_route=0
   for ri in range(1,counts.size()):
+   if counts[ri]<counts[target_route]:
+    target_route=ri
+  var eligible_routes=[]
+  for ri in range(routes.size()):
+   if _route_has_station_capacity(routes[ri]):
+    eligible_routes.append(ri)
+  if eligible_routes.is_empty():
+   continue
+  target_route=eligible_routes[0]
+  for ri in eligible_routes:
    if counts[ri]<counts[target_route]:
     target_route=ri
   var vehicles_already_on_route=counts[target_route]
