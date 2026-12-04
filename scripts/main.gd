@@ -1853,6 +1853,12 @@ func _end(pos):
     if not _exists(segment_a,segment_b):
      total_cost+=_road_cost_keys(segment_a,segment_b)
    if valid and total_cost<=money:
+    # Remove an older direct shortcut if the new connection crosses a station.
+    if ordered_keys.size()>2:
+     for road_i in range(roads.size()-1,-1,-1):
+      var existing_road=roads[road_i]
+      if (str(existing_road.a)==drag_from and str(existing_road.b)==target) or (str(existing_road.a)==target and str(existing_road.b)==drag_from):
+       roads.remove_at(road_i)
     for segment_i in range(ordered_keys.size()-1):
      var segment_a=str(ordered_keys[segment_i])
      var segment_b=str(ordered_keys[segment_i+1])
@@ -1890,7 +1896,7 @@ func _stations_crossed_by_line(from_key:String,to_key:String)->Array:
  var start=_pos_key(from_key)
  var finish=_pos_key(to_key)
  var candidates=[]
- var tolerance=1.0*scale_factor*map_zoom
+ var tolerance=1.0
  for ci in range(city_defs.size()):
   var station_key=_city_station_key(ci)
   if station_key=="" or station_key==from_key or station_key==to_key:
