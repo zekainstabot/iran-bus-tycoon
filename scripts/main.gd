@@ -386,11 +386,53 @@ func _map_xy(lon,lat):
  var base=map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
  return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
 func _rebuild_city_station_offsets():
-	# Keep every station on its real city coordinate. Spreading markers across
-	# the map can push border cities into a neighboring province.
+	# Spread nearby station markers by up to 20 screen pixels, but never
+	# allow a marker to cross its own province boundary.
 	city_station_offsets.clear()
+	var points:Array=[]
 	for city in city_defs:
 		city_station_offsets.append(Vector2.ZERO)
+		points.append(_map_xy(city.p.x,city.p.y))
+	var min_distance=20.0*scale_factor
+	for iteration in range(48):
+		var moved=false
+		for i in range(city_defs.size()):
+			for j in range(i+1,city_defs.size()):
+				if _normalize_province_name(str(city_defs[i].province))!=_normalize_province_name(str(city_defs[j].province)):
+					continue
+				var delta:Vector2=points[j]-points[i]
+				var distance=delta.length()
+				if distance>=min_distance:
+					continue
+				var direction=delta.normalized() if distance>0.001 else Vector2.RIGHT.rotated(float(i*37+j*19))
+				var push=min(1.5*scale_factor,(min_distance-distance)*0.25)
+				var candidate_i=points[i]-direction*push
+				var candidate_j=points[j]+direction*push
+				var can_i=_station_point_inside_province(i,candidate_i)
+				var can_j=_station_point_inside_province(j,candidate_j)
+				if can_i:
+					points[i]=candidate_i
+					moved=true
+				if can_j:
+					points[j]=candidate_j
+					moved=true
+		if not moved:
+			break
+	for i in range(city_defs.size()):
+		city_station_offsets[i]=(points[i]-_map_xy(city_defs[i].p.x,city_defs[i].p.y))/max(0.001,map_zoom)
+
+func _station_point_inside_province(ci:int,screen_point:Vector2)->bool:
+	var province_name=_normalize_province_name(str(city_defs[ci].province))
+	for province in provinces:
+		if _normalize_province_name(str(province.name))!=province_name:
+			continue
+		for ring in province.rings:
+			var polygon=PackedVector2Array()
+			for geo_point in ring:
+				polygon.append(_map_xy(geo_point.x,geo_point.y))
+			if polygon.size()>=3 and Geometry2D.is_point_in_polygon(screen_point,polygon):
+				return true
+	return false
 
 func _city_point(ci,si=0):
  # The station can shift slightly from the city center to avoid overlapping nearby markers.
