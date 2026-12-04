@@ -95,6 +95,8 @@ func _ready():
  for i in range(city_defs.size()):
   city_stats.append({"level":1,"passengers":0,"total_served":0})
  _load_game()
+ _enforce_route_bus_limits()
+ _assign_idle_buses()
  _rebuild_province_draw_cache()
  session_started_unix=int(Time.get_unix_time_from_system())
  set_process(true)
