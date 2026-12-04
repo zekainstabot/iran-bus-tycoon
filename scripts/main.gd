@@ -1964,7 +1964,8 @@ func _exists(a,b):
  for r in roads:if (r.a==a and r.b==b) or (r.a==b and r.b==a):return true
  return false
 func _money(v):
- var raw=str(v);var out=""
+ # Existing balances and prices were stored in toman; display them in rial at 10:1.
+ var raw=str(int(v)*10);var out=""
  for i in range(raw.length()):
   if i>0 and (raw.length()-i)%3==0:out+=","
   out+=raw[i]
