@@ -1812,6 +1812,17 @@ func _start(pos):
     selected_station_key=""
    queue_redraw()
   return
+ # At zoom levels above 1x, a one-finger drag anywhere on the map pans it.
+ # This takes priority over province/station selection so dragging over map features
+ # never accidentally selects a city or starts a bus route.
+ if map_zoom>1.01 and map_panel_contains(pos):
+  map_pan_active=true
+  map_pan_start=pos
+  map_pan_origin=map_pan
+  drag_active=false
+  drag_from=""
+  drag_target_key=""
+  return
  var locked_province=_province_at(pos) if map_panel_contains(pos) else ""
  if locked_province!="":
   selected_locked_province=locked_province
