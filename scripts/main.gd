@@ -580,7 +580,7 @@ func _rebuild_province_mesh():
   if unlocked_provinces.has(province_name):
    continue
   var lock_center=Vector2.ZERO
-  var largest_triangle_area=0.0
+  var largest_component_area=0.0
   for component in province.components:
    var points:PackedVector2Array=component.points
    var texture_points=PackedVector2Array()
@@ -588,10 +588,13 @@ func _rebuild_province_mesh():
     texture_points.append((point-map_rect.position)*texture_scale)
    if texture_points.size()<3:
     continue
-   # Keep only the lock marker; do not draw a province-shaped overlay.
-   # Place the lock at the center of the largest interior triangle, never at the
-   # average of boundary vertices (which can fall outside concave provinces).
+   # Find the area centroid of the largest land component, not the centroid
+   # of one arbitrary triangle. This places each marker near the visual center.
    var triangles=Geometry2D.triangulate_polygon(texture_points)
+   var weighted_center=Vector2.ZERO
+   var component_area=0.0
+   var largest_triangle_area=0.0
+   var safe_triangle_center=Vector2.ZERO
    for ti in range(0,triangles.size(),3):
     if ti+2>=triangles.size():
      break
@@ -599,26 +602,37 @@ func _rebuild_province_mesh():
     var b=texture_points[triangles[ti+1]]
     var c=texture_points[triangles[ti+2]]
     var area=absf((b-a).cross(c-a))*0.5
+    if area<=0.0001:
+     continue
+    component_area+=area
+    weighted_center+=((a+b+c)/3.0)*area
     if area>largest_triangle_area:
      largest_triangle_area=area
-     lock_center=(a+b+c)/3.0
-  if largest_triangle_area>0.0:
+     safe_triangle_center=(a+b+c)/3.0
+   if component_area>largest_component_area:
+    largest_component_area=component_area
+    var centroid=weighted_center/component_area
+    # Concave provinces can have an area centroid outside their outline.
+    # Fall back to an interior triangle point in that case.
+    lock_center=centroid if Geometry2D.is_point_in_polygon(centroid,texture_points) else safe_triangle_center
+  if largest_component_area>0.0:
    var lock_root=Node2D.new()
    lock_root.position=lock_center
+   lock_root.scale=Vector2(0.62,0.62)
    province_image_root.add_child(lock_root)
    var shackle=Line2D.new()
-   shackle.points=PackedVector2Array([Vector2(-19,-1),Vector2(-19,-17),Vector2(-13,-29),Vector2(0,-34),Vector2(13,-29),Vector2(19,-17),Vector2(19,-1)])
-   shackle.width=9.0
+   shackle.points=PackedVector2Array([Vector2(-16,-1),Vector2(-16,-14),Vector2(-11,-23),Vector2(0,-27),Vector2(11,-23),Vector2(16,-14),Vector2(16,-1)])
+   shackle.width=7.0
    shackle.default_color=Color("#765f46")
    shackle.begin_cap_mode=Line2D.LINE_CAP_ROUND
    shackle.end_cap_mode=Line2D.LINE_CAP_ROUND
    lock_root.add_child(shackle)
    var body=Polygon2D.new()
-   body.polygon=PackedVector2Array([Vector2(-28,-5),Vector2(28,-5),Vector2(28,34),Vector2(-28,34)])
+   body.polygon=PackedVector2Array([Vector2(-23,-4),Vector2(23,-4),Vector2(23,28),Vector2(-23,28)])
    body.color=Color("#765f46")
    lock_root.add_child(body)
    var keyhole=Polygon2D.new()
-   keyhole.polygon=PackedVector2Array([Vector2(0,5),Vector2(8,13),Vector2(4,25),Vector2(-4,25),Vector2(-8,13)])
+   keyhole.polygon=PackedVector2Array([Vector2(0,4),Vector2(6,10),Vector2(3,20),Vector2(-3,20),Vector2(-6,10)])
    keyhole.color=Color("#f5ead8")
    lock_root.add_child(keyhole)
  province_image_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
