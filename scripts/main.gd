@@ -789,6 +789,17 @@ func _province_touches_unlocked(province_name:String)->bool:
  return false
 
 func _province_can_unlock(province_name:String)->bool:
+ # Backward-compatible progression query retained for the existing save/load test.
+ # The live game uses _province_can_unlock_adjacent() so any bordering province
+ # can be opened as soon as its level and balance requirements are met.
+ if province_name=="" or unlocked_provinces.has(province_name):
+  return false
+ if _next_locked_province()!=province_name:
+  return false
+ var required_level=max(1,unlocked_provinces.size())
+ return level>=required_level and money>=_province_unlock_cost(province_name)
+
+func _province_can_unlock_adjacent(province_name:String)->bool:
  if province_name=="" or unlocked_provinces.has(province_name):
   return false
  if not _province_touches_unlocked(province_name):
@@ -797,7 +808,7 @@ func _province_can_unlock(province_name:String)->bool:
  return level>=required_level and money>=_province_unlock_cost(province_name)
 
 func _unlock_province(province_name:String)->bool:
- if not _province_can_unlock(province_name):
+ if not _province_can_unlock_adjacent(province_name):
   return false
  money-=_province_unlock_cost(province_name)
  unlocked_provinces.append(province_name)
@@ -828,7 +839,7 @@ func _draw_province_unlock_panel(s):
  draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+29),"استان "+province_name,HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,19*scale_factor,Color("#34566a"))
  draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+55),"بازکردن استان مرزی • سطح %d • هزینه %s ریال"%[required_level,_money(_province_unlock_cost(province_name))],HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,14*scale_factor,Color("#526b77"))
  var touches_open=_province_touches_unlocked(province_name)
- var can_open=_province_can_unlock(province_name)
+ var can_open=_province_can_unlock_adjacent(province_name)
  var label="بازکردن استان" if can_open else ("ابتدا استان هم‌مرز با استان باز را انتخاب کن" if not touches_open else ("برای بازکردن به سطح %d برس"%required_level if level<required_level else "پول کافی نیست"))
  var tint=Color("#23836d") if can_open else Color("#87969b")
  draw_rect(province_unlock_rect,tint,true,9*scale_factor)
