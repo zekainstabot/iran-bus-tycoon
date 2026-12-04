@@ -739,24 +739,48 @@ func _draw_city_info_panel(s:Vector2):
  draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+49.0*scale_factor),"اتوبوس: %d/5"%buses_at_station,HORIZONTAL_ALIGNMENT_CENTER,panel_w-10.0*scale_factor,11.0*scale_factor,Color("#237d70"))
  draw_string(ui_font,city_info_close_rect.position+Vector2(4.0*scale_factor,13.0*scale_factor),"×",HORIZONTAL_ALIGNMENT_CENTER,10.0*scale_factor,12.0*scale_factor,Color("#a34f45"))
 
-func _province_unlock_index(province_name:String)->int:
- return PROVINCE_UNLOCK_ORDER.find(province_name)
-
 func _province_unlock_cost(province_name:String)->int:
- var index=_province_unlock_index(province_name)
- return 2500+max(0,index-1)*1750
+ return 2500+max(0,unlocked_provinces.size()-1)*1750
 
-func _next_locked_province()->String:
- for province_name in PROVINCE_UNLOCK_ORDER:
-  if not unlocked_provinces.has(province_name):
-   return province_name
- return ""
+func _province_touches_unlocked(province_name:String)->bool:
+ var target=null
+ for province in provinces:
+  if _normalize_province_name(str(province.name))==province_name:
+   target=province
+   break
+ if target==null:
+  return false
+ # Check shared borders in geographic coordinates. Sampling each boundary segment
+ # also catches borders whose vertices do not line up exactly in the source data.
+ var border_tolerance=0.015
+ for unlocked_name in unlocked_provinces:
+  var neighbor=null
+  for province in provinces:
+   if _normalize_province_name(str(province.name))==_normalize_province_name(str(unlocked_name)):
+    neighbor=province
+    break
+  if neighbor==null:
+   continue
+  for target_ring in target.rings:
+   for target_i in range(target_ring.size()):
+    var a:Vector2=target_ring[target_i]
+    var b:Vector2=target_ring[(target_i+1)%target_ring.size()]
+    for sample_i in range(5):
+     var point=a.lerp(b,float(sample_i)/4.0)
+     for neighbor_ring in neighbor.rings:
+      for neighbor_i in range(neighbor_ring.size()):
+       var c:Vector2=neighbor_ring[neighbor_i]
+       var d:Vector2=neighbor_ring[(neighbor_i+1)%neighbor_ring.size()]
+       if _point_segment_distance(point,c,d)<=border_tolerance:
+        return true
+ return false
 
 func _province_can_unlock(province_name:String)->bool:
- if province_name=="" or province_name!=_next_locked_province():
+ if province_name=="" or unlocked_provinces.has(province_name):
   return false
- var index=_province_unlock_index(province_name)
- var required_level=max(1,index+1)
+ if not _province_touches_unlocked(province_name):
+  return false
+ var required_level=max(1,unlocked_provinces.size())
  return level>=required_level and money>=_province_unlock_cost(province_name)
 
 func _unlock_province(province_name:String)->bool:
@@ -787,13 +811,12 @@ func _draw_province_unlock_panel(s):
  var panel=Rect2(s.x*.055,s.y*.695,s.x*.89,s.y*.16)
  draw_rect(panel,Color("#f5f0e5"),true,14*scale_factor)
  var province_name=selected_locked_province
- var index=_province_unlock_index(province_name)
- var required_level=max(1,index+1)
+ var required_level=max(1,unlocked_provinces.size())
  draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+29),"استان "+province_name,HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,19*scale_factor,Color("#34566a"))
- draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+55),"بازکردن منطقه بعدی • سطح %d • هزینه %s ریال"%[required_level,_money(_province_unlock_cost(province_name))],HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,14*scale_factor,Color("#526b77"))
- var is_next=province_name==_next_locked_province()
+ draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+55),"بازکردن استان مرزی • سطح %d • هزینه %s ریال"%[required_level,_money(_province_unlock_cost(province_name))],HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,14*scale_factor,Color("#526b77"))
+ var touches_open=_province_touches_unlocked(province_name)
  var can_open=_province_can_unlock(province_name)
- var label="بازکردن استان" if can_open else ("ابتدا استان قبلی را باز کن" if not is_next else ("برای بازکردن به سطح %d برس"%required_level if level<required_level else "پول کافی نیست"))
+ var label="بازکردن استان" if can_open else ("ابتدا استان هم‌مرز با استان باز را انتخاب کن" if not touches_open else ("برای بازکردن به سطح %d برس"%required_level if level<required_level else "پول کافی نیست"))
  var tint=Color("#23836d") if can_open else Color("#87969b")
  draw_rect(province_unlock_rect,tint,true,9*scale_factor)
  draw_string(ui_font,province_unlock_rect.position+Vector2(0,province_unlock_rect.size.y*.66),label,HORIZONTAL_ALIGNMENT_CENTER,province_unlock_rect.size.x,14*scale_factor,TEXT)
