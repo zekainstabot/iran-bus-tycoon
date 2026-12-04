@@ -500,8 +500,8 @@ func _rebuild_province_draw_cache():
   province_draw_cache.append({"name":_normalize_province_name(str(province.name)),"components":cached_components})
  _rebuild_province_mesh()
 
-# Locked province silhouettes are rasterized once into a transparent texture.
-# During play/zoom/pan the game draws only this cached texture: no per-frame polygons.
+# Locked province padlocks are rasterized once into a transparent texture.
+# The underlying Iran map remains fully visible without province-shaped overlays.
 func _rebuild_province_mesh():
  if province_image_viewport==null:
   province_image_viewport=SubViewport.new()
@@ -530,18 +530,7 @@ func _rebuild_province_mesh():
     texture_points.append((point-map_rect.position)*texture_scale)
    if texture_points.size()<3:
     continue
-   # Translucent fill keeps the original single-piece Iran map visible underneath.
-   var shape=Polygon2D.new()
-   shape.polygon=texture_points
-   shape.color=Color("#e8d9bf",0.46)
-   province_image_root.add_child(shape)
-   var outline_points=texture_points.duplicate()
-   outline_points.append(outline_points[0])
-   var outline=Line2D.new()
-   outline.points=outline_points
-   outline.width=3.0
-   outline.default_color=Color("#9a8060",0.90)
-   province_image_root.add_child(outline)
+   # Keep only the lock marker; do not draw a province-shaped overlay.
    # Place the lock at the center of the largest interior triangle, never at the
    # average of boundary vertices (which can fall outside concave provinces).
    var triangles=Geometry2D.triangulate_polygon(texture_points)
