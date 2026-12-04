@@ -1,4 +1,5 @@
-name: Android APK
+name: Android APK Release
+run-name: Android APK Release - ${{ github.ref_name }}
 
 on:
   push:
