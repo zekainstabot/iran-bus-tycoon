@@ -1839,13 +1839,28 @@ func _end(pos):
   selected_city_info=int(drag_from.split(":")[0])
  elif target!="" and target!=drag_from:
   selected_city_info=-1
- if target!="" and target!=drag_from and stations.has(target) and _can_connect_provinces(drag_from,target) and not _exists(drag_from,target):
-  var cost=_road_cost_keys(drag_from,target)
-  if cost<=money:
-   money-=cost
-   roads.append({"a":drag_from,"b":target})
-   _create_route(drag_from,target)
-   _mark_save_dirty()
+ if target!="" and target!=drag_from and stations.has(target):
+  var ordered_keys=_stations_crossed_by_line(drag_from,target)
+  if ordered_keys.size()>=2:
+   var valid=true
+   var total_cost=0
+   for segment_i in range(ordered_keys.size()-1):
+    var segment_a=str(ordered_keys[segment_i])
+    var segment_b=str(ordered_keys[segment_i+1])
+    if not _can_connect_provinces(segment_a,segment_b):
+     valid=false
+     break
+    if not _exists(segment_a,segment_b):
+     total_cost+=_road_cost_keys(segment_a,segment_b)
+   if valid and total_cost<=money:
+    for segment_i in range(ordered_keys.size()-1):
+     var segment_a=str(ordered_keys[segment_i])
+     var segment_b=str(ordered_keys[segment_i+1])
+     if not _exists(segment_a,segment_b):
+      roads.append({"a":segment_a,"b":segment_b})
+    money-=total_cost
+    _create_route(drag_from,target)
+    _mark_save_dirty()
  drag_active=false
  drag_from=""
  drag_target_key=""
@@ -1863,6 +1878,37 @@ func _nearest(pos,radius):
    best=existing_key if existing_key!="" else _key(ci,0)
  return best
 func _pos_key(k):var a=k.split(":");return _city_point(int(a[0]),int(a[1]))
+func _point_segment_distance(point:Vector2,a:Vector2,b:Vector2)->float:
+ var segment=b-a
+ var length_squared=segment.length_squared()
+ if length_squared<=0.000001:
+  return point.distance_to(a)
+ var t=clampf((point-a).dot(segment)/length_squared,0.0,1.0)
+ return point.distance_to(a+segment*t)
+
+func _stations_crossed_by_line(from_key:String,to_key:String)->Array:
+ var start=_pos_key(from_key)
+ var finish=_pos_key(to_key)
+ var candidates=[]
+ var tolerance=1.0*scale_factor*map_zoom
+ for ci in range(city_defs.size()):
+  var station_key=_city_station_key(ci)
+  if station_key=="" or station_key==from_key or station_key==to_key:
+   continue
+  var point=_city_point(ci,0)
+  var distance=_point_segment_distance(point,start,finish)
+  if distance<=tolerance:
+   var direction=finish-start
+   var progress=(point-start).dot(direction)/max(0.000001,direction.length_squared())
+   if progress>0.0 and progress<1.0:
+    candidates.append({"key":station_key,"progress":progress})
+ candidates.sort_custom(func(a,b): return float(a.progress)<float(b.progress))
+ var ordered=[from_key]
+ for candidate in candidates:
+  ordered.append(str(candidate.key))
+ ordered.append(to_key)
+ return ordered
+
 func _road_cost(a,b):return max(250,int(a.distance_to(b)/scale_factor*1.4))
 func _can_connect_provinces(from_key:String,to_key:String)->bool:
  var from_province=str(city_defs[int(from_key.split(":")[0])].province)
