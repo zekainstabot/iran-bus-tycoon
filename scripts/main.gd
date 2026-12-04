@@ -708,7 +708,7 @@ func _draw_city_info_panel(s:Vector2):
   return
  var city=city_defs[selected_city_info]
  var panel_w=132.0*scale_factor
- var panel_h=55.0*scale_factor
+ var panel_h=43.0*scale_factor
  var station_pos=_city_point(selected_city_info,0)
  var panel_x=clampf(station_pos.x+20.0*scale_factor,8.0*scale_factor,s.x-panel_w-8.0*scale_factor)
  var panel_y=clampf(station_pos.y-panel_h-18.0*scale_factor,s.y*0.23,s.y*0.82-panel_h)
@@ -848,22 +848,33 @@ func _city_station_key(ci):
    return k
  return ""
 
-func _station_bus_count(station_key:String)->int:
+func _route_bus_count(route_index:int)->int:
 	var count=0
-	for ri in range(routes.size()):
-		var route:Dictionary=routes[ri]
-		if str(route.get("from",""))!=station_key and str(route.get("to",""))!=station_key:
-			continue
-		for bus in buses:
-			if int(bus.get("route",-1))==ri:
-				count+=1
+	for bus in buses:
+		if int(bus.get("route",-1))==route_index:
+			count+=1
 	return count
 
-func _route_has_station_capacity(route:Dictionary)->bool:
-	return _station_bus_count(str(route.get("from","")))<5 and _station_bus_count(str(route.get("to","")))<5
+func _route_has_capacity(route_index:int)->bool:
+	return route_index>=0 and route_index<routes.size() and _route_bus_count(route_index)<5
 
-func _has_capacity_for_new_route(start_key:String,end_key:String)->bool:
-	return _station_bus_count(start_key)<5 and _station_bus_count(end_key)<5
+func _has_any_route_capacity()->bool:
+	for ri in range(routes.size()):
+		if _route_has_capacity(ri):
+			return true
+	return false
+
+func _enforce_route_bus_limits():
+	var counts=[]
+	for ri in range(routes.size()):
+		counts.append(0)
+	for bus in buses:
+		var ri=int(bus.get("route",-1))
+		if ri>=0 and ri<counts.size():
+			if counts[ri]>=5:
+				bus.route=-1
+			else:
+				counts[ri]+=1
 
 func _find_path(start_key:String,end_key:String):
  var queue=[start_key]
@@ -893,8 +904,6 @@ func _find_path(start_key:String,end_key:String):
  return path
 
 func _create_route(start_key:String,end_key:String):
- if not _has_capacity_for_new_route(start_key,end_key):
-  return false
  var path=_find_path(start_key,end_key)
  if path.size()<2:
   return false
@@ -987,7 +996,7 @@ func _assign_idle_buses():
     target_route=ri
   var eligible_routes=[]
   for ri in range(routes.size()):
-   if _route_has_station_capacity(routes[ri]):
+   if _route_has_capacity(ri):
     eligible_routes.append(ri)
   if eligible_routes.is_empty():
    continue
@@ -1506,12 +1515,9 @@ func _draw_route_panel(s):
   var route=routes[i]
   var from_index=int(str(route.from).split(":")[0])
   var to_index=int(str(route.to).split(":")[0])
-  var bus_count=0
-  for bus in buses:
-   if int(bus.get("route",-1))==i:
-    bus_count+=1
+  var bus_count=_route_bus_count(i)
   var status="متوقف" if bool(route.get("paused",false)) else "فعال"
-  var line="%s ↔ %s • %d اتوبوس • %d منتظر • %d سوار • %d جابه‌جا • %d سفر • میانگین %s/سفر • %s"%[city_defs[from_index].n,city_defs[to_index].n,bus_count,_route_waiting_total(route),_route_onboard_total(i),_route_delivered(route),_route_trips(route),_money(_route_average_revenue(route)),status]
+  var line="%s ↔ %s • %d/5 اتوبوس • %d منتظر • %d سوار • %d جابه‌جا • %d سفر • میانگین %s/سفر • %s"%[city_defs[from_index].n,city_defs[to_index].n,bus_count,_route_waiting_total(route),_route_onboard_total(i),_route_delivered(route),_route_trips(route),_money(_route_average_revenue(route)),status]
   var tint=Color("#c8e3dc") if i==selected_route else Color("#edf3f7")
   draw_rect(route_row_rects[i],tint,true,5*scale_factor)
   draw_string(ui_font,Vector2(route_row_rects[i].position.x+4,route_row_rects[i].position.y+route_row_rects[i].size.y*.82),line,HORIZONTAL_ALIGNMENT_LEFT,route_row_rects[i].size.x-8,10*scale_factor,Color("#365b75"))
@@ -1526,14 +1532,14 @@ func _draw_route_panel(s):
 func _draw_bus_button(s):
  if upgrade_mode or route_mode or fleet_mode or missions_mode:
   return
- var ready_to_buy=not routes.is_empty()
+ var ready_to_buy=_has_any_route_capacity()
  var col=Color("#237d70") if ready_to_buy and money>=bus_cost else Color("#526b78")
  draw_rect(bus_button_rect,col,true,12*scale_factor)
  var label="خرید اتوبوس  •  %s تومان"%_money(bus_cost) if buses.is_empty() else "خرید اتوبوس دیگر  •  %s تومان"%_money(bus_cost)
  if not ready_to_buy:label="ابتدا از تب خطوط، یک خط بساز"
  draw_string(ui_font,bus_button_rect.position+Vector2(14, bus_button_rect.size.y*.64),label,HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-28,19*scale_factor,TEXT)
 func _buy_bus():
- if routes.is_empty() or money<bus_cost:
+ if not _has_any_route_capacity() or money<bus_cost:
   return
  money-=bus_cost
  buses.append({"route":-1,"segment":0,"t":0.0,"reverse":false,"level":1,"speed_level":0,"capacity_level":0,"income_level":0,"trips":0,"wait_timer":0.0,"dispatch_delay":0.0})
