@@ -1049,14 +1049,8 @@ func _handle_bus_stop(bus:Dictionary,route:Dictionary,stop_index:int,forward:boo
    station_passengers[origin_key]=origin_station_data
    city_stats[origin_city].total_served=int(city_stats[origin_city].get("total_served",0))+count
    var distance_km=_route_distance_km(path,int(passenger_group.get("board_index",stop_index)),stop_index)
-   var fare_multiplier=1.0+distance_km/250.0
-   fare_multiplier*=1.0+max(0,int(bus.get("level",1))-1)*0.12+int(bus.get("income_level",0))*0.12
-   fare_multiplier*=1.0+max(0,int(city_stats[origin_city].get("level",1))-1)*0.05
-   var fare=int(round(count*bus_fare_income*fare_multiplier))
-   money+=fare
-   route["revenue"]=int(route.get("revenue",0))+fare
+   # Fare was credited to the cash balance at boarding, not again at arrival.
    route["passengers_delivered"]=int(route.get("passengers_delivered",0))+count
-   bus["revenue"]=int(bus.get("revenue",0))+fare
    bus["passengers_delivered"]=int(bus.get("passengers_delivered",0))+count
    _add_experience(count*(2+int(distance_km/200.0)))
    onboard_count-=count
@@ -1075,7 +1069,18 @@ func _handle_bus_stop(bus:Dictionary,route:Dictionary,stop_index:int,forward:boo
     waiting[destination_key]=available-boarded
     station_data.waiting=waiting
     station_passengers[stop_key]=station_data
-    remaining.append({"destination":destination_key,"origin":stop_key,"origin_city":int(stop_key.split(":")[0]),"board_index":stop_index,"count":boarded})
+    var origin_city=int(stop_key.split(":")[0])
+    var destination_index=path.find(destination_key)
+    var distance_km=_route_distance_km(path,stop_index,destination_index)
+    var fare_multiplier=1.0+distance_km/250.0
+    fare_multiplier*=1.0+max(0,int(bus.get("level",1))-1)*0.12+int(bus.get("income_level",0))*0.12
+    fare_multiplier*=1.0+max(0,int(city_stats[origin_city].get("level",1))-1)*0.05
+    var fare=int(round(boarded*bus_fare_income*fare_multiplier))
+    # Charge and credit the fare immediately when passengers board.
+    money+=fare
+    route["revenue"]=int(route.get("revenue",0))+fare
+    bus["revenue"]=int(bus.get("revenue",0))+fare
+    remaining.append({"destination":destination_key,"origin":stop_key,"origin_city":origin_city,"board_index":stop_index,"count":boarded,"fare_paid":fare})
     onboard_count+=boarded
   next_index+=direction_step
  bus.onboard=remaining
