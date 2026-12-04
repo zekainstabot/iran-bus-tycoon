@@ -244,9 +244,7 @@ func _draw_provinces():
     polygon.remove_at(polygon.size()-1)
    if polygon.size()<3:
     continue
-   var triangles=Geometry2D.triangulate_polygon(polygon)
-   if triangles.size()>=3:
-    draw_colored_polygon(polygon,Color("#98bd9b"),triangles)
+   draw_colored_polygon(polygon,Color("#98bd9b"))
    var outline=polygon.duplicate()
    outline.append(outline[0])
    draw_polyline(outline,Color("#786d78"),1.5*scale_factor,true)
