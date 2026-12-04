@@ -72,6 +72,9 @@ var city_station_offsets:Array=[]
 var station_passengers={}
 var station_levels={}
 var selected_station_key=""
+var selected_city_info=-1
+var city_info_rect=Rect2()
+var city_info_close_rect=Rect2()
 var passenger_clock=0.0
 var passenger_spawn_interval=5.0
 var save_timer=0.0
@@ -446,6 +449,7 @@ func _draw():
   _draw_roads()
   _draw_city_nodes()
   _draw_buses()
+ _draw_city_info_panel(s)
  if route_mode and route_first!="":
   draw_circle(_pos_key(route_first),24*scale_factor,Color(1.0,0.82,0.25,0.24))
   draw_arc(_pos_key(route_first),25*scale_factor,0,TAU,32,Color("#d18b32"),3*scale_factor,true)
@@ -688,8 +692,25 @@ func _draw_city_nodes():
    draw_circle(p,15*station_scale,Color("#fffdf2"))
    draw_arc(p,18*station_scale,0,TAU,28,Color("#e4a43c"),3*station_scale,true)
    _draw_station_icon(p,false)
-  var label_point=_city_point(ci,0)
-  draw_string(ui_font,label_point+Vector2(18,-22)*station_scale,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*station_scale,Color("#285a58"))
+  # City names are shown in the station info panel after the station is tapped.
+
+func _draw_city_info_panel(s:Vector2):
+ city_info_rect=Rect2()
+ city_info_close_rect=Rect2()
+ if selected_city_info<0 or selected_city_info>=city_defs.size():
+  return
+ var city=city_defs[selected_city_info]
+ var panel_w=s.x*0.78
+ var panel_h=54.0*scale_factor
+ var panel_x=(s.x-panel_w)*0.5
+ var panel_y=s.y*0.235
+ city_info_rect=Rect2(panel_x,panel_y,panel_w,panel_h)
+ city_info_close_rect=Rect2(panel_x+panel_w-34.0*scale_factor,panel_y+5.0*scale_factor,27.0*scale_factor,27.0*scale_factor)
+ draw_rect(city_info_rect,Color("#f4f7f2"),true,10.0*scale_factor)
+ draw_rect(city_info_rect,Color("#587e83"),false,1.5*scale_factor)
+ draw_string(ui_font,Vector2(panel_x+12.0*scale_factor,panel_y+22.0*scale_factor),str(city.n),HORIZONTAL_ALIGNMENT_CENTER,panel_w-52.0*scale_factor,20.0*scale_factor,Color("#285a58"))
+ draw_string(ui_font,Vector2(panel_x+12.0*scale_factor,panel_y+42.0*scale_factor),str(city.province),HORIZONTAL_ALIGNMENT_CENTER,panel_w-52.0*scale_factor,12.0*scale_factor,Color("#647b83"))
+ draw_string(ui_font,city_info_close_rect.position+Vector2(8.0*scale_factor,19.0*scale_factor),"×",HORIZONTAL_ALIGNMENT_CENTER,12.0*scale_factor,18.0*scale_factor,Color("#a34f45"))
 
 func _province_unlock_index(province_name:String)->int:
  return PROVINCE_UNLOCK_ORDER.find(province_name)
@@ -1557,6 +1578,11 @@ func _update_pinch():
  pinch_distance=distance
  queue_redraw()
 func _start(pos):
+ if city_info_rect.has_point(pos):
+  if city_info_close_rect.has_point(pos):
+   selected_city_info=-1
+   queue_redraw()
+  return
  if offline_income_popup<=0 and mission_tab_rect.has_point(pos):
   missions_mode=not missions_mode
   route_mode=false
@@ -1707,6 +1733,7 @@ func _start(pos):
   queue_redraw()
   return
  var hit=_nearest(pos,27*scale_factor);if hit=="":
+  selected_city_info=-1
   if map_panel_contains(pos):map_pan_active=true;map_pan_start=pos;map_pan_origin=map_pan
   return
  var hit_city=int(hit.split(":")[0])
@@ -1760,6 +1787,10 @@ func _end(pos):
   return
  if not drag_active:return
  var target=_nearest(pos,34*scale_factor)
+ if target==drag_from and stations.has(drag_from):
+  selected_city_info=int(drag_from.split(":")[0])
+ elif target!="" and target!=drag_from:
+  selected_city_info=-1
  if target!="" and target!=drag_from and stations.has(target) and _can_connect_provinces(drag_from,target) and not _exists(drag_from,target):
   var cost=_road_cost_keys(drag_from,target)
   if cost<=money:
