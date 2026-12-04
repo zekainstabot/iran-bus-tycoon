@@ -700,17 +700,18 @@ func _draw_city_info_panel(s:Vector2):
  if selected_city_info<0 or selected_city_info>=city_defs.size():
   return
  var city=city_defs[selected_city_info]
- var panel_w=s.x*0.78
- var panel_h=54.0*scale_factor
- var panel_x=(s.x-panel_w)*0.5
- var panel_y=s.y*0.235
+ var panel_w=132.0*scale_factor
+ var panel_h=43.0*scale_factor
+ var station_pos=_city_point(selected_city_info,0)
+ var panel_x=clampf(station_pos.x+20.0*scale_factor,8.0*scale_factor,s.x-panel_w-8.0*scale_factor)
+ var panel_y=clampf(station_pos.y-panel_h-18.0*scale_factor,s.y*0.23,s.y*0.82-panel_h)
  city_info_rect=Rect2(panel_x,panel_y,panel_w,panel_h)
- city_info_close_rect=Rect2(panel_x+panel_w-34.0*scale_factor,panel_y+5.0*scale_factor,27.0*scale_factor,27.0*scale_factor)
- draw_rect(city_info_rect,Color("#f4f7f2"),true,10.0*scale_factor)
- draw_rect(city_info_rect,Color("#587e83"),false,1.5*scale_factor)
- draw_string(ui_font,Vector2(panel_x+12.0*scale_factor,panel_y+22.0*scale_factor),str(city.n),HORIZONTAL_ALIGNMENT_CENTER,panel_w-52.0*scale_factor,20.0*scale_factor,Color("#285a58"))
- draw_string(ui_font,Vector2(panel_x+12.0*scale_factor,panel_y+42.0*scale_factor),str(city.province),HORIZONTAL_ALIGNMENT_CENTER,panel_w-52.0*scale_factor,12.0*scale_factor,Color("#647b83"))
- draw_string(ui_font,city_info_close_rect.position+Vector2(8.0*scale_factor,19.0*scale_factor),"×",HORIZONTAL_ALIGNMENT_CENTER,12.0*scale_factor,18.0*scale_factor,Color("#a34f45"))
+ city_info_close_rect=Rect2(panel_x+panel_w-22.0*scale_factor,panel_y+3.0*scale_factor,18.0*scale_factor,18.0*scale_factor)
+ draw_rect(city_info_rect,Color("#f4f7f2"),true,8.0*scale_factor)
+ draw_rect(city_info_rect,Color("#587e83"),false,1.3*scale_factor)
+ draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+20.0*scale_factor),str(city.n),HORIZONTAL_ALIGNMENT_CENTER,panel_w-28.0*scale_factor,16.0*scale_factor,Color("#285a58"))
+ draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+35.0*scale_factor),str(city.province),HORIZONTAL_ALIGNMENT_CENTER,panel_w-10.0*scale_factor,10.0*scale_factor,Color("#647b83"))
+ draw_string(ui_font,city_info_close_rect.position+Vector2(4.0*scale_factor,13.0*scale_factor),"×",HORIZONTAL_ALIGNMENT_CENTER,10.0*scale_factor,12.0*scale_factor,Color("#a34f45"))
 
 func _province_unlock_index(province_name:String)->int:
  return PROVINCE_UNLOCK_ORDER.find(province_name)
