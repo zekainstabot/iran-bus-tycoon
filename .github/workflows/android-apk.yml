@@ -1,15 +1,23 @@
 name: Android APK
 
+# A push to the release branch builds and signs the installable Android APK.
 on:
   push:
-    branches: [main]
+    branches: [main, fix/playable-tabriz-and-bus-purchase, release/myket-preparation]
+  pull_request:
+    branches: [main, fix/playable-tabriz-and-bus-purchase]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   build-android:
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.3
@@ -35,10 +43,80 @@ jobs:
           godot --version
           mkdir -p build
 
+      - name: Prepare uploaded single-piece Iran provinces map image
+        run: |
+          set -eu
+          mkdir -p assets
+          if [ -f assets/IranProvinces.png ] && [ ! -f assets/iran_provinces.png ]; then
+            cp assets/IranProvinces.png assets/iran_provinces.png
+          fi
+          if [ ! -s assets/iran_provinces.png ]; then
+            echo "Map image is not in this checkout; retrieving the uploaded release-branch asset."
+            if command -v curl >/dev/null 2>&1; then
+              curl -fL --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/zekainstabot/iran-bus-tycoon/release/myket-preparation/assets/IranProvinces.png" -o assets/iran_provinces.png
+            elif command -v wget >/dev/null 2>&1; then
+              wget -O assets/iran_provinces.png "https://raw.githubusercontent.com/zekainstabot/iran-bus-tycoon/release/myket-preparation/assets/IranProvinces.png"
+            else
+              echo "::error::Neither curl nor wget is available to retrieve the uploaded map image."
+              exit 1
+            fi
+          fi
+          test -s assets/iran_provinces.png
+          PNG_SIGNATURE="$(od -An -tx1 -N8 assets/iran_provinces.png | tr -d ' \n')"
+          test "$PNG_SIGNATURE" = "89504e470d0a1a0a" || (echo "::error::Uploaded map is not a valid PNG."; exit 1)
+          echo "Verified uploaded Iran map: $(wc -c < assets/iran_provinces.png) bytes"
+
       - name: Import project
         run: godot --headless --editor --path . --quit
 
+      - name: Test save and load persistence
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/fix/playable-tabriz-and-bus-purchase' || github.ref == 'refs/heads/release/myket-preparation'
+        timeout-minutes: 6
+        run: timeout --signal=TERM --kill-after=15s 5m godot --headless --path . --script res://tests/test_save_load.gd
+
+      - name: Validate province map geometry
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/release/myket-preparation'
+        timeout-minutes: 3
+        run: timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_map_geometry.gd
+
+      - name: Smoke test game startup
+        if: github.event_name == 'pull_request'
+        run: godot --headless --path . --quit-after 2
+
+      - name: Export unsigned debug APK for manifest audit
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/IranBusTycoon-audit.apk
+          test -s build/IranBusTycoon-audit.apk
+
+      - name: Audit packaged Android permissions
+        if: github.event_name == 'pull_request'
+        run: |
+          AAPT="$(find /opt /usr -type f -name aapt -perm -111 2>/dev/null | head -n 1)"
+          if [ -z "$AAPT" ]; then
+            echo "::error::Android aapt tool not found; packaged manifest could not be audited."
+            exit 1
+          fi
+          "$AAPT" dump permissions build/IranBusTycoon-audit.apk | tee build/android-permissions.txt
+          if grep -E 'uses-permission.*(READ_SMS|RECEIVE_SMS|SEND_SMS|READ_CONTACTS|WRITE_CONTACTS|RECORD_AUDIO|CAMERA|ACCESS_FINE_LOCATION|ACCESS_BACKGROUND_LOCATION|READ_CALL_LOG|WRITE_CALL_LOG|QUERY_ALL_PACKAGES)' build/android-permissions.txt; then
+            echo "::error::Unexpected sensitive Android permission found. Review before release."
+            exit 1
+          fi
+
+      - name: Upload unsigned audit APK and permission report
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: IranBusTycoon-Android-Manifest-Audit
+          path: |
+            build/IranBusTycoon-audit.apk
+            build/android-permissions.txt
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Configure shared Android release signing key (required)
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -50,24 +128,42 @@ jobs:
           test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Shared release key alias is missing."; exit 1)
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/zeka-release.keystore
           test -s /tmp/zeka-release.keystore
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          p = Path("export_presets.cfg")
-          s = p.read_text()
-          s += '\nkeystore/release="/tmp/zeka-release.keystore"\n'
-          s += 'keystore/release_user="' + os.environ["ANDROID_KEY_ALIAS"].replace('"', '') + '"\n'
-          s += 'keystore/release_password="' + os.environ["ANDROID_KEYSTORE_PASSWORD"].replace('"', '') + '"\n'
-          p.write_text(s)
-          PY
+          escape_godot_value() {
+            printf '%s' "$1" | sed 's/[\\"]/\\\\&/g'
+          }
+          KEY_ALIAS_ESCAPED="$(escape_godot_value "$ANDROID_KEY_ALIAS")"
+          KEY_PASSWORD_ESCAPED="$(escape_godot_value "$ANDROID_KEYSTORE_PASSWORD")"
+          {
+            printf '\nkeystore/release="/tmp/zeka-release.keystore"\n'
+            printf 'keystore/release_user="%s"\n' "$KEY_ALIAS_ESCAPED"
+            printf 'keystore/release_password="%s"\n' "$KEY_PASSWORD_ESCAPED"
+          } >> export_presets.cfg
 
       - name: Export signed Android APK
+        if: github.event_name != 'pull_request'
         run: godot --headless --path . --export-release "Android" build/IranBusTycoon.apk
 
+      - name: Verify APK signature and package metadata
+        if: github.event_name != 'pull_request'
+        run: |
+          set -eu
+          AAPT="$(find /opt /usr -type f -name aapt -perm -111 2>/dev/null | head -n 1)"
+          APKSIGNER="$(find /opt /usr -type f -name apksigner -perm -111 2>/dev/null | head -n 1)"
+          test -n "$AAPT" || (echo "::error::Android aapt tool not found."; exit 1)
+          test -n "$APKSIGNER" || (echo "::error::Android apksigner tool not found."; exit 1)
+          test -s build/IranBusTycoon.apk
+          "$APKSIGNER" verify --verbose --print-certs build/IranBusTycoon.apk | tee build/apk-signature-report.txt
+          "$AAPT" dump badging build/IranBusTycoon.apk | tee build/apk-badging.txt
+          grep -F "package: name='com.zekamedia.iranbustycoon'" build/apk-badging.txt
+          grep -F "versionCode='1'" build/apk-badging.txt
+          grep -F "versionName='0.1.0'" build/apk-badging.txt
+
       - name: Check APK
+        if: github.event_name != 'pull_request'
         run: test -s build/IranBusTycoon.apk
 
       - name: Upload signed installable APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: IranBusTycoon-Android-Release-APK
