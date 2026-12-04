@@ -1942,6 +1942,35 @@ func _start(pos):
   selected_city=-1
   queue_redraw()
   return
+ # Navigation tabs must be handled before mode-specific early returns.
+ # Otherwise the missions panel swallowed taps on Lines, Upgrades and Fleet.
+ if offline_income_popup<=0 and route_tab_rect.has_point(pos):
+  route_mode=not route_mode
+  route_first=""
+  upgrade_mode=false
+  fleet_mode=false
+  missions_mode=false
+  selected_city=-1
+  queue_redraw()
+  return
+ if offline_income_popup<=0 and upgrade_tab_rect.has_point(pos):
+  upgrade_mode=not upgrade_mode
+  route_mode=false
+  route_first=""
+  fleet_mode=false
+  missions_mode=false
+  selected_city=-1
+  queue_redraw()
+  return
+ if offline_income_popup<=0 and fleet_tab_rect.has_point(pos):
+  fleet_mode=not fleet_mode
+  route_mode=false
+  route_first=""
+  upgrade_mode=false
+  missions_mode=false
+  selected_bus=clampi(selected_bus,0,max(0,buses.size()-1))
+  queue_redraw()
+  return
  if missions_mode:
   for mission_i in range(min(mission_claim_rects.size(),mission_claim_ids.size())):
    if mission_claim_rects[mission_i].has_point(pos):
