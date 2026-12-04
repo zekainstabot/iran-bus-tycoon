@@ -68,6 +68,7 @@ var fleet_drag_pos=Vector2.ZERO
 var fleet_tab_rect=Rect2()
 var selected_city=-1
 var city_stats=[]
+var city_station_offsets:Array=[]
 var station_passengers={}
 var station_levels={}
 var selected_station_key=""
@@ -373,6 +374,7 @@ func _update_layout():
  route_pause_rect=Rect2(s.x*.07,s.y*.795,s.x*.38,s.y*.038)
  route_headway_minus_rect=Rect2(s.x*.52,s.y*.795,s.x*.15,s.y*.038)
  route_headway_plus_rect=Rect2(s.x*.73,s.y*.795,s.x*.20,s.y*.038)
+ _rebuild_city_station_offsets()
 func _map_xy(lon,lat):
  var x_norm=(lon-bounds.position.x)/bounds.size.x
  var min_y=_mercator_y(bounds.position.y)
@@ -380,10 +382,53 @@ func _map_xy(lon,lat):
  var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
  var base=map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
  return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
+func _rebuild_city_station_offsets():
+ # Spread only nearby station markers; keep each city close to its real location.
+ city_station_offsets.clear()
+ var base_points:Array=[]
+ for city in city_defs:
+  var lon=float(city.p.x)
+  var lat=float(city.p.y)
+  var x_norm=(lon-bounds.position.x)/bounds.size.x
+  var min_y=_mercator_y(bounds.position.y)
+  var max_y=_mercator_y(bounds.position.y+bounds.size.y)
+  var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
+  base_points.append(map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y))
+ for i in range(base_points.size()):
+  city_station_offsets.append(Vector2.ZERO)
+ var minimum_gap=30.0*scale_factor
+ var max_shift=44.0*scale_factor
+ # A few deterministic relaxation passes create a readable gap without moving
+ # stations far from their actual cities. Offsets are map-local and zoom together.
+ for iteration in range(90):
+  var moved=false
+  for i in range(base_points.size()):
+   for j in range(i+1,base_points.size()):
+    var delta=(base_points[i]+city_station_offsets[i])-(base_points[j]+city_station_offsets[j])
+    var distance=delta.length()
+    if distance>=minimum_gap:
+     continue
+    var direction=Vector2.RIGHT
+    if distance>0.001:
+     direction=delta/distance
+    else:
+     var angle=float((i*37+j*19)%360)*PI/180.0
+     direction=Vector2(cos(angle),sin(angle))
+    var push=(minimum_gap-distance)*0.52
+    city_station_offsets[i]+=direction*push
+    city_station_offsets[j]-=direction*push
+    moved=true
+  for i in range(city_station_offsets.size()):
+   if city_station_offsets[i].length()>max_shift:
+    city_station_offsets[i]=city_station_offsets[i].normalized()*max_shift
+  if not moved:
+   break
+
 func _city_point(ci,si=0):
- # Every city's single station is anchored to its geographic map coordinate.
+ # The station can shift slightly from the city center to avoid overlapping nearby markers.
  var c=city_defs[ci]
- return _map_xy(c.p.x,c.p.y)
+ var offset=city_station_offsets[ci] if ci<city_station_offsets.size() else Vector2.ZERO
+ return _map_xy(c.p.x,c.p.y)+offset*map_zoom
 func _key(ci,si):return "%d:%d" % [ci, si]
 func _draw():
  var s=get_viewport_rect().size
