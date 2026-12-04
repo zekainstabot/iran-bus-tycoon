@@ -1847,7 +1847,7 @@ func _end(pos):
    for segment_i in range(ordered_keys.size()-1):
     var segment_a=str(ordered_keys[segment_i])
     var segment_b=str(ordered_keys[segment_i+1])
-    if not _can_connect_provinces(segment_a,segment_b):
+    if not _can_connect_provinces(segment_a,segment_b) or _line_crosses_locked_province(_pos_key(segment_a),_pos_key(segment_b)):
      valid=false
      break
     if not _exists(segment_a,segment_b):
@@ -1916,6 +1916,19 @@ func _stations_crossed_by_line(from_key:String,to_key:String)->Array:
  return ordered
 
 func _road_cost(a,b):return max(250,int(a.distance_to(b)/scale_factor*1.4))
+
+func _line_crosses_locked_province(a:Vector2,b:Vector2)->bool:
+ var distance=a.distance_to(b)
+ if distance<=0.001:
+  return false
+ # Sample densely enough that even narrow locked-province shapes cannot be skipped.
+ var steps=max(2,int(ceil(distance/(2.0*scale_factor*map_zoom))))
+ for sample_i in range(1,steps):
+  var t=float(sample_i)/float(steps)
+  if _province_at(a.lerp(b,t))!="":
+   return true
+ return false
+
 func _can_connect_provinces(from_key:String,to_key:String)->bool:
  var from_province=str(city_defs[int(from_key.split(":")[0])].province)
  var to_province=str(city_defs[int(to_key.split(":")[0])].province)
