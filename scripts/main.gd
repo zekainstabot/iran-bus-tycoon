@@ -52,6 +52,7 @@ var missions_mode=false
 var mission_claimed={}
 var mission_claim_rects=[]
 var mission_claim_ids=[]
+var map_tab_rect=Rect2()
 var mission_tab_rect=Rect2()
 var unlocked_provinces:Array=["آذربایجان شرقی"]
 var selected_locked_province=""
@@ -357,6 +358,7 @@ func _update_layout():
  province_draw_cache.clear()
  bus_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
  upgrade_button_rect=Rect2(s.x*.56,s.y*.785,s.x*.38,s.y*.065)
+ map_tab_rect=Rect2(s.x*.035,s.y*.898,s.x*.18,s.y*.058)
  upgrade_tab_rect=Rect2(s.x*.415,s.y*.898,s.x*.18,s.y*.058)
  route_tab_rect=Rect2(s.x*.225,s.y*.898,s.x*.18,s.y*.058)
  fleet_tab_rect=Rect2(s.x*.605,s.y*.898,s.x*.18,s.y*.058)
@@ -1642,21 +1644,19 @@ func _footer(s):
  draw_rect(Rect2(footer_rect.position+Vector2(0,3)*scale_factor,footer_rect.size),Color("#6f8796",0.18),true,12*scale_factor)
  draw_rect(footer_rect,Color("#e5edf3"),true,12*scale_factor)
  draw_rect(footer_rect,Color("#c1d1dc"),false,1.2*scale_factor)
- var labels=["نقشه","خطوط","ارتقا","ناوگان","مأموریت"]
+ var labels=["نقشه","خطوط","ارتقا","اتوبوس‌ها","ماموریت‌ها"]
+ var hints=["استان و ایستگاه","ساخت و مدیریت مسیر","خرید و تقویت","مدیریت اتوبوس‌ها","هدف و دریافت پاداش"]
  for i in range(labels.size()):
-  var w=s.x*.18;var x=s.x*.035+i*s.x*.19
-  var tint=Color("#f4f7f9")
-  if i==3 and fleet_mode:
-   tint=Color("#c5e1dc")
-  if i==1 and route_mode:
-   tint=Color("#c5e1dc")
-  if i==2 and upgrade_mode:
-   tint=Color("#c5e1dc")
+  var w=s.x*.18
+  var x=s.x*.035+i*s.x*.19
   var tab_rect=Rect2(x,y+s.y*.008,w,s.y*.058)
+  var active=(i==0 and not route_mode and not upgrade_mode and not fleet_mode and not missions_mode) or (i==1 and route_mode) or (i==2 and upgrade_mode) or (i==3 and fleet_mode) or (i==4 and missions_mode)
+  var tint=Color("#c5e1dc") if active else Color("#f4f7f9")
   draw_rect(Rect2(tab_rect.position+Vector2(0,2)*scale_factor,tab_rect.size),Color("#8094a0",0.12),true,8*scale_factor)
   draw_rect(tab_rect,tint,true,8*scale_factor)
-  draw_rect(tab_rect,Color("#c7d4dc"),false,1.0*scale_factor)
-  draw_string(ui_font,Vector2(x+4,y+s.y*.045),labels[i],HORIZONTAL_ALIGNMENT_CENTER,w-8,16*scale_factor,Color("#456783"))
+  draw_rect(tab_rect,Color("#9aafbb") if active else Color("#c7d4dc"),false,1.2*scale_factor)
+  draw_string(ui_font,Vector2(x+3,y+s.y*.032),labels[i],HORIZONTAL_ALIGNMENT_CENTER,w-6,15*scale_factor,Color("#294d63"))
+  draw_string(ui_font,Vector2(x+3,y+s.y*.052),hints[i],HORIZONTAL_ALIGNMENT_CENTER,w-6,9*scale_factor,Color("#647b88"))
 func _input(e):
  if e is InputEventScreenTouch:
   if e.pressed:
@@ -1723,6 +1723,16 @@ func _start(pos):
   if city_info_close_rect.has_point(pos):
    selected_city_info=-1
    queue_redraw()
+  return
+ if offline_income_popup<=0 and map_tab_rect.has_point(pos):
+  route_mode=false
+  route_first=""
+  upgrade_mode=false
+  fleet_mode=false
+  missions_mode=false
+  selected_city=-1
+  selected_station_key=""
+  queue_redraw()
   return
  if offline_income_popup<=0 and mission_tab_rect.has_point(pos):
   missions_mode=not missions_mode
