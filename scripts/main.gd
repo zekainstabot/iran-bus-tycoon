@@ -481,7 +481,7 @@ func _draw():
   draw_line(a,target_pos,col,7*scale_factor,true)
   draw_circle(target_pos,9*scale_factor,col)
   var cross_province=drag_target_key!="" and city_defs[int(drag_from.split(":")[0])].province!=city_defs[int(drag_target_key.split(":")[0])].province
-  var label=("%s تومان  •  بین‌استانی"%_money(cost)) if cross_province else ("%s تومان"%_money(cost))
+  var label=("%s ریال  •  بین‌استانی"%_money(cost)) if cross_province else ("%s ریال"%_money(cost))
   if drag_target_key!="" and not _can_connect_provinces(drag_from,drag_target_key):label="این دو استان همسایه نیستند"
   elif cost>money:label="پول کافی نیست  •  "+label
   draw_string(ui_font,target_pos+Vector2(12,-18)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,col)
@@ -492,7 +492,7 @@ func _draw_offline_income_popup(s):
  draw_rect(panel,Color("#f4f1e8"),true,18*scale_factor)
  draw_string(ui_font,Vector2(panel.position.x+20,panel.position.y+48),"خوش برگشتی!",HORIZONTAL_ALIGNMENT_CENTER,panel.size.x-40,25*scale_factor,Color("#28495b"))
  draw_string(ui_font,Vector2(panel.position.x+20,panel.position.y+91),"در مدت نبودنت ناوگانت درآمد کسب کرده است",HORIZONTAL_ALIGNMENT_CENTER,panel.size.x-40,15*scale_factor,Color("#536b77"))
- draw_string(ui_font,Vector2(panel.position.x+20,panel.position.y+137),"+ "+_money(offline_income_popup)+" تومان",HORIZONTAL_ALIGNMENT_CENTER,panel.size.x-40,23*scale_factor,Color("#238267"))
+ draw_string(ui_font,Vector2(panel.position.x+20,panel.position.y+137),"+ "+_money(offline_income_popup)+" ریال",HORIZONTAL_ALIGNMENT_CENTER,panel.size.x-40,23*scale_factor,Color("#238267"))
  offline_income_dismiss_rect=Rect2(panel.position.x+panel.size.x*.25,panel.position.y+panel.size.y-48*scale_factor,panel.size.x*.5,34*scale_factor)
  draw_rect(offline_income_dismiss_rect,Color("#287d70"),true,9*scale_factor)
  draw_string(ui_font,offline_income_dismiss_rect.position+Vector2(0,23*scale_factor),"ادامه بازی",HORIZONTAL_ALIGNMENT_CENTER,offline_income_dismiss_rect.size.x,15*scale_factor,TEXT)
@@ -504,7 +504,7 @@ func _header(s):
  var left=s.x*.025
  var total=s.x*.95
  var widths=[.27,.20,.20,.25]
- var labels=["$ "+_money(money),"◆ "+str(gems),"▣ "+str(buses.size()),"KEY "+str(keys)]
+ var labels=["﷼ "+_money(money),"زکا کوین "+str(gems),"▣ "+str(buses.size()),"KEY "+str(keys)]
  var tints=[Color("#e8a82f"),Color("#a85bd9"),Color("#279cbd"),Color("#d58b35")]
  var x=left
  for i in range(4):
@@ -790,7 +790,7 @@ func _draw_province_unlock_panel(s):
  var index=_province_unlock_index(province_name)
  var required_level=max(1,index+1)
  draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+29),"استان "+province_name,HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,19*scale_factor,Color("#34566a"))
- draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+55),"بازکردن منطقه بعدی • سطح %d • هزینه %s تومان"%[required_level,_money(_province_unlock_cost(province_name))],HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,14*scale_factor,Color("#526b77"))
+ draw_string(ui_font,Vector2(panel.position.x+14,panel.position.y+55),"بازکردن منطقه بعدی • سطح %d • هزینه %s ریال"%[required_level,_money(_province_unlock_cost(province_name))],HORIZONTAL_ALIGNMENT_RIGHT,panel.size.x-28,14*scale_factor,Color("#526b77"))
  var is_next=province_name==_next_locked_province()
  var can_open=_province_can_unlock(province_name)
  var label="بازکردن استان" if can_open else ("ابتدا استان قبلی را باز کن" if not is_next else ("برای بازکردن به سطح %d برس"%required_level if level<required_level else "پول کافی نیست"))
@@ -1410,7 +1410,7 @@ func _draw_missions_panel(s):
   mission_claim_ids.append(mid)
   var progress=min(_mission_progress(mid),int(mission.target))
   var row_y=rect.position.y+30+i*rect.size.y*.46
-  var line="%s  •  %d/%d  •  پاداش %s تومان"%[str(mission.title),progress,int(mission.target),_money(int(mission.reward))]
+  var line="%s  •  %d/%d  •  پاداش %s ریال"%[str(mission.title),progress,int(mission.target),_money(int(mission.reward))]
   draw_string(ui_font,Vector2(rect.position.x+14,row_y+12),line,HORIZONTAL_ALIGNMENT_LEFT,rect.size.x*.62,12*scale_factor,Color("#365b75"))
   var ready=progress>=int(mission.target)
   draw_rect(mission_claim_rects[i],Color("#27836c") if ready else Color("#87949a"),true,7*scale_factor)
@@ -1551,7 +1551,7 @@ func _draw_bus_button(s):
  var ready_to_buy=_has_any_route_capacity()
  var col=Color("#237d70") if ready_to_buy and money>=bus_cost else Color("#526b78")
  draw_rect(bus_button_rect,col,true,12*scale_factor)
- var label="خرید اتوبوس  •  %s تومان"%_money(bus_cost) if buses.is_empty() else "خرید اتوبوس دیگر  •  %s تومان"%_money(bus_cost)
+ var label="خرید اتوبوس  •  %s ریال"%_money(bus_cost) if buses.is_empty() else "خرید اتوبوس دیگر  •  %s ریال"%_money(bus_cost)
  if not ready_to_buy:label="ابتدا از تب خطوط، یک خط بساز"
  draw_string(ui_font,bus_button_rect.position+Vector2(14, bus_button_rect.size.y*.64),label,HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-28,19*scale_factor,TEXT)
 func _buy_bus():
