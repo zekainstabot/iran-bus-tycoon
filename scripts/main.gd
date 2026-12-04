@@ -174,7 +174,9 @@ func _draw():
   draw_string(ui_font,Vector2(s.x*.09,s.y*.41),"IRAN MAP DATA ERROR",HORIZONTAL_ALIGNMENT_LEFT,-1,14*scale_factor,Color("#a83232"))
  else:
   draw_string(ui_font,Vector2(s.x*.07,s.y*.19),"نقشه تقسیمات استانی ایران  •  ۳۱ استان",HORIZONTAL_ALIGNMENT_CENTER,s.x*.86,20*scale_factor,Color("#294d60"))
+  draw_rect(map_rect.grow(10*scale_factor),Color("#ffffff"),true,2*scale_factor)
   _draw_provinces()
+  _draw_province_locks()
   _draw_roads()
   _draw_city_nodes()
   _draw_buses()
@@ -230,11 +232,8 @@ func _header(s):
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.43),"IRAN • WORLD MAP",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,17*scale_factor,Color("#668ba6"))
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.78),"مرحله "+str(level)+"  •  تقسیمات استانی ایران",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,19*scale_factor,Color("#315f82"))
 func _draw_provinces():
- # Draw the 31 province boundaries only. City/county polygons are not loaded.
+ # Preserve the original full-Iran green map and draw all 31 province borders.
  for province in provinces:
-  var province_name=str(province.name)
-  var active=province_name.contains("آذربایجان شرقی")
-  var fill=Color("#78b96f") if active else Color("#d8c7a8")
   for ring in province.rings:
    var polygon=PackedVector2Array()
    for geo_point in ring:
@@ -245,13 +244,33 @@ func _draw_provinces():
     polygon.remove_at(polygon.size()-1)
    if polygon.size()<3:
     continue
-   # Guard the renderer against invalid/self-intersecting source rings.
    var triangles=Geometry2D.triangulate_polygon(polygon)
    if triangles.size()>=3:
-    draw_colored_polygon(polygon,fill)
+    draw_colored_polygon(polygon,Color("#98bd9b"),triangles)
    var outline=polygon.duplicate()
    outline.append(outline[0])
-   draw_polyline(outline,Color("#786d5e"),1.15*scale_factor,true)
+   draw_polyline(outline,Color("#786d78"),1.5*scale_factor,true)
+
+func _draw_province_locks():
+ # Locked provinces keep the original padlock markers; East Azerbaijan is the starter region.
+ for province in provinces:
+  var province_name=str(province.name)
+  if province_name.contains("آذربایجان شرقی") or province.rings.is_empty():
+   continue
+  var ring=province.rings[0]
+  if ring.size()<3:
+   continue
+  var geo_center=Vector2.ZERO
+  for point in ring:
+   geo_center+=point
+  geo_center/=float(ring.size())
+  var p=_map_xy(geo_center.x,geo_center.y)
+  var w=15*scale_factor
+  var h=13*scale_factor
+  var lock_color=Color("#765b42")
+  draw_arc(p+Vector2(0,-5)*scale_factor,7*scale_factor,PI,TAU,18,lock_color,3*scale_factor,true)
+  draw_rect(Rect2(p+Vector2(-w*.5,-2)*scale_factor,Vector2(w,h)*scale_factor),lock_color,true,2*scale_factor)
+  draw_circle(p+Vector2(0,4)*scale_factor,2*scale_factor,Color("#f5e8ce"))
 
 func _draw_roads():
  # Bright road centers with a soft outline, inspired by the reference game.
@@ -276,21 +295,21 @@ func _draw_station_icon(p:Vector2,active:bool):
  draw_colored_polygon(PackedVector2Array([p+Vector2(-12,-10)*scale_factor,p+Vector2(0,-17)*scale_factor,p+Vector2(12,-10)*scale_factor]),Color("#f7d45c"))
  draw_rect(Rect2(p+Vector2(-4,-5)*scale_factor,Vector2(8,10)*scale_factor),Color("#eaf7ed"),true,1*scale_factor)
 func _draw_city_nodes():
+ # Show the playable city network in the unlocked starter province, not just one city.
  for ci in range(city_defs.size()):
   var c=city_defs[ci]
-  # The first three independent station slots in Tabriz are playable at game start.
+  if str(c.province)!="آذربایجان شرقی":
+   continue
+  for si in range(int(c.slots)):
+   var p=_city_point(ci,si)
+   var k=_key(ci,si)
+   if stations.has(k):
+    _draw_station_icon(p,true)
+   else:
+    draw_circle(p,10*scale_factor,Color("#fffdf2"))
+    draw_arc(p,14*scale_factor,0,TAU,24,Color("#526775"),2*scale_factor,true)
   if c.n=="تبریز":
-   for si in range(3):
-    var p=_city_point(ci,si)
-    var k=_key(ci,si)
-    if stations.has(k):
-     _draw_station_icon(p,true)
-    else:
-     draw_circle(p,15*scale_factor,Color("#fffdf2"))
-     draw_arc(p,18*scale_factor,0,TAU,28,Color("#e4a43c"),3*scale_factor,true)
-     _draw_station_icon(p,false)
-   var label_point=_city_point(ci,1)
-   draw_string(ui_font,label_point+Vector2(18,-22)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
+   draw_string(ui_font,_city_point(ci,0)+Vector2(13,-15)*scale_factor,c.n,HORIZONTAL_ALIGNMENT_LEFT,-1,16*scale_factor,Color("#285a58"))
 func _draw_buses():
  for bus in buses:
   var ri=int(bus.route)
