@@ -402,8 +402,8 @@ func _rebuild_city_station_offsets():
  city_station_offsets.clear()
  for i in range(city_defs.size()):
   city_station_offsets.append(Vector2.ZERO)
- # Grouping is calculated once in the unzoomed, unpanned map coordinate
- # system. Zooming, dragging, and later layout changes never alter the groups.
+ # Group using corrected, fixed base-map positions. Each station is first
+ # constrained to the actual Iran polygon, independent of zoom and pan.
  if city_station_groups_ready:
   return
  city_station_group.clear()
@@ -413,9 +413,9 @@ func _rebuild_city_station_offsets():
  for i in range(city_defs.size()):
   parent.append(i)
  for i in range(city_defs.size()):
-  var point_i=_base_map_xy(city_defs[i].p.x,city_defs[i].p.y)
+  var point_i=_base_city_point(i)
   for j in range(i+1,city_defs.size()):
-   var point_j=_base_map_xy(city_defs[j].p.x,city_defs[j].p.y)
+   var point_j=_base_city_point(j)
    if point_i.distance_to(point_j)<20.0:
     var root_i=i
     while int(parent[root_i])!=root_i:
@@ -431,6 +431,56 @@ func _rebuild_city_station_offsets():
    root=int(parent[root])
   city_station_group[i]=root
  city_station_groups_ready=true
+
+func _base_city_point(ci:int)->Vector2:
+ var city=city_defs[ci]
+ var original=_base_map_xy(city.p.x,city.p.y)
+ return _nearest_safe_country_point(original)
+
+func _nearest_safe_country_point(point:Vector2)->Vector2:
+ if provinces.is_empty():
+  return point
+ var best_point=point
+ var best_distance=INF
+ var safe_margin=14.0*scale_factor
+ for province in provinces:
+  for ring in province.rings:
+   var polygon=PackedVector2Array()
+   var center=Vector2.ZERO
+   for geo_point in ring:
+    var p=_base_map_xy(geo_point.x,geo_point.y)
+    polygon.append(p)
+    center+=p
+   if polygon.size()<3:
+    continue
+   center/=float(polygon.size())
+   var inside=Geometry2D.is_point_in_polygon(point,polygon)
+   var nearest=Vector2.ZERO
+   var edge_distance=INF
+   for edge_index in range(polygon.size()):
+    var a=polygon[edge_index]
+    var b=polygon[(edge_index+1)%polygon.size()]
+    var ab=b-a
+    var t=clampf((point-a).dot(ab)/max(0.000001,ab.length_squared()),0.0,1.0)
+    var candidate=a+ab*t
+    var d=point.distance_squared_to(candidate)
+    if d<edge_distance:
+     edge_distance=d
+     nearest=candidate
+   if inside and edge_distance>=safe_margin*safe_margin:
+    return point
+   var direction=(center-nearest).normalized()
+   if direction.length_squared()<0.5:
+    direction=(center-point).normalized()
+   for step in range(1,9):
+    var inset=nearest+direction*(safe_margin+float(step-1)*3.0)
+    if Geometry2D.is_point_in_polygon(inset,polygon):
+     var total_distance=point.distance_squared_to(inset)
+     if total_distance<best_distance:
+      best_distance=total_distance
+      best_point=inset
+      break
+ return best_point
 
 func _base_map_xy(lon:float,lat:float)->Vector2:
  var x_norm=(lon-bounds.position.x)/bounds.size.x
@@ -586,10 +636,9 @@ func _station_point_inside_province(ci:int,screen_point:Vector2)->bool:
  return false
 
 func _city_point(ci,si=0):
- # Station coordinates are fixed to the original city location; map zoom/pan
- # only transforms how that fixed point is displayed.
- var c=city_defs[ci]
- return _map_xy(c.p.x,c.p.y)
+ # Corrected base-map coordinates keep the complete station marker on Iran.
+ var base=_base_city_point(int(ci))
+ return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
 func _key(ci,si):return "%d:%d" % [ci, si]
 func _draw():
  var s=get_viewport_rect().size
