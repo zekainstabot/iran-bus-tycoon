@@ -520,8 +520,13 @@ func _merge_station_group_save_data():
   merged_roads.append({"a":a,"b":b})
  roads=merged_roads
 
- for route in routes:
+ var old_routes=routes.duplicate(true)
+ var route_index_map={}
+ var merged_routes:Array=[]
+ for old_index in range(old_routes.size()):
+  var route=old_routes[old_index]
   if not (route is Dictionary):
+   route_index_map[old_index]=-1
    continue
   var old_path:Array=route.get("path",[])
   var new_path:Array=[]
@@ -529,7 +534,41 @@ func _merge_station_group_save_data():
    var new_key=_canonical_station_key(str(old_key))
    if new_path.is_empty() or str(new_path[new_path.size()-1])!=new_key:
     new_path.append(new_key)
+  if new_path.size()<2:
+   route_index_map[old_index]=-1
+   continue
   route.path=new_path
+  route_index_map[old_index]=merged_routes.size()
+  merged_routes.append(route)
+ routes=merged_routes
+
+ for bus in buses:
+  var old_route_index=int(bus.get("route",-1))
+  if old_route_index>=0:
+   bus.route=int(route_index_map.get(old_route_index,-1))
+  var onboard:Array=bus.get("onboard",[])
+  var migrated_onboard:Array=[]
+  for passenger_group in onboard:
+   if not (passenger_group is Dictionary):
+    continue
+   passenger_group["origin"]=_canonical_station_key(str(passenger_group.get("origin","")))
+   passenger_group["destination"]=_canonical_station_key(str(passenger_group.get("destination","")))
+   if str(passenger_group.get("origin",""))==str(passenger_group.get("destination","")):
+    var count=int(passenger_group.get("count",0))
+    var origin_city=int(passenger_group.get("origin_city",0))
+    if origin_city>=0 and origin_city<city_stats.size():
+     city_stats[origin_city].total_served=int(city_stats[origin_city].get("total_served",0))+count
+    var origin_data=station_passengers.get(str(passenger_group.get("origin","")),{"waiting":{},"total_served":0})
+    origin_data.total_served=int(origin_data.get("total_served",0))+count
+    station_passengers[str(passenger_group.get("origin",""))]=origin_data
+    bus["passengers_delivered"]=int(bus.get("passengers_delivered",0))+count
+   else:
+    migrated_onboard.append(passenger_group)
+  bus.onboard=migrated_onboard
+  if int(bus.get("route",-1))<0:
+   bus.segment=0
+   bus.t=0.0
+   bus.reverse=false
  if selected_station_key!="":
   selected_station_key=_canonical_station_key(selected_station_key)
 
@@ -1409,7 +1448,12 @@ func _draw_upgrade_panel(s):
  else:
   var ci=int(selected_station_key.split(":")[0])
   var st=station_passengers.get(selected_station_key,{"total_served":0})
-  var station_name=city_defs[ci].n
+  var group_names:Array=[]
+  for member in _station_group_members(ci):
+   group_names.append(str(city_defs[int(member)].n))
+  var station_name="، ".join(group_names)
+  if station_name.length()>24:
+   station_name=station_name.substr(0,23)+"…"
   var waiting=_waiting_total_at_station(selected_station_key)
   var served=int(st.get("total_served",0))
   var station_level_value=_station_level(selected_station_key)
