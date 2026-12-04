@@ -807,7 +807,24 @@ func _create_route(start_key:String,end_key:String):
    return false
  routes.append({"from":start_key,"to":end_key,"path":path,"headway":5.0,"paused":false})
  selected_route=routes.size()-1
- # Routes are infrastructure; buses must be purchased from the fleet button.
+ # Every successfully created line receives one complimentary bus automatically.
+ var new_route_index=routes.size()-1
+ var free_bus={
+  "route":new_route_index,
+  "segment":0,
+  "t":0.0,
+  "reverse":false,
+  "level":1,
+  "speed_level":0,
+  "capacity_level":0,
+  "income_level":0,
+  "trips":0,
+  "wait_timer":0.0,
+  "dispatch_delay":0.0
+ }
+ buses.append(free_bus)
+ _handle_bus_stop(buses[buses.size()-1],routes[new_route_index],0,true)
+ _mark_save_dirty()
  return true
 
 func _vehicle_send_delay(route:Dictionary,at_start:bool)->float:
