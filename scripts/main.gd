@@ -503,38 +503,42 @@ func _draw_offline_income_popup(s):
  draw_string(ui_font,offline_income_dismiss_rect.position+Vector2(0,23*scale_factor),"ادامه بازی",HORIZONTAL_ALIGNMENT_CENTER,offline_income_dismiss_rect.size.x,15*scale_factor,TEXT)
 
 func _header(s):
- # Compact economy HUD inspired by the reference game.
+ # Compact, readable economy HUD with Persian resource captions.
  var y=s.y*.035
  var gap=s.x*.012
  var left=s.x*.025
  var total=s.x*.95
  var widths=[.27,.20,.20,.25]
- var labels=["﷼ "+_money(money),"زکا کوین "+str(gems),"▣ "+str(buses.size()),"KEY "+str(keys)]
+ var values=["﷼ "+_money(money),"زکا کوین "+str(gems),"▣ "+str(buses.size()),"KEY "+str(keys)]
+ var captions=["پول","الماس","اتوبوس","کلید"]
  var tints=[Color("#e8a82f"),Color("#a85bd9"),Color("#279cbd"),Color("#d58b35")]
  var x=left
  for i in range(4):
   var w=total*widths[i]
-  var rect=Rect2(x,y,w,s.y*.052)
-  draw_rect(Rect2(rect.position+Vector2(0,3)*scale_factor,rect.size),Color("#8b9ba0",0.30),true,10*scale_factor)
+  var rect=Rect2(x,y,w,s.y*.068)
+  draw_rect(Rect2(rect.position+Vector2(0,3)*scale_factor,rect.size),Color("#8b9ba0",0.24),true,10*scale_factor)
   draw_rect(rect,Color("#fffdf8"),true,10*scale_factor)
-  draw_circle(rect.position+Vector2(19*scale_factor,rect.size.y*.5),14*scale_factor,tints[i])
-  draw_string(ui_font,rect.position+Vector2(39*scale_factor,rect.size.y*.66),labels[i],HORIZONTAL_ALIGNMENT_LEFT,w-45*scale_factor,18*scale_factor,Color("#405d70"))
+  draw_circle(rect.position+Vector2(19*scale_factor,rect.size.y*.39),14*scale_factor,tints[i])
+  draw_string(ui_font,rect.position+Vector2(39*scale_factor,rect.size.y*.49),values[i],HORIZONTAL_ALIGNMENT_LEFT,w-45*scale_factor,17*scale_factor,Color("#405d70"))
+  draw_string(ui_font,rect.position+Vector2(39*scale_factor,rect.size.y*.88),captions[i],HORIZONTAL_ALIGNMENT_LEFT,w-45*scale_factor,11*scale_factor,Color("#71838b"))
   if i<3:
-   var plus=Rect2(x+w-2*scale_factor,y+2*scale_factor,27*scale_factor,s.y*.048)
+   var plus=Rect2(x+w-2*scale_factor,y+2*scale_factor,27*scale_factor,s.y*.060)
    draw_rect(plus,Color("#79c84d"),true,6*scale_factor)
    draw_string(ui_font,plus.position+Vector2(4*scale_factor,plus.size.y*.70),"+",HORIZONTAL_ALIGNMENT_CENTER,plus.size.x-8*scale_factor,23*scale_factor,Color("#ffffff"))
   x+=w+gap
- var level_rect=Rect2(s.x*.035,s.y*.105,s.x*.29,s.y*.065)
+ var level_rect=Rect2(s.x*.035,s.y*.112,s.x*.29,s.y*.073)
  draw_rect(level_rect,Color("#7f9eae",0.25),true,10*scale_factor)
  draw_rect(level_rect.grow(-2*scale_factor),Color("#f8fbfc"),true,9*scale_factor)
- draw_circle(Vector2(level_rect.position.x+25*scale_factor,level_rect.position.y+level_rect.size.y*.5),21*scale_factor,Color("#338fc2"))
- draw_string(ui_font,Vector2(level_rect.position.x+9*scale_factor,level_rect.position.y+level_rect.size.y*.67),str(level),HORIZONTAL_ALIGNMENT_CENTER,32*scale_factor,22*scale_factor,Color("#ffffff"))
- draw_string(ui_font,Vector2(level_rect.position.x+53*scale_factor,level_rect.position.y+level_rect.size.y*.46),"LEVEL",HORIZONTAL_ALIGNMENT_LEFT,-1,19*scale_factor,Color("#536b7d"))
- var bar=Rect2(level_rect.position+Vector2(53,level_rect.size.y*.60)*scale_factor,Vector2(level_rect.size.x-62*scale_factor,7*scale_factor))
- draw_rect(bar,Color("#d5e0e6"),true,4*scale_factor)
+ draw_circle(Vector2(level_rect.position.x+25*scale_factor,level_rect.position.y+level_rect.size.y*.48),21*scale_factor,Color("#338fc2"))
+ draw_string(ui_font,Vector2(level_rect.position.x+9*scale_factor,level_rect.position.y+level_rect.size.y*.64),str(level),HORIZONTAL_ALIGNMENT_CENTER,32*scale_factor,22*scale_factor,Color("#ffffff"))
+ draw_string(ui_font,Vector2(level_rect.position.x+53*scale_factor,level_rect.position.y+level_rect.size.y*.40),"LEVEL",HORIZONTAL_ALIGNMENT_LEFT,-1,18*scale_factor,Color("#536b7d"))
+ var bar=Rect2(level_rect.position+Vector2(53,level_rect.size.y*.49)*scale_factor,Vector2(level_rect.size.x-62*scale_factor,9*scale_factor))
+ draw_rect(bar,Color("#d5e0e6"),true,5*scale_factor)
  var progress=clampf(float(experience)/max(1.0,float(experience_to_next)),0.0,1.0)
- draw_rect(Rect2(bar.position,Vector2(bar.size.x*progress,bar.size.y)),Color("#4aa8d8"),true,4*scale_factor)
- var info=Rect2(s.x*.39,s.y*.105,s.x*.575,s.y*.065)
+ draw_rect(Rect2(bar.position,Vector2(bar.size.x*progress,bar.size.y)),Color("#4aa8d8"),true,5*scale_factor)
+ var xp_left=max(0,experience_to_next-experience)
+ draw_string(ui_font,Vector2(level_rect.position.x+53*scale_factor,level_rect.position.y+level_rect.size.y*.91),"تا سطح بعدی: "+str(xp_left)+" XP",HORIZONTAL_ALIGNMENT_LEFT,level_rect.size.x-60*scale_factor,10*scale_factor,Color("#627783"))
+ var info=Rect2(s.x*.39,s.y*.112,s.x*.575,s.y*.073)
  draw_rect(info,Color("#8b9ba0",0.22),true,10*scale_factor)
  draw_rect(info.grow(-2*scale_factor),Color("#d7e6f4"),true,9*scale_factor)
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.43),"IRAN • WORLD MAP",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,17*scale_factor,Color("#668ba6"))
@@ -1618,9 +1622,12 @@ func _draw_bus_button(s):
  var ready_to_buy=_has_any_route_capacity()
  var col=Color("#237d70") if ready_to_buy and money>=bus_cost else Color("#526b78")
  draw_rect(bus_button_rect,col,true,12*scale_factor)
- var label="خرید اتوبوس  •  %s ریال"%_money(bus_cost) if buses.is_empty() else "خرید اتوبوس دیگر  •  %s ریال"%_money(bus_cost)
- if not ready_to_buy:label="ابتدا از تب خطوط، یک خط بساز"
- draw_string(ui_font,bus_button_rect.position+Vector2(14, bus_button_rect.size.y*.64),label,HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-28,19*scale_factor,TEXT)
+ if not ready_to_buy:
+  draw_string(ui_font,bus_button_rect.position+Vector2(12,bus_button_rect.size.y*.63),"ابتدا از تب خطوط، یک خط بساز",HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-24,17*scale_factor,TEXT)
+ else:
+  var label="خرید اتوبوس" if buses.is_empty() else "خرید اتوبوس دیگر"
+  draw_string(ui_font,bus_button_rect.position+Vector2(12,bus_button_rect.size.y*.46),label,HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-24,21*scale_factor,TEXT)
+  draw_string(ui_font,bus_button_rect.position+Vector2(12,bus_button_rect.size.y*.80),_money(bus_cost)+" ریال",HORIZONTAL_ALIGNMENT_CENTER,bus_button_rect.size.x-24,16*scale_factor,Color("#ffd36a"))
 func _buy_bus():
  if not _has_any_route_capacity() or money<bus_cost:
   return
@@ -1631,18 +1638,24 @@ func _buy_bus():
  queue_redraw()
 func _footer(s):
  var y=s.y*.89
- draw_rect(Rect2(s.x*.025,y,s.x*.95,s.y*.075),Color("#d7e5f3"),true,12*scale_factor)
+ var footer_rect=Rect2(s.x*.025,y,s.x*.95,s.y*.075)
+ draw_rect(Rect2(footer_rect.position+Vector2(0,3)*scale_factor,footer_rect.size),Color("#6f8796",0.18),true,12*scale_factor)
+ draw_rect(footer_rect,Color("#e5edf3"),true,12*scale_factor)
+ draw_rect(footer_rect,Color("#c1d1dc"),false,1.2*scale_factor)
  var labels=["نقشه","خطوط","ارتقا","ناوگان","مأموریت"]
  for i in range(labels.size()):
   var w=s.x*.18;var x=s.x*.035+i*s.x*.19
-  var tint=Color("#aec8e2")
+  var tint=Color("#f4f7f9")
   if i==3 and fleet_mode:
-   tint=Color("#5b9b91")
+   tint=Color("#c5e1dc")
   if i==1 and route_mode:
-   tint=Color("#5b9b91")
+   tint=Color("#c5e1dc")
   if i==2 and upgrade_mode:
-   tint=Color("#5b9b91")
-  draw_rect(Rect2(x,y+s.y*.008,w,s.y*.058),tint,true,8*scale_factor)
+   tint=Color("#c5e1dc")
+  var tab_rect=Rect2(x,y+s.y*.008,w,s.y*.058)
+  draw_rect(Rect2(tab_rect.position+Vector2(0,2)*scale_factor,tab_rect.size),Color("#8094a0",0.12),true,8*scale_factor)
+  draw_rect(tab_rect,tint,true,8*scale_factor)
+  draw_rect(tab_rect,Color("#c7d4dc"),false,1.0*scale_factor)
   draw_string(ui_font,Vector2(x+4,y+s.y*.045),labels[i],HORIZONTAL_ALIGNMENT_CENTER,w-8,16*scale_factor,Color("#456783"))
 func _input(e):
  if e is InputEventScreenTouch:
