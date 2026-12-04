@@ -469,7 +469,7 @@ func _canonical_station_key(key:String)->String:
  var ci=int(parts[0])
  if ci<0 or ci>=city_defs.size():
   return key
- return _key(_station_group_rep(ci),0)
+ return _key(_station_group_rep(ci),int(parts[1]))
 
 func _merge_station_group_save_data():
  var merged_stations={}
