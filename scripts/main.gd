@@ -911,6 +911,20 @@ func _city_station_key(ci):
    return k
  return ""
 
+func _station_bus_count(station_key:String)->int:
+ if station_key=="" or not stations.has(station_key):
+  return 0
+ var count=0
+ for bus in buses:
+  var route_index=int(bus.get("route",-1))
+  if route_index<0 or route_index>=routes.size():
+   continue
+  var route:Dictionary=routes[route_index]
+  var path:Array=route.get("path",[])
+  if station_key in path:
+   count+=1
+ return count
+
 func _route_bus_count(route_index:int)->int:
  var count=0
  for bus in buses:
