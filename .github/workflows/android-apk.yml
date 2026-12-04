@@ -1,5 +1,6 @@
 name: Android APK
 
+# A push to the release branch builds and signs the installable Android APK.
 on:
   push:
     branches: [main, fix/playable-tabriz-and-bus-purchase, release/myket-preparation]
