@@ -323,9 +323,9 @@ func _load_game():
  var saved_station_levels=data.get("station_levels",{})
  if saved_station_levels is Dictionary:
   station_levels=saved_station_levels
-  var saved_missions=data.get("mission_claimed",{})
-  if saved_missions is Dictionary:
-   mission_claimed=saved_missions
+ var saved_missions=data.get("mission_claimed",{})
+ if saved_missions is Dictionary:
+  mission_claimed=saved_missions
  var saved_provinces=data.get("unlocked_provinces",["آذربایجان شرقی"])
  if saved_provinces is Array:
   unlocked_provinces.clear()
@@ -387,54 +387,59 @@ func _map_xy(lon,lat):
  var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
  var base=map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
  return map_rect.get_center()+(base-map_rect.get_center())*map_zoom+map_pan
+
+func _clamp_map_pan():
+ var max_pan=map_rect.size*max(0.0,map_zoom-1.0)*0.5
+ map_pan.x=clampf(map_pan.x,-max_pan.x,max_pan.x)
+ map_pan.y=clampf(map_pan.y,-max_pan.y,max_pan.y)
 func _rebuild_city_station_offsets():
-	# Spread nearby station markers by up to 20 screen pixels, but never
-	# allow a marker to cross its own province boundary.
-	city_station_offsets.clear()
-	var points:Array=[]
-	for city in city_defs:
-		city_station_offsets.append(Vector2.ZERO)
-		points.append(_map_xy(city.p.x,city.p.y))
-	var min_distance=20.0*scale_factor
-	for iteration in range(48):
-		var moved=false
-		for i in range(city_defs.size()):
-			for j in range(i+1,city_defs.size()):
-				if _normalize_province_name(str(city_defs[i].province))!=_normalize_province_name(str(city_defs[j].province)):
-					continue
-				var delta:Vector2=points[j]-points[i]
-				var distance=delta.length()
-				if distance>=min_distance:
-					continue
-				var direction=delta.normalized() if distance>0.001 else Vector2.RIGHT.rotated(float(i*37+j*19))
-				var push=min(1.5*scale_factor,(min_distance-distance)*0.25)
-				var candidate_i=points[i]-direction*push
-				var candidate_j=points[j]+direction*push
-				var can_i=_station_point_inside_province(i,candidate_i)
-				var can_j=_station_point_inside_province(j,candidate_j)
-				if can_i:
-					points[i]=candidate_i
-					moved=true
-				if can_j:
-					points[j]=candidate_j
-					moved=true
-		if not moved:
-			break
-	for i in range(city_defs.size()):
-		city_station_offsets[i]=(points[i]-_map_xy(city_defs[i].p.x,city_defs[i].p.y))/max(0.001,map_zoom)
+ # Spread nearby station markers by up to 20 screen pixels, but never
+ # allow a marker to cross its own province boundary.
+ city_station_offsets.clear()
+ var points:Array=[]
+ for city in city_defs:
+  city_station_offsets.append(Vector2.ZERO)
+  points.append(_map_xy(city.p.x,city.p.y))
+ var min_distance=20.0*scale_factor
+ for iteration in range(48):
+  var moved=false
+  for i in range(city_defs.size()):
+   for j in range(i+1,city_defs.size()):
+    if _normalize_province_name(str(city_defs[i].province))!=_normalize_province_name(str(city_defs[j].province)):
+     continue
+    var delta:Vector2=points[j]-points[i]
+    var distance=delta.length()
+    if distance>=min_distance:
+     continue
+    var direction=delta.normalized() if distance>0.001 else Vector2.RIGHT.rotated(float(i*37+j*19))
+    var push=min(1.5*scale_factor,(min_distance-distance)*0.25)
+    var candidate_i=points[i]-direction*push
+    var candidate_j=points[j]+direction*push
+    var can_i=_station_point_inside_province(i,candidate_i)
+    var can_j=_station_point_inside_province(j,candidate_j)
+    if can_i:
+     points[i]=candidate_i
+     moved=true
+    if can_j:
+     points[j]=candidate_j
+     moved=true
+  if not moved:
+   break
+ for i in range(city_defs.size()):
+  city_station_offsets[i]=(points[i]-_map_xy(city_defs[i].p.x,city_defs[i].p.y))/max(0.001,map_zoom)
 
 func _station_point_inside_province(ci:int,screen_point:Vector2)->bool:
-	var province_name=_normalize_province_name(str(city_defs[ci].province))
-	for province in provinces:
-		if _normalize_province_name(str(province.name))!=province_name:
-			continue
-		for ring in province.rings:
-			var polygon=PackedVector2Array()
-			for geo_point in ring:
-				polygon.append(_map_xy(geo_point.x,geo_point.y))
-			if polygon.size()>=3 and Geometry2D.is_point_in_polygon(screen_point,polygon):
-				return true
-	return false
+ var province_name=_normalize_province_name(str(city_defs[ci].province))
+ for province in provinces:
+  if _normalize_province_name(str(province.name))!=province_name:
+   continue
+  for ring in province.rings:
+   var polygon=PackedVector2Array()
+   for geo_point in ring:
+    polygon.append(_map_xy(geo_point.x,geo_point.y))
+   if polygon.size()>=3 and Geometry2D.is_point_in_polygon(screen_point,polygon):
+    return true
+ return false
 
 func _city_point(ci,si=0):
  # The station can shift slightly from the city center to avoid overlapping nearby markers.
@@ -724,7 +729,7 @@ func _draw_city_info_panel(s:Vector2):
   return
  var city=city_defs[selected_city_info]
  var panel_w=132.0*scale_factor
- var panel_h=43.0*scale_factor
+ var panel_h=58.0*scale_factor
  var station_pos=_city_point(selected_city_info,0)
  var panel_x=clampf(station_pos.x+20.0*scale_factor,8.0*scale_factor,s.x-panel_w-8.0*scale_factor)
  var panel_y=clampf(station_pos.y-panel_h-18.0*scale_factor,s.y*0.23,s.y*0.82-panel_h)
@@ -738,6 +743,14 @@ func _draw_city_info_panel(s:Vector2):
  var buses_at_station=_station_bus_count(city_station_key) if city_station_key!="" else 0
  draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+49.0*scale_factor),"اتوبوس: %d/5"%buses_at_station,HORIZONTAL_ALIGNMENT_CENTER,panel_w-10.0*scale_factor,11.0*scale_factor,Color("#237d70"))
  draw_string(ui_font,city_info_close_rect.position+Vector2(4.0*scale_factor,13.0*scale_factor),"×",HORIZONTAL_ALIGNMENT_CENTER,10.0*scale_factor,12.0*scale_factor,Color("#a34f45"))
+
+func _next_locked_province()->String:
+ # Compatibility helper for older save/progression checks; actual unlock
+ # eligibility is determined by shared borders, not this display order.
+ for province_name in PROVINCE_UNLOCK_ORDER:
+  if not unlocked_provinces.has(province_name):
+   return province_name
+ return ""
 
 func _province_unlock_cost(province_name:String)->int:
  return 2500+max(0,unlocked_provinces.size()-1)*1750
@@ -888,32 +901,32 @@ func _city_station_key(ci):
  return ""
 
 func _route_bus_count(route_index:int)->int:
-	var count=0
-	for bus in buses:
-		if int(bus.get("route",-1))==route_index:
-			count+=1
-	return count
+ var count=0
+ for bus in buses:
+  if int(bus.get("route",-1))==route_index:
+   count+=1
+ return count
 
 func _route_has_capacity(route_index:int)->bool:
-	return route_index>=0 and route_index<routes.size() and _route_bus_count(route_index)<5
+ return route_index>=0 and route_index<routes.size() and _route_bus_count(route_index)<5
 
 func _has_any_route_capacity()->bool:
-	for ri in range(routes.size()):
-		if _route_has_capacity(ri):
-			return true
-	return false
+ for ri in range(routes.size()):
+  if _route_has_capacity(ri):
+   return true
+ return false
 
 func _enforce_route_bus_limits():
-	var counts=[]
-	for ri in range(routes.size()):
-		counts.append(0)
-	for bus in buses:
-		var ri=int(bus.get("route",-1))
-		if ri>=0 and ri<counts.size():
-			if counts[ri]>=5:
-				bus.route=-1
-			else:
-				counts[ri]+=1
+ var counts=[]
+ for ri in range(routes.size()):
+  counts.append(0)
+ for bus in buses:
+  var ri=int(bus.get("route",-1))
+  if ri>=0 and ri<counts.size():
+   if counts[ri]>=5:
+    bus.route=-1
+   else:
+    counts[ri]+=1
 
 func _find_path(start_key:String,end_key:String):
  var queue=[start_key]
@@ -1600,8 +1613,6 @@ func _footer(s):
    tint=Color("#5b9b91")
   draw_rect(Rect2(x,y+s.y*.008,w,s.y*.058),tint,true,8*scale_factor)
   draw_string(ui_font,Vector2(x+4,y+s.y*.045),labels[i],HORIZONTAL_ALIGNMENT_CENTER,w-8,16*scale_factor,Color("#456783"))
- var hint="شهر را انتخاب کن، سپس انگشت را تا شهر مقصد بکش؛ اتوبوس‌ها خودکار حرکت می‌کنند"
- draw_string(ui_font,Vector2(s.x*.07,s.y*.855),hint,HORIZONTAL_ALIGNMENT_LEFT,s.x*.86,16*scale_factor,Color("#ffffff"))
 func _input(e):
  if e is InputEventScreenTouch:
   if e.pressed:
@@ -1660,6 +1671,7 @@ func _update_pinch():
  var anchor=map_rect.get_center()+(center-map_rect.get_center()-map_pan)/old_zoom
  map_zoom=new_zoom
  map_pan=center-map_rect.get_center()-(anchor-map_rect.get_center())*map_zoom
+ _clamp_map_pan()
  pinch_distance=distance
  queue_redraw()
 func _start(pos):
@@ -1852,6 +1864,7 @@ func _move(pos):
   return
  if map_pan_active:
   map_pan=map_pan_origin+(pos-map_pan_start)
+  _clamp_map_pan()
   queue_redraw()
   return
  if not drag_active:return
