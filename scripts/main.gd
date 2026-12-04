@@ -70,6 +70,8 @@ var fleet_tab_rect=Rect2()
 var selected_city=-1
 var city_stats=[]
 var city_station_offsets:Array=[]
+var city_station_group:Array=[]
+var city_station_groups_ready=false
 var station_passengers={}
 var station_levels={}
 var selected_station_key=""
@@ -336,6 +338,7 @@ func _load_game():
     unlocked_provinces.append(normalized_name)
  if not unlocked_provinces.has("آذربایجان شرقی"):
   unlocked_provinces.push_front("آذربایجان شرقی")
+ _merge_station_group_save_data()
  _assign_idle_buses()
  save_dirty=false
  print("SAVE LOADED: level=",level," stations=",stations.size()," buses=",buses.size()," routes=",routes.size())
@@ -395,40 +398,138 @@ func _clamp_map_pan():
  map_pan.x=clampf(map_pan.x,-max_pan.x,max_pan.x)
  map_pan.y=clampf(map_pan.y,-max_pan.y,max_pan.y)
 func _rebuild_city_station_offsets():
- # Spread nearby station markers by up to 20 screen pixels, but never
- # allow a marker to cross its own province boundary.
  city_station_offsets.clear()
- var points:Array=[]
- for city in city_defs:
-  city_station_offsets.append(Vector2.ZERO)
-  points.append(_map_xy(city.p.x,city.p.y))
- var min_distance=20.0*scale_factor
- for iteration in range(48):
-  var moved=false
-  for i in range(city_defs.size()):
-   for j in range(i+1,city_defs.size()):
-    if _normalize_province_name(str(city_defs[i].province))!=_normalize_province_name(str(city_defs[j].province)):
-     continue
-    var delta:Vector2=points[j]-points[i]
-    var distance=delta.length()
-    if distance>=min_distance:
-     continue
-    var direction=delta.normalized() if distance>0.001 else Vector2.RIGHT.rotated(float(i*37+j*19))
-    var push=min(1.5*scale_factor,(min_distance-distance)*0.25)
-    var candidate_i=points[i]-direction*push
-    var candidate_j=points[j]+direction*push
-    var can_i=_station_point_inside_province(i,candidate_i)
-    var can_j=_station_point_inside_province(j,candidate_j)
-    if can_i:
-     points[i]=candidate_i
-     moved=true
-    if can_j:
-     points[j]=candidate_j
-     moved=true
-  if not moved:
-   break
+ city_station_group.clear()
  for i in range(city_defs.size()):
-  city_station_offsets[i]=(points[i]-_map_xy(city_defs[i].p.x,city_defs[i].p.y))/max(0.001,map_zoom)
+  city_station_offsets.append(Vector2.ZERO)
+  city_station_group.append(i)
+ # Grouping is calculated once in the unzoomed, unpanned map coordinate
+ # system. Zooming and dragging the map never changes these groups.
+ if city_station_groups_ready:
+  return
+ var parent:Array=[]
+ for i in range(city_defs.size()):
+  parent.append(i)
+ for i in range(city_defs.size()):
+  var point_i=_base_map_xy(city_defs[i].p.x,city_defs[i].p.y)
+  for j in range(i+1,city_defs.size()):
+   var point_j=_base_map_xy(city_defs[j].p.x,city_defs[j].p.y)
+   if point_i.distance_to(point_j)<20.0:
+    var root_i=i
+    while int(parent[root_i])!=root_i:
+     root_i=int(parent[root_i])
+    var root_j=j
+    while int(parent[root_j])!=root_j:
+     root_j=int(parent[root_j])
+    if root_i!=root_j:
+     parent[root_j]=root_i
+ for i in range(city_defs.size()):
+  var root=i
+  while int(parent[root])!=root:
+   root=int(parent[root])
+  city_station_group[i]=root
+ city_station_groups_ready=true
+
+func _base_map_xy(lon:float,lat:float)->Vector2:
+ var x_norm=(lon-bounds.position.x)/bounds.size.x
+ var min_y=_mercator_y(bounds.position.y)
+ var max_y=_mercator_y(bounds.position.y+bounds.size.y)
+ var y_norm=(max_y-_mercator_y(lat))/max(0.000001,max_y-min_y)
+ return map_rect.position+Vector2(x_norm*map_rect.size.x,y_norm*map_rect.size.y)
+
+func _station_group_rep(ci:int)->int:
+ if ci<0 or ci>=city_defs.size():
+  return -1
+ if ci<city_station_group.size():
+  return int(city_station_group[ci])
+ return ci
+
+func _station_group_members(ci:int)->Array:
+ var rep=_station_group_rep(ci)
+ var members:Array=[]
+ if rep<0:
+  return members
+ for i in range(city_defs.size()):
+  if _station_group_rep(i)==rep:
+   members.append(i)
+ return members
+
+func _station_group_unlocked(ci:int)->bool:
+ for member in _station_group_members(ci):
+  if _city_unlocked(int(member)):
+   return true
+ return false
+
+func _canonical_station_key(key:String)->String:
+ var parts=key.split(":")
+ if parts.size()!=2:
+  return key
+ var ci=int(parts[0])
+ if ci<0 or ci>=city_defs.size():
+  return key
+ return _key(_station_group_rep(ci),0)
+
+func _merge_station_group_save_data():
+ var merged_stations={}
+ for old_key in stations.keys():
+  merged_stations[_canonical_station_key(str(old_key))]=true
+ stations=merged_stations
+
+ var merged_levels={}
+ for old_key in station_levels.keys():
+  var new_key=_canonical_station_key(str(old_key))
+  merged_levels[new_key]=max(int(merged_levels.get(new_key,1)),int(station_levels[old_key]))
+ station_levels=merged_levels
+
+ var merged_passengers={}
+ for old_origin in station_passengers.keys():
+  var origin=_canonical_station_key(str(old_origin))
+  if not merged_passengers.has(origin):
+   merged_passengers[origin]={"waiting":{},"total_served":0}
+  var old_data=station_passengers[old_origin]
+  if not (old_data is Dictionary):
+   continue
+  var target_data:Dictionary=merged_passengers[origin]
+  target_data.total_served=int(target_data.get("total_served",0))+int(old_data.get("total_served",0))
+  var target_waiting:Dictionary=target_data.get("waiting",{})
+  var old_waiting:Dictionary=old_data.get("waiting",{}) if old_data.get("waiting",{}) is Dictionary else {}
+  for old_destination in old_waiting.keys():
+   var destination=_canonical_station_key(str(old_destination))
+   if destination==origin:
+    continue
+   target_waiting[destination]=int(target_waiting.get(destination,0))+int(old_waiting[old_destination])
+  target_data.waiting=target_waiting
+  merged_passengers[origin]=target_data
+ station_passengers=merged_passengers
+
+ var merged_roads:Array=[]
+ var seen_roads={}
+ for road in roads:
+  if not (road is Dictionary):
+   continue
+  var a=_canonical_station_key(str(road.get("a","")))
+  var b=_canonical_station_key(str(road.get("b","")))
+  if a==b or a=="" or b=="":
+   continue
+  var pair=a+"|"+b if a<b else b+"|"+a
+  if seen_roads.has(pair):
+   continue
+  seen_roads[pair]=true
+  merged_roads.append({"a":a,"b":b})
+ roads=merged_roads
+
+ for route in routes:
+  if not (route is Dictionary):
+   continue
+  var old_path:Array=route.get("path",[])
+  var new_path:Array=[]
+  for old_key in old_path:
+   var new_key=_canonical_station_key(str(old_key))
+   if new_path.is_empty() or str(new_path[new_path.size()-1])!=new_key:
+    new_path.append(new_key)
+  route.path=new_path
+ if selected_station_key!="":
+  selected_station_key=_canonical_station_key(selected_station_key)
 
 func _station_point_inside_province(ci:int,screen_point:Vector2)->bool:
  var province_name=_normalize_province_name(str(city_defs[ci].province))
@@ -444,10 +545,10 @@ func _station_point_inside_province(ci:int,screen_point:Vector2)->bool:
  return false
 
 func _city_point(ci,si=0):
- # The station can shift slightly from the city center to avoid overlapping nearby markers.
+ # Station coordinates are fixed to the original city location; map zoom/pan
+ # only transforms how that fixed point is displayed.
  var c=city_defs[ci]
- var offset=city_station_offsets[ci] if ci<city_station_offsets.size() else Vector2.ZERO
- return _map_xy(c.p.x,c.p.y)+offset*map_zoom
+ return _map_xy(c.p.x,c.p.y)
 func _key(ci,si):return "%d:%d" % [ci, si]
 func _draw():
  var s=get_viewport_rect().size
@@ -702,10 +803,8 @@ func _bus_capacity(bus:Dictionary)->int:
 func _draw_city_nodes():
  var station_scale=scale_factor*map_zoom*0.68
  for ci in range(city_defs.size()):
-  if not _city_unlocked(ci):
+  if _station_group_rep(ci)!=ci or not _station_group_unlocked(ci):
    continue
-  var c=city_defs[ci]
-  # One station marker per city: province station count therefore equals its city count.
   var p=_city_point(ci,0)
   var k=_city_station_key(ci)
   if k=="":
@@ -721,18 +820,22 @@ func _draw_city_nodes():
    if waiting_count>0:
     var badge_pos=p+Vector2(13,-15)*station_scale
     draw_circle(badge_pos,10*station_scale,Color("#d18b32"))
-    draw_string(ui_font,badge_pos+Vector2(-7,4)*station_scale,str(min(waiting_count,99)),HORIZONTAL_ALIGNMENT_CENTER,14*station_scale,11*station_scale,TEXT)
+    draw_string(ui_font,badge_pos+Vector2(-7,4)*station_scale,str(min(waiting_count,99)),HORIZONTAL_ALIGNMENT_CENTER,14*station_scale,11*scale_factor,TEXT)
   else:
    draw_circle(p,15*station_scale,Color("#fffdf2"))
    draw_arc(p,18*station_scale,0,TAU,28,Color("#e4a43c"),3*station_scale,true)
    _draw_station_icon(p,false)
-  # City names are shown in the station info panel after the station is tapped.
+  var members=_station_group_members(ci)
+  if members.size()>1:
+   draw_circle(p+Vector2(13,13)*station_scale,7*station_scale,Color("#315d72"))
+   draw_string(ui_font,p+Vector2(9,17)*station_scale,str(members.size()),HORIZONTAL_ALIGNMENT_CENTER,8*station_scale,9*scale_factor,TEXT)
 
 func _draw_city_info_panel(s:Vector2):
  city_info_rect=Rect2()
  city_info_close_rect=Rect2()
  if selected_city_info<0 or selected_city_info>=city_defs.size():
   return
+ selected_city_info=_station_group_rep(selected_city_info)
  var city=city_defs[selected_city_info]
  var panel_w=132.0*scale_factor
  var panel_h=58.0*scale_factor
@@ -743,7 +846,13 @@ func _draw_city_info_panel(s:Vector2):
  city_info_close_rect=Rect2(panel_x+panel_w-22.0*scale_factor,panel_y+3.0*scale_factor,18.0*scale_factor,18.0*scale_factor)
  draw_rect(city_info_rect,Color("#f4f7f2"),true,8.0*scale_factor)
  draw_rect(city_info_rect,Color("#587e83"),false,1.3*scale_factor)
- draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+20.0*scale_factor),str(city.n),HORIZONTAL_ALIGNMENT_CENTER,panel_w-28.0*scale_factor,16.0*scale_factor,Color("#285a58"))
+ var group_names:Array=[]
+ for member in _station_group_members(selected_city_info):
+  group_names.append(str(city_defs[int(member)].n))
+ var display_name="، ".join(group_names)
+ if display_name.length()>20:
+  display_name=display_name.substr(0,19)+"…"
+ draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+20.0*scale_factor),display_name,HORIZONTAL_ALIGNMENT_CENTER,panel_w-28.0*scale_factor,14.0*scale_factor,Color("#285a58"))
  draw_string(ui_font,Vector2(panel_x+5.0*scale_factor,panel_y+34.0*scale_factor),str(city.province),HORIZONTAL_ALIGNMENT_CENTER,panel_w-10.0*scale_factor,10.0*scale_factor,Color("#647b83"))
  var city_station_key=_city_station_key(selected_city_info)
  var buses_at_station=_station_bus_count(city_station_key) if city_station_key!="" else 0
@@ -916,12 +1025,8 @@ func _city_has_station(ci):
  return _city_station_key(ci)!=""
 
 func _city_station_key(ci):
- # Keep older saves compatible: if a legacy extra slot exists, reuse it as this city's marker.
- for si in range(3 if ci==0 else int(city_defs[ci].slots)):
-  var k=_key(ci,si)
-  if stations.has(k):
-   return k
- return ""
+ var canonical=_key(_station_group_rep(ci),0)
+ return canonical if stations.has(canonical) else ""
 
 func _station_bus_count(station_key:String)->int:
  if station_key=="" or not stations.has(station_key):
@@ -1990,7 +2095,7 @@ func _nearest(pos,radius):
  var best=""
  var bd=radius*map_zoom
  for ci in range(city_defs.size()):
-  if not _city_unlocked(ci):
+  if _station_group_rep(ci)!=ci or not _station_group_unlocked(ci):
    continue
   var d=pos.distance_to(_city_point(ci,0))
   if d<bd:
@@ -1998,7 +2103,9 @@ func _nearest(pos,radius):
    var existing_key=_city_station_key(ci)
    best=existing_key if existing_key!="" else _key(ci,0)
  return best
-func _pos_key(k):var a=k.split(":");return _city_point(int(a[0]),int(a[1]))
+func _pos_key(k):
+ var a=k.split(":")
+ return _city_point(_station_group_rep(int(a[0])),int(a[1]))
 func _point_segment_distance(point:Vector2,a:Vector2,b:Vector2)->float:
  var segment=b-a
  var length_squared=segment.length_squared()
@@ -2013,6 +2120,8 @@ func _stations_crossed_by_line(from_key:String,to_key:String)->Array:
  var candidates=[]
  var tolerance=1.0
  for ci in range(city_defs.size()):
+  if _station_group_rep(ci)!=ci:
+   continue
   var station_key=_city_station_key(ci)
   if station_key=="" or station_key==from_key or station_key==to_key:
    continue
