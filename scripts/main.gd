@@ -340,7 +340,8 @@ func _load_game():
   unlocked_provinces.push_front("آذربایجان شرقی")
  _merge_station_group_save_data()
  _assign_idle_buses()
- save_dirty=false
+ # Persist the one-time conversion of older independent city keys to group keys.
+ save_dirty=true
  print("SAVE LOADED: level=",level," stations=",stations.size()," buses=",buses.size()," routes=",routes.size())
 
 func _mercator_y(lat:float)->float:
@@ -399,14 +400,15 @@ func _clamp_map_pan():
  map_pan.y=clampf(map_pan.y,-max_pan.y,max_pan.y)
 func _rebuild_city_station_offsets():
  city_station_offsets.clear()
- city_station_group.clear()
  for i in range(city_defs.size()):
   city_station_offsets.append(Vector2.ZERO)
-  city_station_group.append(i)
  # Grouping is calculated once in the unzoomed, unpanned map coordinate
- # system. Zooming and dragging the map never changes these groups.
+ # system. Zooming, dragging, and later layout changes never alter the groups.
  if city_station_groups_ready:
   return
+ city_station_group.clear()
+ for i in range(city_defs.size()):
+  city_station_group.append(i)
  var parent:Array=[]
  for i in range(city_defs.size()):
   parent.append(i)
@@ -2004,7 +2006,7 @@ func _start(pos):
   if map_panel_contains(pos):map_pan_active=true;map_pan_start=pos;map_pan_origin=map_pan
   return
  var hit_city=int(hit.split(":")[0])
- if not _city_unlocked(hit_city):
+ if not _station_group_unlocked(hit_city):
   queue_redraw()
   return
  if not stations.has(hit):
@@ -2154,14 +2156,20 @@ func _line_crosses_locked_province(a:Vector2,b:Vector2)->bool:
  return false
 
 func _can_connect_provinces(from_key:String,to_key:String)->bool:
- var from_province=str(city_defs[int(from_key.split(":")[0])].province)
- var to_province=str(city_defs[int(to_key.split(":")[0])].province)
- if from_province==to_province:
-  return true
- var pair=from_province+"|"+to_province
- var reverse_pair=to_province+"|"+from_province
+ var from_members=_station_group_members(int(from_key.split(":")[0]))
+ var to_members=_station_group_members(int(to_key.split(":")[0]))
  var allowed_pairs=["آذربایجان شرقی|اردبیل","آذربایجان شرقی|آذربایجان غربی","آذربایجان شرقی|زنجان","اردبیل|گیلان","زنجان|گیلان","قزوین|گیلان","زنجان|قزوین","زنجان|کردستان","آذربایجان غربی|کردستان","زنجان|همدان","قزوین|همدان","کردستان|همدان","قزوین|البرز","البرز|تهران","البرز|مازندران","تهران|مازندران","تهران|قم","تهران|سمنان","تهران|مرکزی","مازندران|گلستان","مازندران|سمنان","گلستان|سمنان","گلستان|خراسان شمالی","سمنان|خراسان شمالی","خراسان شمالی|خراسان رضوی","سمنان|خراسان رضوی","خراسان رضوی|خراسان جنوبی","خراسان جنوبی|کرمان","کرمان|یزد","یزد|خراسان جنوبی","یزد|اصفهان","یزد|فارس","یزد|اصفهان","اصفهان|قم","اصفهان|مرکزی","اصفهان|چهارمحال و بختیاری","اصفهان|کهگیلویه و بویراحمد","اصفهان|فارس","اصفهان|سمنان","اصفهان|فارس","فارس|بوشهر","فارس|هرمزگان","فارس|کرمان","فارس|کهگیلویه و بویر احمد","بوشهر|خوزستان","بوشهر|هرمزگان","هرمزگان|کرمان","هرمزگان|سیستان و بلوچستان","سیستان و بلوچستان|کرمان","سیستان و بلوچستان|خراسان جنوبی","تهران|قم","قم|مرکزی","قم|اصفهان","تهران|مرکزی","مرکزی|اصفهان","مرکزی|همدان","مرکزی|قزوین","مرکزی|لرستان","اصفهان|چهارمحال و بختیاری","چهارمحال و بختیاری|خوزستان","چهارمحال و بختیاری|کهگیلویه و بویر احمد","چهارمحال و بختیاری|لرستان","کهگیلویه و بویر احمد|فارس","کهگیلویه و بویر احمد|خوزستان","خوزستان|لرستان","خوزستان|ایلام","لرستان|همدان","لرستان|کرمانشاه","لرستان|ایلام","ایلام|کرمانشاه","کرمانشاه|کردستان","کرمانشاه|همدان"]
- return pair in allowed_pairs or reverse_pair in allowed_pairs
+ for from_member in from_members:
+  for to_member in to_members:
+   var from_province=str(city_defs[int(from_member)].province)
+   var to_province=str(city_defs[int(to_member)].province)
+   if from_province==to_province:
+    return true
+   var pair=from_province+"|"+to_province
+   var reverse_pair=to_province+"|"+from_province
+   if pair in allowed_pairs or reverse_pair in allowed_pairs:
+    return true
+ return false
 
 func _road_cost_keys(from_key:String,to_key:String):
  var from_city=int(from_key.split(":")[0])
