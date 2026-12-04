@@ -220,7 +220,7 @@ func _load_boundaries():
   push_error("IRAN PROVINCE MAP: no valid province boundary points found")
   return
  bounds=Rect2(min_lon-0.25,min_lat-0.25,(max_lon-min_lon)+0.5,(max_lat-min_lat)+0.5)
- province_map_texture=load("res://assets/iran_provinces.png") as Texture2D
+ province_map_texture=load("res://assets/IranProvinces.png") as Texture2D
  if province_map_texture==null:
   push_error("IRAN MAP IMAGE: missing res://assets/iran_provinces.png")
  print("IRAN PROVINCE MAP READY: ",provinces.size()," provinces, ",valid_points," boundary points, bounds=",bounds," image_loaded=",province_map_texture!=null)
