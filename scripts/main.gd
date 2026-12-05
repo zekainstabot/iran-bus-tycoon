@@ -766,6 +766,27 @@ func _rebuild_province_draw_cache():
  _rebuild_province_mesh()
  _rebuild_province_hit_areas()
 
+# Simplify only invisible touch geometry; the rendered province map is untouched.
+func _simplify_hit_polygon(source:PackedVector2Array)->PackedVector2Array:
+ if source.size()<=12:
+  return source
+ var result=PackedVector2Array()
+ var last_kept=source[0]
+ result.append(last_kept)
+ for i in range(1,source.size()-1):
+  var point=source[i]
+  if point.distance_squared_to(last_kept)>=6.25:
+   result.append(point)
+   last_kept=point
+ result.append(source[source.size()-1])
+ # Bound physics decomposition cost for unusually detailed coastlines.
+ if result.size()>80:
+  var reduced=PackedVector2Array()
+  for i in range(80):
+   reduced.append(result[int(round(float(i)*float(result.size()-1)/79.0))])
+  result=reduced
+ return result if result.size()>=3 else source
+
 func _rebuild_province_hit_areas():
  if province_hit_root==null:
   province_hit_root=Node2D.new()
@@ -792,8 +813,9 @@ func _rebuild_province_hit_areas():
    var points:PackedVector2Array=component.points
    if points.size()<3:
     continue
+   var simplified_points=_simplify_hit_polygon(points)
    var local_points=PackedVector2Array()
-   for point in points:
+   for point in simplified_points:
     local_points.append(point-map_center)
    var collision=CollisionPolygon2D.new()
    collision.build_mode=CollisionPolygon2D.BUILD_SOLIDS
@@ -802,6 +824,7 @@ func _rebuild_province_hit_areas():
    shape_count+=1
   if shape_count>0:
    province_hit_areas[province_name]=area
+  print("PROVINCE_HIT_AREA_BUILT: ",province_name," shapes=",shape_count)
 
 func _sync_province_hit_transform():
  if province_hit_root==null:
