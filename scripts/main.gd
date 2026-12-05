@@ -78,6 +78,11 @@ var city_base_points:Array=[]
 var city_base_points_rect=Rect2()
 var city_station_group:Array=[]
 var city_station_groups_ready=false
+var city_station_members_cache:Dictionary={}
+var station_group_unlock_cache:Dictionary={}
+var station_group_unlock_cache_key=""
+var province_base_polygon_cache:Array=[]
+var province_base_polygon_cache_rect=Rect2()
 var station_passengers={}
 var station_levels={}
 var selected_station_key=""
@@ -460,6 +465,14 @@ func _rebuild_city_station_offsets():
   while int(parent[root])!=root:
    root=int(parent[root])
   city_station_group[i]=root
+ city_station_members_cache.clear()
+ for i in range(city_defs.size()):
+  var rep=int(city_station_group[i])
+  if not city_station_members_cache.has(rep):
+   city_station_members_cache[rep]=[]
+  city_station_members_cache[rep].append(i)
+ station_group_unlock_cache.clear()
+ station_group_unlock_cache_key=""
  city_station_groups_ready=true
 
 func _ensure_city_base_points():
@@ -477,12 +490,10 @@ func _base_city_point(ci:int)->Vector2:
  _ensure_city_base_points()
  return city_base_points[ci]
 
-func _nearest_safe_country_point(point:Vector2)->Vector2:
- if provinces.is_empty():
-  return point
- var best_point=point
- var best_distance=INF
- var safe_margin=14.0*scale_factor
+func _ensure_province_base_polygon_cache():
+ if not province_base_polygon_cache.is_empty() and province_base_polygon_cache_rect==map_rect:
+  return
+ province_base_polygon_cache.clear()
  for province in provinces:
   for ring in province.rings:
    var polygon=PackedVector2Array()
@@ -494,6 +505,19 @@ func _nearest_safe_country_point(point:Vector2)->Vector2:
    if polygon.size()<3:
     continue
    center/=float(polygon.size())
+   province_base_polygon_cache.append({"points":polygon,"center":center})
+ province_base_polygon_cache_rect=map_rect
+
+func _nearest_safe_country_point(point:Vector2)->Vector2:
+ if provinces.is_empty():
+  return point
+ _ensure_province_base_polygon_cache()
+ var best_point=point
+ var best_distance=INF
+ var safe_margin=14.0*scale_factor
+ for cached in province_base_polygon_cache:
+   var polygon:PackedVector2Array=cached.points
+   var center:Vector2=cached.center
    var inside=Geometry2D.is_point_in_polygon(point,polygon)
    var nearest=Vector2.ZERO
    var edge_distance=INF
@@ -538,19 +562,33 @@ func _station_group_rep(ci:int)->int:
 
 func _station_group_members(ci:int)->Array:
  var rep=_station_group_rep(ci)
- var members:Array=[]
  if rep<0:
-  return members
+  return []
+ if city_station_members_cache.has(rep):
+  return city_station_members_cache[rep]
+ var members:Array=[]
  for i in range(city_defs.size()):
   if _station_group_rep(i)==rep:
    members.append(i)
  return members
 
 func _station_group_unlocked(ci:int)->bool:
+ var rep=_station_group_rep(ci)
+ if rep<0:
+  return false
+ var cache_key=str(level)+"|"+",".join(unlocked_provinces)
+ if cache_key!=station_group_unlock_cache_key:
+  station_group_unlock_cache.clear()
+  station_group_unlock_cache_key=cache_key
+ if station_group_unlock_cache.has(rep):
+  return bool(station_group_unlock_cache[rep])
+ var is_unlocked=false
  for member in _station_group_members(ci):
   if _city_unlocked(int(member)):
-   return true
- return false
+   is_unlocked=true
+   break
+ station_group_unlock_cache[rep]=is_unlocked
+ return is_unlocked
 
 func _canonical_station_key(key:String)->String:
  var parts=key.split(":")
