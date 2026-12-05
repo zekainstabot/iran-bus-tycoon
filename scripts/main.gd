@@ -742,6 +742,8 @@ func _header(s):
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.43),"IRAN • WORLD MAP",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,17*scale_factor,Color("#668ba6"))
  draw_string(ui_font,Vector2(info.position.x+17*scale_factor,info.position.y+info.size.y*.78),"مرحله "+str(level)+"  •  تقسیمات استانی ایران",HORIZONTAL_ALIGNMENT_LEFT,info.size.x-34*scale_factor,19*scale_factor,Color("#315f82"))
 func _rebuild_province_draw_cache():
+ var stage_started=Time.get_ticks_msec()
+ print("PROVINCE_DIAG: draw_cache_start provinces=",provinces.size())
  province_draw_cache.clear()
  for province in provinces:
   var cached_components:Array=[]
@@ -759,12 +761,24 @@ func _rebuild_province_draw_cache():
     polygon.remove_at(polygon.size()-1)
    if polygon.size()<3:
     continue
-   for component in _split_self_intersections(polygon):
+   var split_started=Time.get_ticks_msec()
+   var split_components=_split_self_intersections(polygon)
+   var split_elapsed=Time.get_ticks_msec()-split_started
+   if split_elapsed>100:
+    print("PROVINCE_DIAG: split_slow province=",province.name," points=",polygon.size()," ms=",split_elapsed)
+   for component in split_components:
     if component.size()>=3:
      cached_components.append({"points":component})
   province_draw_cache.append({"name":_normalize_province_name(str(province.name)),"components":cached_components})
+ print("PROVINCE_DIAG: draw_cache_done ms=",Time.get_ticks_msec()-stage_started)
+ stage_started=Time.get_ticks_msec()
+ print("PROVINCE_DIAG: mesh_start")
  _rebuild_province_mesh()
+ print("PROVINCE_DIAG: mesh_done ms=",Time.get_ticks_msec()-stage_started)
+ stage_started=Time.get_ticks_msec()
+ print("PROVINCE_DIAG: hit_areas_start")
  _rebuild_province_hit_areas()
+ print("PROVINCE_DIAG: hit_areas_done ms=",Time.get_ticks_msec()-stage_started)
 
 # Simplify only invisible touch geometry; the rendered province map is untouched.
 func _simplify_hit_polygon(source:PackedVector2Array)->PackedVector2Array:
