@@ -74,6 +74,8 @@ var fleet_tab_rect=Rect2()
 var selected_city=-1
 var city_stats=[]
 var city_station_offsets:Array=[]
+var city_base_points:Array=[]
+var city_base_points_rect=Rect2()
 var city_station_group:Array=[]
 var city_station_groups_ready=false
 var station_passengers={}
@@ -103,8 +105,10 @@ func _ready():
  print("PROVINCE_DIAG: load_boundaries_start")
  _load_boundaries()
  print("PROVINCE_DIAG: load_boundaries_done ms=",Time.get_ticks_msec()-ready_started)
+ print("PROVINCE_DIAG: layout_start")
+ var layout_started=Time.get_ticks_msec()
  _update_layout()
- print("PROVINCE_DIAG: layout_done")
+ print("PROVINCE_DIAG: layout_done ms=",Time.get_ticks_msec()-layout_started)
  for i in range(city_defs.size()):
   city_stats.append({"level":1,"passengers":0,"total_served":0})
  print("PROVINCE_DIAG: city_stats_done count=",city_stats.size())
@@ -426,8 +430,10 @@ func _rebuild_city_station_offsets():
  city_station_offsets.clear()
  for i in range(city_defs.size()):
   city_station_offsets.append(Vector2.ZERO)
- # Group using corrected, fixed base-map positions. Each station is first
- # constrained to the actual Iran polygon, independent of zoom and pan.
+ # Calculate every corrected base-map point once. The previous nested loop
+ # recalculated an expensive full-country polygon search for both cities in
+ # every pair, preventing startup from reaching the layout-complete stage.
+ _ensure_city_base_points()
  if city_station_groups_ready:
   return
  city_station_group.clear()
@@ -437,9 +443,9 @@ func _rebuild_city_station_offsets():
  for i in range(city_defs.size()):
   parent.append(i)
  for i in range(city_defs.size()):
-  var point_i=_base_city_point(i)
+  var point_i:Vector2=city_base_points[i]
   for j in range(i+1,city_defs.size()):
-   var point_j=_base_city_point(j)
+   var point_j:Vector2=city_base_points[j]
    if point_i.distance_to(point_j)<20.0:
     var root_i=i
     while int(parent[root_i])!=root_i:
@@ -456,10 +462,20 @@ func _rebuild_city_station_offsets():
   city_station_group[i]=root
  city_station_groups_ready=true
 
+func _ensure_city_base_points():
+ if city_base_points.size()==city_defs.size() and city_base_points_rect==map_rect:
+  return
+ city_base_points.clear()
+ for city in city_defs:
+  var original=_base_map_xy(city.p.x,city.p.y)
+  city_base_points.append(_nearest_safe_country_point(original))
+ city_base_points_rect=map_rect
+
 func _base_city_point(ci:int)->Vector2:
- var city=city_defs[ci]
- var original=_base_map_xy(city.p.x,city.p.y)
- return _nearest_safe_country_point(original)
+ if ci<0 or ci>=city_defs.size():
+  return Vector2.ZERO
+ _ensure_city_base_points()
+ return city_base_points[ci]
 
 func _nearest_safe_country_point(point:Vector2)->Vector2:
  if provinces.is_empty():
