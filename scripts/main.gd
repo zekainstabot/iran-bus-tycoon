@@ -879,9 +879,11 @@ func _rebuild_province_mesh():
  province_image_viewport.size=Vector2i(texture_width,texture_height)
  var texture_scale=Vector2(float(texture_width)/max(1.0,map_rect.size.x),float(texture_height)/max(1.0,map_rect.size.y))
  for province in province_draw_cache:
+  var province_started=Time.get_ticks_msec()
   var province_name=str(province.name)
   if unlocked_provinces.has(province_name):
    continue
+  print("PROVINCE_DIAG: mesh_province_start ",province_name," components=",province.components.size())
   var lock_center=Vector2.ZERO
   var largest_component_area=0.0
   for component in province.components:
@@ -893,7 +895,11 @@ func _rebuild_province_mesh():
     continue
    # Find the area centroid of the largest land component, not the centroid
    # of one arbitrary triangle. This places each marker near the visual center.
+   var triangulate_started=Time.get_ticks_msec()
    var triangles=Geometry2D.triangulate_polygon(texture_points)
+   var triangulate_elapsed=Time.get_ticks_msec()-triangulate_started
+   if triangulate_elapsed>50:
+    print("PROVINCE_DIAG: triangulate_slow province=",province_name," points=",texture_points.size()," ms=",triangulate_elapsed)
    var weighted_center=Vector2.ZERO
    var component_area=0.0
    var largest_triangle_area=0.0
@@ -938,6 +944,7 @@ func _rebuild_province_mesh():
    keyhole.polygon=PackedVector2Array([Vector2(0,4),Vector2(6,10),Vector2(3,20),Vector2(-3,20),Vector2(-6,10)])
    keyhole.color=Color("#f5ead8")
    lock_root.add_child(keyhole)
+  print("PROVINCE_DIAG: mesh_province_done ",province_name," ms=",Time.get_ticks_msec()-province_started)
  province_image_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 func _draw_provinces():
  var center=map_rect.get_center()
