@@ -481,7 +481,7 @@ func _ensure_city_base_points():
  city_base_points.clear()
  for city in city_defs:
   var original=_base_map_xy(city.p.x,city.p.y)
-  city_base_points.append(_nearest_safe_country_point(original))
+  city_base_points.append(_nearest_safe_province_point(original,str(city.province)))
  city_base_points_rect=map_rect
 
 func _base_city_point(ci:int)->Vector2:
@@ -495,6 +495,7 @@ func _ensure_province_base_polygon_cache():
   return
  province_base_polygon_cache.clear()
  for province in provinces:
+  var province_name=_normalize_province_name(str(province.get("name","")))
   for ring in province.rings:
    var polygon=PackedVector2Array()
    var center=Vector2.ZERO
@@ -505,8 +506,62 @@ func _ensure_province_base_polygon_cache():
    if polygon.size()<3:
     continue
    center/=float(polygon.size())
-   province_base_polygon_cache.append({"points":polygon,"center":center})
+   province_base_polygon_cache.append({"name":province_name,"points":polygon,"center":center})
  province_base_polygon_cache_rect=map_rect
+
+func _nearest_safe_province_point(point:Vector2,province_name:String)->Vector2:
+ if provinces.is_empty():
+  return point
+ _ensure_province_base_polygon_cache()
+ var target=_normalize_province_name(province_name)
+ var best_point=point
+ var best_distance=INF
+ var safe_margin=10.0*scale_factor
+ var found_target=false
+ for cached in province_base_polygon_cache:
+  if str(cached.name)!=target:
+   continue
+  found_target=true
+  var polygon:PackedVector2Array=cached.points
+  var center:Vector2=cached.center
+  var inside=Geometry2D.is_point_in_polygon(point,polygon)
+  var nearest=Vector2.ZERO
+  var edge_distance=INF
+  for edge_index in range(polygon.size()):
+   var a=polygon[edge_index]
+   var b=polygon[(edge_index+1)%polygon.size()]
+   var ab=b-a
+   var t=clampf((point-a).dot(ab)/max(0.000001,ab.length_squared()),0.0,1.0)
+   var candidate=a+ab*t
+   var d=point.distance_squared_to(candidate)
+   if d<edge_distance:
+    edge_distance=d
+    nearest=candidate
+  if inside and edge_distance>=safe_margin*safe_margin:
+   return point
+  var direction=(center-nearest).normalized()
+  if direction.length_squared()<0.5:
+   direction=(center-point).normalized()
+  if direction.length_squared()<0.5:
+   continue
+  for step in range(0,32):
+   var inset=nearest+direction*(safe_margin+float(step)*1.5)
+   if Geometry2D.is_point_in_polygon(inset,polygon):
+    var inset_distance=INF
+    for edge_index in range(polygon.size()):
+     var a=polygon[edge_index]
+     var b=polygon[(edge_index+1)%polygon.size()]
+     var ab=b-a
+     var t=clampf((inset-a).dot(ab)/max(0.000001,ab.length_squared()),0.0,1.0)
+     inset_distance=min(inset_distance,inset.distance_squared_to(a+ab*t))
+    if inset_distance>=safe_margin*safe_margin*0.81:
+     var total_distance=point.distance_squared_to(inset)
+     if total_distance<best_distance:
+      best_distance=total_distance
+      best_point=inset
+ if not found_target:
+  push_warning("No province polygon found for city province: "+target)
+ return best_point
 
 func _nearest_safe_country_point(point:Vector2)->Vector2:
  if provinces.is_empty():
@@ -1046,12 +1101,12 @@ func _draw_roads():
    draw_line(a,b,col,2.2*scale_factor,true)
 func _draw_station_icon(p:Vector2,active:bool):
  # Station artwork scales with the same zoom transform as the map.
- var station_scale=scale_factor*map_zoom*0.68
+ var station_scale=scale_factor*map_zoom*0.54
  var body=Color("#16a99b") if active else Color("#e8a53c")
- draw_rect(Rect2(p+Vector2(-9,-8)*station_scale,Vector2(20,19)*station_scale),Color("#536d70"),true,4*station_scale)
- draw_rect(Rect2(p+Vector2(-10,-10)*station_scale,Vector2(20,19)*station_scale),body,true,4*station_scale)
- draw_colored_polygon(PackedVector2Array([p+Vector2(-12,-10)*station_scale,p+Vector2(0,-17)*station_scale,p+Vector2(12,-10)*station_scale]),Color("#f7d45c"))
- draw_rect(Rect2(p+Vector2(-4,-5)*station_scale,Vector2(8,10)*station_scale),Color("#eaf7ed"),true,1*station_scale)
+ draw_rect(Rect2(p+Vector2(-7,-6)*station_scale,Vector2(14,14)*station_scale),Color("#536d70"),true,3*station_scale)
+ draw_rect(Rect2(p+Vector2(-7,-7)*station_scale,Vector2(14,14)*station_scale),body,true,3*station_scale)
+ draw_colored_polygon(PackedVector2Array([p+Vector2(-8,-7)*station_scale,p+Vector2(0,-12)*station_scale,p+Vector2(8,-7)*station_scale]),Color("#f7d45c"))
+ draw_rect(Rect2(p+Vector2(-3,-4)*station_scale,Vector2(6,7)*station_scale),Color("#eaf7ed"),true,1*station_scale)
 func _waiting_total_at_station(station_key:String)->int:
  if not station_passengers.has(station_key):
   return 0
@@ -1072,7 +1127,7 @@ func _bus_capacity(bus:Dictionary)->int:
  return 15+max(0,int(bus.get("level",1))-1)*4+max(0,int(bus.get("capacity_level",0)))*3
 
 func _draw_city_nodes():
- var station_scale=scale_factor*map_zoom*0.68
+ var station_scale=scale_factor*map_zoom*0.54
  for ci in range(city_defs.size()):
   if _station_group_rep(ci)!=ci or not _station_group_unlocked(ci):
    continue
@@ -1083,7 +1138,7 @@ func _draw_city_nodes():
   if stations.has(k):
    _draw_station_icon(p,true)
    if upgrade_mode and selected_station_key==k:
-    draw_arc(p,25*station_scale,0,TAU,32,Color("#d18b32"),3*station_scale,true)
+    draw_arc(p,18*station_scale,0,TAU,28,Color("#d18b32"),2*station_scale,true)
    if _station_level(k)>1:
     draw_circle(p+Vector2(-13,13)*station_scale,7*station_scale,Color("#526f9b"))
     draw_string(ui_font,p+Vector2(-18,17)*station_scale,str(_station_level(k)),HORIZONTAL_ALIGNMENT_CENTER,10*station_scale,9*station_scale,TEXT)
@@ -1093,8 +1148,8 @@ func _draw_city_nodes():
     draw_circle(badge_pos,10*station_scale,Color("#d18b32"))
     draw_string(ui_font,badge_pos+Vector2(-7,4)*station_scale,str(min(waiting_count,99)),HORIZONTAL_ALIGNMENT_CENTER,14*station_scale,11*scale_factor,TEXT)
   else:
-   draw_circle(p,15*station_scale,Color("#fffdf2"))
-   draw_arc(p,18*station_scale,0,TAU,28,Color("#e4a43c"),3*station_scale,true)
+   draw_circle(p,10*station_scale,Color("#fffdf2"))
+   draw_arc(p,13*station_scale,0,TAU,24,Color("#e4a43c"),2*station_scale,true)
    _draw_station_icon(p,false)
   var members=_station_group_members(ci)
   if members.size()>1:
