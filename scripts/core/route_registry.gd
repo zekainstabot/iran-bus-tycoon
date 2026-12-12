@@ -6,6 +6,15 @@ var _letter_pools: Dictionary = {}
 var _next_index_by_mode: Dictionary = {}
 var _released_ids_by_mode: Dictionary = {}
 
+func configure_default_letter_pools() -> void:
+	configure_letter_pools({
+		"walk": ["A", "B", "C", "D", "E"],
+		"motorcycle": ["F", "G", "H", "I", "J"],
+		"taxi": ["K", "L", "M", "N", "O"],
+		"bus": ["P", "Q", "R", "S", "T"],
+		"truck": ["U", "V", "W", "X", "Y", "Z"]
+	})
+
 func configure_letter_pools(pools: Dictionary) -> void:
 	_letter_pools = pools.duplicate(true)
 	for mode in _letter_pools:
