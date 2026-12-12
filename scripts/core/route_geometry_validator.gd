@@ -19,6 +19,8 @@ func validate_route(points: PackedVector2Array, level: String, existing_routes: 
 			continue
 		var existing_level: String = str(existing.get("level", "surface"))
 		var shared := _shared_collinear_length(points, existing_points)
+		if level == "tunnel" and existing_level == "bridge":
+			continue
 		if level == "tunnel" and existing_level != "tunnel":
 			var tunnel_ratio := shared / minf(candidate_length, _polyline_length(existing_points))
 			if tunnel_ratio >= 0.95:
@@ -29,7 +31,8 @@ func validate_route(points: PackedVector2Array, level: String, existing_routes: 
 		if level != existing_level:
 			continue
 		var ratio := shared / minf(candidate_length, _polyline_length(existing_points))
-		if ratio > NORMAL_OVERLAP_LIMIT:
+		var overlap_limit := TUNNEL_OVERLAP_LIMIT if level == "tunnel" else NORMAL_OVERLAP_LIMIT
+		if ratio > overlap_limit:
 			return {"valid": false, "reason": "Routes on the same level overlap by more than two percent.", "conflict": str(route_id)}
 	return {"valid": true, "reason": ""}
 
