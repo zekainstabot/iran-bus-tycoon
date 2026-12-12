@@ -126,7 +126,7 @@ func delete_route(route_id: String) -> Array[String]:
 		vehicle_ids.append(str(vehicle_id))
 		_disembark_vehicle(str(vehicle_id))
 		movement.stop_vehicle(str(vehicle_id))
-	var returned := garage.delete_route_and_return_fleet(route_id)
+	var returned: Array[String] = garage.delete_route_and_return_fleet(route_id)
 	network_revision += 1
 	return returned
 
@@ -169,7 +169,7 @@ func return_vehicle(vehicle_id: String) -> bool:
 	movement.stop_vehicle(vehicle_id)
 	if network.vehicle_to_route.has(vehicle_id):
 		network.set_vehicle_active(vehicle_id, false)
-	var returned := garage.return_to_garage(vehicle_id)
+	var returned: bool = garage.return_to_garage(vehicle_id)
 	if returned:
 		network_revision += 1
 	return returned
