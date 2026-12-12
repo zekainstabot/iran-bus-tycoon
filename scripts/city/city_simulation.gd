@@ -445,6 +445,10 @@ func claim_mission(mission_id: String) -> int:
 
 func _refresh_missions() -> void:
 	var upgrades := 0
+	var satisfaction_total := 0.0
+	for citizen_id in citizen_demand.citizens:
+		satisfaction_total += float(citizen_demand.citizens[citizen_id].satisfaction)
+	var average_satisfaction := 100.0 if citizen_demand.citizens.is_empty() else satisfaction_total / float(citizen_demand.citizens.size()) * 100.0
 	for station_id in stations:
 		if int(stations[station_id].get("level", 1)) > 1:
 			upgrades += 1
@@ -453,5 +457,6 @@ func _refresh_missions() -> void:
 		"vehicles": garage.vehicles.size(),
 		"passengers": completed_passengers,
 		"freight": delivered_freight,
-		"upgrades": upgrades
+		"upgrades": upgrades,
+		"satisfaction": int(round(average_satisfaction))
 	})
