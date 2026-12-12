@@ -100,6 +100,10 @@ func create_route(mode: String, station_a: String, station_b: String, points: Pa
 	if not network.add_route(route_id, mode, station_a, station_b, capacity, complete_points, level):
 		registry.release_route_id(mode, route_id)
 		return ""
+	var route_record: Dictionary = network.routes[route_id]
+	route_record["travel_time"] = _polyline_length(complete_points) / maxf(1.0, float(VEHICLE_CATALOG[mode].get("speed", 50.0)))
+	route_record["available_seats"] = 0
+	network.routes[route_id] = route_record
 	return route_id
 
 func delete_route(route_id: String) -> Array[String]:
@@ -164,6 +168,7 @@ func get_vehicle_position(vehicle_id: String) -> Vector2:
 
 func update(delta: float) -> void:
 	movement.update(delta)
+	_refresh_route_loads()
 	_process_citizen_journeys(delta)
 	_process_freight_orders()
 	_simulation_clock_minutes += delta * 60.0
@@ -358,3 +363,23 @@ func _seed_hidden_city() -> void:
 			"patience_minutes": 25.0 + float(index % 5) * 3.0
 		}
 		citizen_demand.register_citizen(profile)
+
+func _refresh_route_loads() -> void:
+	for route_id in network.routes:
+		var route: Dictionary = network.routes[route_id]
+		var total_seats := 0
+		var occupied_seats := 0
+		for vehicle_id in route.get("active_vehicles", []):
+			var state: Dictionary = movement.runtime.get(str(vehicle_id), {})
+			total_seats += int(state.get("passenger_capacity", 0))
+			occupied_seats += movement.get_vehicle_passenger_count(str(vehicle_id))
+		route["available_seats"] = maxi(0, total_seats - occupied_seats)
+		route["total_seats"] = total_seats
+		route["occupied_seats"] = occupied_seats
+		network.routes[route_id] = route
+
+func _polyline_length(points: PackedVector2Array) -> float:
+	var total := 0.0
+	for index in range(points.size() - 1):
+		total += points[index].distance_to(points[index + 1])
+	return total
