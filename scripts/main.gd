@@ -485,13 +485,14 @@ func _handle_garage_press(position: Vector2) -> void:
 		var new_vehicle := simulation.purchase_vehicle(selected_mode)
 		if new_vehicle != "":
 			garage_selected_vehicle = new_vehicle
+			garage_selected_station = ""
+			garage_selected_route = ""
+			garage_scroll_offset = 0
 			status_message = "Vehicle purchased and stored in garage."
 			status_timer = 3.0
 		else:
 			status_message = "Not enough city funds."
 			status_timer = 3.0
-			garage_selected_station = ""
-			garage_selected_route = ""
 		queue_redraw()
 		return
 	var free_vehicles: Array[Dictionary] = simulation.get_garage_inventory(selected_mode)
