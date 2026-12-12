@@ -8,7 +8,7 @@ func _init(transport_network = null) -> void:
 	network = transport_network
 
 func purchase_vehicle(vehicle_id: String, mode: String, specifications: Dictionary = {}) -> bool:
-	if vehicle_id.is_empty() or mode.is_empty() or vehicles.has(vehicle_id):
+	if vehicle_id.is_empty() or not ["walk", "motorcycle", "taxi", "bus", "truck"].has(mode) or vehicles.has(vehicle_id):
 		return false
 	vehicles[vehicle_id] = {
 		"id": vehicle_id,
