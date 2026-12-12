@@ -179,13 +179,28 @@ func _draw_streets() -> void:
 
 func _draw_station(station_id: String, point: Vector2) -> void:
 	var is_selected := station_id == selected_station
-	draw_circle(point, 21 if is_selected else 19, Color("#ffffff"))
-	draw_circle(point, 16, ACCENT if is_selected else STATION_BLUE)
-	draw_circle(point, 5, Color.WHITE)
+	# Stations are map locations with a visible footprint, not tiny point markers.
+	var outer_radius := 31.0 if is_selected else 29.0
+	var inner_radius := 25.0
+	draw_circle(point, outer_radius, Color("#ffffff"))
+	draw_arc(point, outer_radius, 0.0, TAU, 48, ACCENT if is_selected else Color("#9aadb0"), 2.5, true)
+	draw_circle(point, inner_radius, Color("#dcebed") if is_selected else Color("#e8f0ef"))
+	# Compact transit-hub building icon: roof, facade, entrance and windows.
+	var building := Rect2(point + Vector2(-13.0, -5.0), Vector2(26.0, 17.0))
+	draw_rect(Rect2(building.position + Vector2(1.0, 2.0), building.size), Color("#203b43"), true, 3.0)
+	draw_colored_polygon(PackedVector2Array([
+		point + Vector2(-16.0, -6.0),
+		point + Vector2(0.0, -17.0),
+		point + Vector2(16.0, -6.0)
+	]), Color("#e2a84d") if is_selected else Color("#3d8190"))
+	draw_rect(building, Color("#f8fbf8"), true, 2.0)
+	draw_rect(Rect2(point + Vector2(-3.0, 4.0), Vector2(6.0, 8.0)), Color("#3d8190"), true, 1.0)
+	draw_rect(Rect2(point + Vector2(-10.0, -2.0), Vector2(5.0, 5.0)), Color("#9bcbd2"), true, 1.0)
+	draw_rect(Rect2(point + Vector2(5.0, -2.0), Vector2(5.0, 5.0)), Color("#9bcbd2"), true, 1.0)
 	var station_number := station_id.replace("station_", "")
 	var label := "STATION " + station_number
 	var label_size := Vector2(110, 30)
-	var label_rect := Rect2(point + Vector2(-label_size.x * 0.5, 27), label_size)
+	var label_rect := Rect2(point + Vector2(-label_size.x * 0.5, 34), label_size)
 	draw_rect(label_rect, Color("#ffffff"), true, 8)
 	draw_string(ui_font, label_rect.position + Vector2(8, 20), label, HORIZONTAL_ALIGNMENT_CENTER, label_rect.size.x - 16, 11, INK)
 
@@ -573,7 +588,7 @@ func _create_station_at(position: Vector2) -> void:
 
 func _find_station_at(position: Vector2) -> String:
 	for station_id in station_points:
-		if station_points[station_id].distance_to(position) <= 35.0:
+		if station_points[station_id].distance_to(position) <= 32.0:
 			return str(station_id)
 	return ""
 
