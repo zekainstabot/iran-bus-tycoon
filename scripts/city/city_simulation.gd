@@ -8,6 +8,7 @@ const VehicleGarage = preload("res://scripts/core/vehicle_garage.gd")
 const VehicleMovement = preload("res://scripts/core/vehicle_movement_simulator.gd")
 const CitizenDemand = preload("res://scripts/city/citizen_demand_simulator.gd")
 const JourneyPlanner = preload("res://scripts/city/transit_journey_planner.gd")
+const FreightDemand = preload("res://scripts/city/freight_demand_simulator.gd")
 
 const ROUTE_CAPACITY := {"walk": 20, "motorcycle": 12, "taxi": 10, "bus": 10, "truck": 5}
 const VEHICLE_CATALOG := {
@@ -25,10 +26,12 @@ var garage
 var movement
 var citizen_demand
 var journey_planner
+var freight_demand
 var stations: Dictionary = {}
 var money: int = 5000
 var completed_passengers: int = 0
 var cancelled_trips: int = 0
+var delivered_freight: int = 0
 var _vehicle_serial: int = 0
 var _simulation_clock_minutes: float = 7.0 * 60.0
 var _last_goal_hour: int = -1
@@ -43,6 +46,7 @@ func _init() -> void:
 	movement = VehicleMovement.new(network, garage)
 	citizen_demand = CitizenDemand.new()
 	journey_planner = JourneyPlanner.new()
+	freight_demand = FreightDemand.new()
 	register_station("station_1", Vector2.ZERO, 20)
 	register_station("station_2", Vector2.ZERO, 20)
 	_seed_hidden_city()
@@ -129,7 +133,7 @@ func assign_vehicle(vehicle_id: String, route_id: String) -> bool:
 		garage.return_to_garage(vehicle_id)
 		return false
 	var spec: Dictionary = garage.get_vehicle(vehicle_id).get("specifications", {})
-	if not movement.start_vehicle(vehicle_id, float(spec.get("speed", 50.0)), int(spec.get("passenger_capacity", 1))):
+	if not movement.start_vehicle(vehicle_id, float(spec.get("speed", 50.0)), int(spec.get("passenger_capacity", 1)), int(spec.get("cargo_capacity", 0))):
 		network.set_vehicle_active(vehicle_id, false)
 		garage.return_to_garage(vehicle_id)
 		return false
@@ -161,11 +165,13 @@ func get_vehicle_position(vehicle_id: String) -> Vector2:
 func update(delta: float) -> void:
 	movement.update(delta)
 	_process_citizen_journeys(delta)
+	_process_freight_orders()
 	_simulation_clock_minutes += delta * 60.0
 	var hour: int = int(floor(_simulation_clock_minutes / 60.0)) % 24
 	if hour != _last_goal_hour:
 		_last_goal_hour = hour
 		_refresh_citizen_goals(hour)
+		_refresh_freight_orders(hour)
 	if _simulation_clock_minutes >= 24.0 * 60.0:
 		_simulation_clock_minutes = fmod(_simulation_clock_minutes, 24.0 * 60.0)
 		citizen_demand.advance_day()
@@ -277,6 +283,38 @@ func _process_citizen_journeys(delta: float) -> void:
 				continue
 		citizen_journeys[citizen_id] = trip
 
+func _refresh_freight_orders(hour: int) -> void:
+	if not [8, 12, 16, 20].has(hour):
+		return
+	var amount := 6 + int(freight_demand.serial % 10)
+	freight_demand.create_order("station_2", "station_1", amount, amount * 18)
+
+func _process_freight_orders() -> void:
+	for order in freight_demand.get_waiting_orders():
+		var origin: String = str(order.get("origin_station", ""))
+		var destination: String = str(order.get("destination_station", ""))
+		for vehicle_id in network.vehicle_to_route.keys():
+			var vehicle_key: String = str(vehicle_id)
+			var route_id: String = str(network.vehicle_to_route[vehicle_id])
+			if str(network.routes[route_id].get("mode", "")) != "truck":
+				continue
+			var route: Dictionary = network.routes[route_id]
+			var connects_pair := (str(route["from"]) == origin and str(route["to"]) == destination) or (str(route["to"]) == origin and str(route["from"]) == destination)
+			if not connects_pair or not movement.is_at_station(vehicle_key, origin, stations):
+				continue
+			if movement.try_load_cargo(vehicle_key, str(order["id"]), destination, int(order["amount"])):
+				freight_demand.mark_loaded(str(order["id"]), vehicle_key)
+				break
+	for order in freight_demand.get_active_orders():
+		var vehicle_id: String = str(order.get("vehicle_id", ""))
+		var destination: String = str(order.get("destination_station", ""))
+		if movement.is_at_station(vehicle_id, destination, stations):
+			var cargo: Dictionary = movement.unload_cargo(vehicle_id, str(order["id"]))
+			if not cargo.is_empty():
+				var delivered: Dictionary = freight_demand.mark_delivered(str(order["id"]))
+				money += int(delivered.get("reward", 0))
+				delivered_freight += 1
+
 func _queue_citizen(station_id: String, citizen_id: String) -> void:
 	if not stations.has(station_id):
 		return
@@ -305,6 +343,7 @@ func _seed_hidden_city() -> void:
 	citizen_demand.register_zone("commercial_east", "commercial", ["station_2"])
 	citizen_demand.register_zone("industrial_east", "industrial", ["station_2"])
 	citizen_demand.register_zone("leisure_west", "leisure", ["station_1"])
+	citizen_demand.register_zone("commercial_west", "commercial", ["station_1"])
 	for index in range(24):
 		var home_zone := "residential_west" if index % 2 == 0 else "commercial_east"
 		var work_zone := "industrial_east" if index % 3 == 0 else "commercial_east"
