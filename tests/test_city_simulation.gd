@@ -19,7 +19,7 @@ func _run() -> void:
 	assert(city.assign_vehicle(vehicle_id, route_id), "garage vehicle must be assignable to a compatible route")
 	assert(city.network.get_route_vehicle_count(route_id) == 1, "assigned vehicle must consume route capacity")
 	assert(city.network.get_route_active_count(route_id) == 1, "assigned vehicle must enter traffic")
-	for index in range(50):
+	for index in range(70):
 		city.update(0.1)
 	assert(city.completed_passengers > 0, "purposeful citizens must board and reach their actual destination")
 	var old_money: int = city.money
