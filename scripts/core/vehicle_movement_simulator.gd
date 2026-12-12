@@ -1,71 +1,69 @@
-extends RefCounted
-## Moves owned vehicles along their assigned route polylines, reversing at endpoints.
+undefined
+func get_route_id(vehicle_id: String) -> String:
+	return str(runtime.get(vehicle_id, {}).get("route_id", ""))
 
-var network
-var garage
-var runtime: Dictionary = {}
-
-func _init(transport_network = null, vehicle_garage = null) -> void:
-	network = transport_network
-	garage = vehicle_garage
-
-func start_vehicle(vehicle_id: String, speed: float = 90.0) -> bool:
-	if network == null or garage == null or not network.vehicle_to_route.has(vehicle_id):
+func is_at_station(vehicle_id: String, station_id: String, stations: Dictionary, radius: float = 14.0) -> bool:
+	if not runtime.has(vehicle_id) or network == null:
 		return false
-	var route_id: String = str(network.vehicle_to_route[vehicle_id])
+	var state: Dictionary = runtime[vehicle_id]
+	var route_id: String = str(state.get("route_id", ""))
+	if not network.routes.has(route_id) or not stations.has(station_id):
+		return false
 	var route: Dictionary = network.routes[route_id]
 	var points: PackedVector2Array = route.get("points", PackedVector2Array())
 	if points.size() < 2:
 		return false
-	runtime[vehicle_id] = {"route_id": route_id, "distance": 0.0, "direction": 1.0, "speed": maxf(1.0, speed), "position": points[0]}
+	var position: Vector2 = state.get("position", Vector2.ZERO)
+	var direction: float = float(state.get("direction", 1.0))
+	if str(route.get("from", "")) == station_id:
+		return direction > 0.0 and position.distance_to(stations[station_id]["position"]) <= radius
+	if str(route.get("to", "")) == station_id:
+		return direction < 0.0 and position.distance_to(stations[station_id]["position"]) <= radius
+	return false
+
+func try_board(vehicle_id: String, passenger_id: String, destination_station: String, passenger_count: int = 1) -> bool:
+	if not runtime.has(vehicle_id) or passenger_id.is_empty():
+		return false
+	var state: Dictionary = runtime[vehicle_id]
+	var passengers: Array = state.get("passengers", [])
+	for passenger in passengers:
+		if str(passenger.get("id", "")) == passenger_id:
+			return true
+	var occupied := 0
+	for passenger in passengers:
+		occupied += int(passenger.get("count", 1))
+	if occupied + passenger_count > int(state.get("passenger_capacity", 1)):
+		return false
+	passengers.append({"id": passenger_id, "destination": destination_station, "count": passenger_count})
+	state["passengers"] = passengers
+	runtime[vehicle_id] = state
 	return true
 
-func stop_vehicle(vehicle_id: String) -> void:
-	runtime.erase(vehicle_id)
-
-func update(delta: float) -> void:
-	if network == null:
-		return
-	for vehicle_id in runtime.keys():
-		var state: Dictionary = runtime[vehicle_id]
-		var route_id: String = str(state.get("route_id", ""))
-		if not network.routes.has(route_id):
-			runtime.erase(vehicle_id)
-			continue
-		var points: PackedVector2Array = network.routes[route_id].get("points", PackedVector2Array())
-		var total_length := _polyline_length(points)
-		if total_length <= 0.0:
-			continue
-		var distance := float(state.get("distance", 0.0)) + float(state.get("direction", 1.0)) * float(state.get("speed", 90.0)) * delta
-		if distance >= total_length:
-			distance = total_length
-			state["direction"] = -1.0
-		elif distance <= 0.0:
-			distance = 0.0
-			state["direction"] = 1.0
-		state["distance"] = distance
-		state["position"] = _point_at_distance(points, distance)
-		runtime[vehicle_id] = state
-
-func get_vehicle_position(vehicle_id: String) -> Vector2:
+func has_passenger(vehicle_id: String, passenger_id: String) -> bool:
 	if not runtime.has(vehicle_id):
-		return Vector2.ZERO
-	return runtime[vehicle_id].get("position", Vector2.ZERO)
+		return false
+	for passenger in runtime[vehicle_id].get("passengers", []):
+		if str(passenger.get("id", "")) == passenger_id:
+			return true
+	return false
 
-func get_runtime_snapshot() -> Dictionary:
-	return runtime.duplicate(true)
+func remove_passenger(vehicle_id: String, passenger_id: String) -> bool:
+	if not runtime.has(vehicle_id):
+		return false
+	var state: Dictionary = runtime[vehicle_id]
+	var passengers: Array = state.get("passengers", [])
+	for index in range(passengers.size()):
+		if str(passengers[index].get("id", "")) == passenger_id:
+			passengers.remove_at(index)
+			state["passengers"] = passengers
+			runtime[vehicle_id] = state
+			return true
+	return false
 
-func _polyline_length(points: PackedVector2Array) -> float:
-	var total := 0.0
-	for index in range(points.size() - 1):
-		total += points[index].distance_to(points[index + 1])
-	return total
-
-func _point_at_distance(points: PackedVector2Array, distance: float) -> Vector2:
-	var remaining := distance
-	for index in range(points.size() - 1):
-		var segment := points[index].distance_to(points[index + 1])
-		if remaining <= segment:
-			return points[index].lerp(points[index + 1], remaining / maxf(segment, 0.001))
-		remaining -= segment
-	return points[points.size() - 1]
+func get_vehicle_passenger_count(vehicle_id: String) -> int:
+	if not runtime.has(vehicle_id):
+		return 0
+	var count := 0
+	for passenger in runtime[vehicle_id].get("passengers", []):
+		count += int(passenger.get("count", 1))
+	return count
