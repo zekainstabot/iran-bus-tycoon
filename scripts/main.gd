@@ -182,8 +182,8 @@ func _draw_toolbar(size: Vector2) -> void:
 		var fill: Color = MODE_COLORS[mode] if selected_mode == mode else Color.WHITE
 		draw_rect(rect, fill, true, 10)
 		draw_string(ui_font, rect.position + Vector2(0, 32), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color.WHITE if selected_mode == mode else INK)
-	var actions := ["NEW STATION", "GARAGE", "DELETE", "SURFACE", "BRIDGE", "TUNNEL"]
-	var action_w := (size.x - 36.0 - 5.0 * 5.0) / 6.0
+	var actions := ["NEW STATION", "GARAGE", "DELETE", "SURFACE", "BRIDGE", "TUNNEL", "UPGRADE"]
+	var action_w := (size.x - 36.0 - 5.0 * 6.0) / 7.0
 	for index in range(actions.size()):
 		var rect := Rect2(18.0 + index * (action_w + 5.0), size.y - 137.0, action_w, 48.0)
 		var active := (index == 0 and new_station_mode) or (index == 1 and garage_open) or (index == 2 and delete_mode) or (index == 3 and route_level == "surface") or (index == 4 and route_level == "bridge") or (index == 5 and route_level == "tunnel")
@@ -194,7 +194,7 @@ func _draw_toolbar(size: Vector2) -> void:
 func _draw_garage() -> void:
 	var panel := _garage_panel_rect()
 	draw_rect(panel, Color("#ffffff"), true, 18)
-	draw_rect(panel, Color("#d5ded8"), false, 1.5, 18)
+	draw_rect(panel, Color("#d5ded8"), false, 1.5)
 	draw_string(ui_font, panel.position + Vector2(18, 30), "GARAGE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 	var buy_cost: int = MODE_COSTS[selected_mode]
 	var buy_rect := Rect2(panel.position + Vector2(18, 48), Vector2(panel.size.x - 36, 44))
@@ -315,7 +315,7 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 			return true
 	var action_y := size.y - 137.0
 	if position.y >= action_y and position.y <= action_y + 48.0:
-		var action_w := (size.x - 36.0 - 25.0) / 6.0
+		var action_w := (size.x - 36.0 - 30.0) / 7.0
 		var index := int(floor((position.x - 18.0) / (action_w + 5.0)))
 		match index:
 			0:
@@ -336,6 +336,9 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 				route_level = "bridge"
 			5:
 				route_level = "tunnel"
+			6:
+				if selected_station != "":
+					simulation.upgrade_station(selected_station)
 		queue_redraw()
 		return true
 	return false
