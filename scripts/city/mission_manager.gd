@@ -28,6 +28,8 @@ func refresh(metrics: Dictionary) -> void:
 			continue
 		var definition: Dictionary = record["definition"]
 		var progress: int = int(metrics.get(str(definition["metric"]), 0))
+		if str(mission_id) == "satisfied_city" and int(metrics.get("passengers", 0)) < 10:
+			progress = 0
 		record["progress"] = mini(progress, int(definition["target"]))
 		if progress >= int(definition["target"]):
 			record["status"] = "completed"
