@@ -2,7 +2,7 @@ extends RefCounted
 ## Finds a complete multi-route journey to a citizen's actual destination.
 ## Transfer count is not capped; every reachable station can be considered.
 
-func find_journey(network, start_station: String, destination_station: String, allowed_modes: Array[String] = []) -> Array[Dictionary]:
+func find_journey(network, start_station: String, destination_station: String, allowed_modes: Array[String] = [], mode_preferences: Dictionary = {}) -> Array[Dictionary]:
 	if network == null or start_station.is_empty() or destination_station.is_empty():
 		return []
 	if start_station == destination_station:
@@ -40,7 +40,7 @@ func find_journey(network, start_station: String, destination_station: String, a
 				next_station = from_station
 			if next_station.is_empty() or visited.has(next_station):
 				continue
-			var route_cost: float = _route_generalized_cost(route, network)
+			var route_cost: float = _route_generalized_cost(route, network, mode_preferences)
 			var candidate_cost: float = float(best_cost[current_station]) + route_cost
 			if candidate_cost < float(best_cost.get(next_station, INF)):
 				best_cost[next_station] = candidate_cost
@@ -65,7 +65,7 @@ func find_journey(network, start_station: String, destination_station: String, a
 		cursor = str(step["station_id"])
 	return journey
 
-func _route_generalized_cost(route: Dictionary, network) -> float:
+func _route_generalized_cost(route: Dictionary, network, mode_preferences: Dictionary = {}) -> float:
 	var capacity: int = max(1, int(route.get("capacity", 1)))
 	var active_count: int = network.get_route_active_count(str(route.get("id", "")))
 	var vehicle_count: int = max(1, network.get_route_vehicle_count(str(route.get("id", ""))))
@@ -74,7 +74,8 @@ func _route_generalized_cost(route: Dictionary, network) -> float:
 	var total_seats: int = maxi(1, int(route.get("total_seats", vehicle_count)))
 	var available_seats: int = maxi(0, int(route.get("available_seats", total_seats)))
 	var seat_pressure: float = 1.0 - float(available_seats) / float(total_seats)
-	return length_cost * (1.0 + seat_pressure * 2.0) + wait_cost
+	var mode_preference: float = maxf(0.1, float(mode_preferences.get(str(route.get("mode", "")), 1.0)))
+	return (length_cost * (1.0 + seat_pressure * 2.0) + wait_cost) * mode_preference
 
 func _lowest_cost_station(stations: Array[String], costs: Dictionary) -> String:
 	var selected: String = stations[0]
