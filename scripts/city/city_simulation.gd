@@ -192,7 +192,7 @@ func update(delta: float) -> void:
 	_refresh_missions()
 	_process_citizen_journeys(delta)
 	_process_freight_orders()
-	_simulation_clock_minutes += delta * 60.0
+	_simulation_clock_minutes += delta
 	var hour: int = int(floor(_simulation_clock_minutes / 60.0)) % 24
 	if hour != _last_goal_hour:
 		_last_goal_hour = hour
@@ -234,7 +234,7 @@ func _refresh_citizen_goals(hour: int) -> void:
 			_queue_citizen(origin_station, str(citizen_id))
 
 func _process_citizen_journeys(delta: float) -> void:
-	var waiting_delta := delta * 60.0
+	var waiting_delta := delta
 	for citizen_id in citizen_journeys.keys():
 		if not citizen_demand.citizens.has(citizen_id):
 			citizen_journeys.erase(citizen_id)
