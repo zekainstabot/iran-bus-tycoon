@@ -37,6 +37,7 @@ var pending_delete_route := ""
 var new_station_mode := false
 var garage_open := false
 var garage_selected_vehicle := ""
+var garage_selected_station := ""
 var garage_selected_route := ""
 var ui_font: Font
 
@@ -196,44 +197,69 @@ func _draw_garage() -> void:
 	draw_rect(panel, Color("#ffffff"), true, 18)
 	draw_rect(panel, Color("#d5ded8"), false, 1.5)
 	draw_string(ui_font, panel.position + Vector2(18, 30), "GARAGE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
-	var buy_cost: int = MODE_COSTS[selected_mode]
 	var buy_rect := Rect2(panel.position + Vector2(18, 48), Vector2(panel.size.x - 36, 44))
 	draw_rect(buy_rect, Color("#e8f1eb"), true, 9)
-	draw_string(ui_font, buy_rect.position + Vector2(10, 28), "BUY NEW  -  " + _format_money(buy_cost) + " RIAL", HORIZONTAL_ALIGNMENT_CENTER, buy_rect.size.x - 20, 13, INK)
-	draw_string(ui_font, panel.position + Vector2(18, 122), "AVAILABLE IN GARAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
+	draw_string(ui_font, buy_rect.position + Vector2(10, 28), "BUY NEW  -  " + _format_money(MODE_COSTS[selected_mode]) + " RIAL", HORIZONTAL_ALIGNMENT_CENTER, buy_rect.size.x - 20, 13, INK)
+	draw_string(ui_font, panel.position + Vector2(18, 122), "AVAILABLE IN GARAGE  -  TAP A VEHICLE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
 	var free_vehicles: Array[Dictionary] = simulation.get_garage_inventory(selected_mode)
 	var free_y := panel.position.y + 135.0
-	for index in range(mini(free_vehicles.size(), 4)):
+	for index in range(mini(free_vehicles.size(), 3)):
 		var vehicle: Dictionary = free_vehicles[index]
-		var rect := Rect2(panel.position.x + 18, free_y + index * 38.0, panel.size.x - 36, 32)
+		var rect := Rect2(panel.position.x + 18, free_y + index * 34.0, panel.size.x - 36, 29)
 		var chosen := str(vehicle.get("id", "")) == garage_selected_vehicle
 		draw_rect(rect, Color("#fff1d9") if chosen else Color("#f3f5f2"), true, 7)
-		draw_string(ui_font, rect.position + Vector2(10, 21), str(vehicle.get("id", "")) + "  LV." + str(vehicle.get("level", 1)), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 11, INK)
+		draw_string(ui_font, rect.position + Vector2(10, 20), str(vehicle.get("id", "")) + "  LV." + str(vehicle.get("level", 1)), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 10, INK)
 	if free_vehicles.is_empty():
-		draw_string(ui_font, panel.position + Vector2(20, free_y + 24), "No vehicles in this category yet.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
-	var routes_y := panel.position.y + 305.0
-	draw_string(ui_font, panel.position + Vector2(18, routes_y), "ROUTES  -  SELECT A ROUTE TO ASSIGN / MANAGE", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 36, 11, MUTED)
-	var route_ids: Array[String] = simulation.get_route_ids(selected_mode)
-	for index in range(mini(route_ids.size(), 5)):
+		draw_string(ui_font, panel.position + Vector2(20, free_y + 22), "No vehicles in this category yet.", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MUTED)
+	var routes_y := panel.position.y + 260.0
+	if garage_selected_vehicle != "":
+		draw_string(ui_font, panel.position + Vector2(18, routes_y), "1. CHOOSE A STATION", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
+		var station_ids: Array = station_points.keys()
+		var station_gap := 5.0
+		var station_w := (panel.size.x - 36.0 - station_gap * maxf(0.0, float(mini(station_ids.size(), 5) - 1))) / float(maxi(1, mini(station_ids.size(), 5)))
+		for index in range(mini(station_ids.size(), 5)):
+			var station_id: String = str(station_ids[index])
+			var rect := Rect2(panel.position.x + 18 + index * (station_w + station_gap), routes_y + 10, station_w, 31)
+			draw_rect(rect, Color("#fff1d9") if station_id == garage_selected_station else Color("#f3f5f2"), true, 7)
+			draw_string(ui_font, rect.position + Vector2(0, 20), "ST. " + station_id.replace("station_", ""), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 9, INK)
+		routes_y += 52.0
+		draw_string(ui_font, panel.position + Vector2(18, routes_y), "2. CHOOSE A CONNECTED ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
+	else:
+		draw_string(ui_font, panel.position + Vector2(18, routes_y), "ROUTES  -  SELECT TO MANAGE FLEET", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
+	var route_ids: Array[String] = _get_garage_route_ids()
+	for index in range(mini(route_ids.size(), 3)):
 		var route_id: String = route_ids[index]
-		var rect := Rect2(panel.position.x + 18, routes_y + 12 + index * 39.0, panel.size.x - 36, 33)
+		var rect := Rect2(panel.position.x + 18, routes_y + 12 + index * 34.0, panel.size.x - 36, 29)
 		var chosen := route_id == garage_selected_route
 		var assigned := simulation.get_route_fleet(route_id).size()
 		var capacity: int = int(simulation.network.routes[route_id]["capacity"])
 		draw_rect(rect, Color("#e8f1eb") if chosen else Color("#f3f5f2"), true, 7)
-		draw_string(ui_font, rect.position + Vector2(10, 22), route_id + "     " + str(assigned) + " / " + str(capacity) + " VEHICLES", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 11, INK)
+		draw_string(ui_font, rect.position + Vector2(10, 20), route_id + "     " + str(assigned) + " / " + str(capacity), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 10, INK)
 	if route_ids.is_empty():
-		draw_string(ui_font, panel.position + Vector2(20, routes_y + 35), "Create a route on the map first.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
+		var message := "Choose a station first." if garage_selected_vehicle != "" and garage_selected_station == "" else "No compatible route connected to this station."
+		draw_string(ui_font, panel.position + Vector2(20, routes_y + 35), message, HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 40, 10, MUTED)
 	if garage_selected_route != "" and simulation.network.routes.has(garage_selected_route):
 		var assigned_vehicles: Array[Dictionary] = simulation.get_route_fleet(garage_selected_route)
-		var active_y := panel.position.y + panel.size.y - 112.0
-		draw_string(ui_font, panel.position + Vector2(18, active_y), "ASSIGNED VEHICLES  -  TAP TO RETURN TO GARAGE", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 36, 10, MUTED)
-		for index in range(mini(assigned_vehicles.size(), 2)):
+		var active_y := panel.position.y + panel.size.y - 78.0
+		draw_string(ui_font, panel.position + Vector2(18, active_y), "ASSIGNED VEHICLES  -  TAP TO RETURN", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 36, 9, MUTED)
+		for index in range(mini(assigned_vehicles.size(), 1)):
 			var vehicle: Dictionary = assigned_vehicles[index]
-			var rect := Rect2(panel.position.x + 18, active_y + 12 + index * 34.0, panel.size.x - 36, 29)
+			var rect := Rect2(panel.position.x + 18, active_y + 10, panel.size.x - 36, 27)
 			draw_rect(rect, Color("#f8eee9"), true, 7)
-			draw_string(ui_font, rect.position + Vector2(10, 20), str(vehicle.get("id", "")) + "  RETURN", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 10, INK)
+			draw_string(ui_font, rect.position + Vector2(10, 19), str(vehicle.get("id", "")) + "  RETURN TO GARAGE", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 9, INK)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32, 30), "X", HORIZONTAL_ALIGNMENT_CENTER, -1, 18, MUTED)
+
+func _get_garage_route_ids() -> Array[String]:
+	var result: Array[String] = []
+	for route_id in simulation.get_route_ids(selected_mode):
+		var route: Dictionary = simulation.network.routes[route_id]
+		if garage_selected_vehicle != "":
+			if garage_selected_station == "":
+				continue
+			if str(route.get("from", "")) != garage_selected_station and str(route.get("to", "")) != garage_selected_station:
+				continue
+		result.append(route_id)
+	return result
 
 func _draw_delete_confirmation(size: Vector2) -> void:
 	var rect := Rect2(24, size.y - 285, size.x - 48, 62)
