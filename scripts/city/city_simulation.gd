@@ -145,14 +145,19 @@ func purchase_vehicle(mode: String) -> String:
 		return ""
 	return vehicle_id
 
-func assign_vehicle(vehicle_id: String, route_id: String) -> bool:
+func assign_vehicle(vehicle_id: String, route_id: String, start_station: String = "") -> bool:
+	if not network.routes.has(route_id):
+		return false
+	var route_record: Dictionary = network.routes[route_id]
+	if not start_station.is_empty() and start_station != str(route_record["from"]) and start_station != str(route_record["to"]):
+		return false
 	if not garage.assign_to_route(vehicle_id, route_id):
 		return false
 	if not network.set_vehicle_active(vehicle_id, true):
 		garage.return_to_garage(vehicle_id)
 		return false
 	var spec: Dictionary = garage.get_vehicle(vehicle_id).get("specifications", {})
-	if not movement.start_vehicle(vehicle_id, float(spec.get("speed", 50.0)), int(spec.get("passenger_capacity", 1)), int(spec.get("cargo_capacity", 0))):
+	if not movement.start_vehicle(vehicle_id, float(spec.get("speed", 50.0)), int(spec.get("passenger_capacity", 1)), int(spec.get("cargo_capacity", 0)), start_station):
 		network.set_vehicle_active(vehicle_id, false)
 		garage.return_to_garage(vehicle_id)
 		return false
