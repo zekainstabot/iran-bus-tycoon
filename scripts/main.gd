@@ -494,7 +494,7 @@ func _handle_garage_press(position: Vector2) -> void:
 		if rect.has_point(position):
 			var route_id: String = route_ids[index]
 			if garage_selected_vehicle != "":
-				if simulation.assign_vehicle(garage_selected_vehicle, route_id):
+				if simulation.assign_vehicle(garage_selected_vehicle, route_id, garage_selected_station):
 					garage_selected_vehicle = ""
 					garage_selected_station = ""
 					garage_selected_route = route_id
