@@ -9,7 +9,7 @@ func _init(transport_network = null, vehicle_garage = null) -> void:
 	network = transport_network
 	garage = vehicle_garage
 
-func start_vehicle(vehicle_id: String, speed: float = 90.0, passenger_capacity: int = 1) -> bool:
+func start_vehicle(vehicle_id: String, speed: float = 90.0, passenger_capacity: int = 1, cargo_capacity: int = 0) -> bool:
 	if network == null or garage == null or not network.vehicle_to_route.has(vehicle_id):
 		return false
 	var route_id: String = str(network.vehicle_to_route[vehicle_id])
@@ -17,7 +17,7 @@ func start_vehicle(vehicle_id: String, speed: float = 90.0, passenger_capacity: 
 	var points: PackedVector2Array = route.get("points", PackedVector2Array())
 	if points.size() < 2:
 		return false
-	runtime[vehicle_id] = {"route_id": route_id, "distance": 0.0, "direction": 1.0, "speed": maxf(1.0, speed), "position": points[0], "passenger_capacity": maxi(1, passenger_capacity), "passengers": []}
+	runtime[vehicle_id] = {"route_id": route_id, "distance": 0.0, "direction": 1.0, "speed": maxf(1.0, speed), "position": points[0], "passenger_capacity": maxi(1, passenger_capacity), "passengers": [], "cargo_capacity": maxi(0, cargo_capacity), "cargo": []}
 	return true
 
 func stop_vehicle(vehicle_id: String) -> void:
@@ -132,3 +132,39 @@ func _point_at_distance(points: PackedVector2Array, distance: float) -> Vector2:
 			return points[index].lerp(points[index + 1], remaining / maxf(segment, 0.001))
 		remaining -= segment
 	return points[points.size() - 1]
+
+func try_load_cargo(vehicle_id: String, order_id: String, destination_station: String, amount: int) -> bool:
+	if not runtime.has(vehicle_id) or order_id.is_empty() or amount <= 0:
+		return false
+	var state: Dictionary = runtime[vehicle_id]
+	var cargo: Array = state.get("cargo", [])
+	var loaded := 0
+	for item in cargo:
+		loaded += int(item.get("amount", 0))
+		if str(item.get("id", "")) == order_id:
+			return true
+	if loaded + amount > int(state.get("cargo_capacity", 0)):
+		return false
+	cargo.append({"id": order_id, "destination": destination_station, "amount": amount})
+	state["cargo"] = cargo
+	runtime[vehicle_id] = state
+	return true
+
+func get_vehicle_cargo(vehicle_id: String) -> Array:
+	if not runtime.has(vehicle_id):
+		return []
+	return runtime[vehicle_id].get("cargo", []).duplicate(true)
+
+func unload_cargo(vehicle_id: String, order_id: String) -> Dictionary:
+	if not runtime.has(vehicle_id):
+		return {}
+	var state: Dictionary = runtime[vehicle_id]
+	var cargo: Array = state.get("cargo", [])
+	for index in range(cargo.size()):
+		if str(cargo[index].get("id", "")) == order_id:
+			var delivered: Dictionary = cargo[index].duplicate(true)
+			cargo.remove_at(index)
+			state["cargo"] = cargo
+			runtime[vehicle_id] = state
+			return delivered
+	return {}
