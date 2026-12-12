@@ -19,9 +19,9 @@ func validate_route(points: PackedVector2Array, level: String, existing_routes: 
 			continue
 		var existing_level: String = str(existing.get("level", "surface"))
 		var shared := _shared_collinear_length(points, existing_points)
-		if level == "tunnel" and existing_level == "bridge":
+		if (level == "tunnel" and existing_level == "bridge") or (level == "bridge" and existing_level == "tunnel"):
 			continue
-		if level == "tunnel" and existing_level != "tunnel":
+		if (level == "tunnel" and existing_level == "surface") or (level == "surface" and existing_level == "tunnel"):
 			var tunnel_ratio := shared / minf(candidate_length, _polyline_length(existing_points))
 			if tunnel_ratio >= 0.95:
 				return {"valid": false, "reason": "A tunnel cannot duplicate an existing route beneath it.", "conflict": str(route_id)}
