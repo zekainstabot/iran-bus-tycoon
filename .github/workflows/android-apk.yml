@@ -55,7 +55,9 @@ jobs:
       - name: Test clean city-map startup
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/release/myket-preparation'
         timeout-minutes: 3
-        run: timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_simple_city_map.gd
+        run: |
+          timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_simple_city_map.gd
+          timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_transport_core.gd
 
       - name: Export unsigned debug APK for manifest audit
         if: github.event_name == 'pull_request'
