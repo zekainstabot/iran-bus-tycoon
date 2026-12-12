@@ -34,6 +34,7 @@ var money: int = 5000
 var last_route_error: String = ""
 var completed_passengers: int = 0
 var cancelled_trips: int = 0
+var network_revision: int = 0
 var delivered_freight: int = 0
 var _vehicle_serial: int = 0
 var _simulation_clock_minutes: float = 7.0 * 60.0
@@ -113,6 +114,7 @@ func create_route(mode: String, station_a: String, station_b: String, points: Pa
 	route_record["travel_time"] = _polyline_length(complete_points) / maxf(1.0, float(VEHICLE_CATALOG[mode].get("speed", 50.0)))
 	route_record["available_seats"] = 0
 	network.routes[route_id] = route_record
+	network_revision += 1
 	last_route_error = ""
 	return route_id
 
@@ -122,8 +124,11 @@ func delete_route(route_id: String) -> Array[String]:
 		return vehicle_ids
 	for vehicle_id in network.routes[route_id]["vehicles"]:
 		vehicle_ids.append(str(vehicle_id))
+		_disembark_vehicle(str(vehicle_id))
 		movement.stop_vehicle(str(vehicle_id))
-	return garage.delete_route_and_return_fleet(route_id)
+	var returned := garage.delete_route_and_return_fleet(route_id)
+	network_revision += 1
+	return returned
 
 func purchase_vehicle(mode: String) -> String:
 	if not VEHICLE_CATALOG.has(mode):
@@ -151,13 +156,18 @@ func assign_vehicle(vehicle_id: String, route_id: String) -> bool:
 		network.set_vehicle_active(vehicle_id, false)
 		garage.return_to_garage(vehicle_id)
 		return false
+	network_revision += 1
 	return true
 
 func return_vehicle(vehicle_id: String) -> bool:
+	_disembark_vehicle(vehicle_id)
 	movement.stop_vehicle(vehicle_id)
 	if network.vehicle_to_route.has(vehicle_id):
 		network.set_vehicle_active(vehicle_id, false)
-	return garage.return_to_garage(vehicle_id)
+	var returned := garage.return_to_garage(vehicle_id)
+	if returned:
+		network_revision += 1
+	return returned
 
 func get_route_ids(mode: String = "") -> Array[String]:
 	var result: Array[String] = []
@@ -216,7 +226,7 @@ func _refresh_citizen_goals(hour: int) -> void:
 			continue
 		var journey: Array[Dictionary] = journey_planner.find_journey(network, origin_station, destination_station, ["walk", "motorcycle", "taxi", "bus"])
 		if journey.is_empty():
-			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": [], "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": ""}
+			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": [], "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": "", "planned_revision": network_revision}
 			_queue_citizen(origin_station, str(citizen_id))
 		else:
 			agent.set_journey(journey)
@@ -232,12 +242,18 @@ func _process_citizen_journeys(delta: float) -> void:
 		var trip: Dictionary = citizen_journeys[citizen_id]
 		var agent = citizen_demand.citizens[citizen_id]
 		var legs: Array = trip.get("legs", [])
-		if legs.is_empty() and str(trip.get("status", "")) == "waiting":
-			var retry: Array[Dictionary] = journey_planner.find_journey(network, str(trip.get("origin_station", "")), str(trip.get("destination_station", "")), ["walk", "motorcycle", "taxi", "bus"])
+		if str(trip.get("status", "")) == "waiting" and int(trip.get("planned_revision", -1)) != network_revision:
+			var replan_origin: String = str(trip.get("origin_station", ""))
+			var previous_index: int = int(trip.get("leg_index", 0))
+			if previous_index < legs.size():
+				replan_origin = str(legs[previous_index].get("from_station", replan_origin))
+			var retry: Array[Dictionary] = journey_planner.find_journey(network, replan_origin, str(trip.get("destination_station", "")), ["walk", "motorcycle", "taxi", "bus"])
+			trip["origin_station"] = replan_origin
+			trip["legs"] = retry
+			trip["leg_index"] = 0
+			trip["planned_revision"] = network_revision
+			legs = retry
 			if not retry.is_empty():
-				legs = retry
-				trip["legs"] = retry
-				trip["leg_index"] = 0
 				agent.set_journey(retry)
 		var leg_index: int = int(trip.get("leg_index", 0))
 		if leg_index >= legs.size():
@@ -271,6 +287,7 @@ func _process_citizen_journeys(delta: float) -> void:
 				trip["leg_index"] = leg_index + 1
 				trip["waiting_minutes"] = 0.0
 				trip["status"] = "waiting"
+				trip["planned_revision"] = network_revision
 				if int(trip["leg_index"]) >= legs.size():
 					agent.arrive_at_zone(str(trip.get("destination_zone", "")))
 					citizen_journeys.erase(citizen_id)
@@ -299,6 +316,28 @@ func _process_citizen_journeys(delta: float) -> void:
 				citizen_journeys.erase(citizen_id)
 				continue
 		citizen_journeys[citizen_id] = trip
+
+func _disembark_vehicle(vehicle_id: String) -> void:
+	var nearest_station: String = movement.get_nearest_route_station(vehicle_id, stations)
+	for passenger in movement.get_vehicle_passengers(vehicle_id):
+		var passenger_id: String = str(passenger.get("id", ""))
+		movement.remove_passenger(vehicle_id, passenger_id)
+		if not citizen_journeys.has(passenger_id):
+			continue
+		var trip: Dictionary = citizen_journeys[passenger_id]
+		var fallback_station: String = str(trip.get("origin_station", ""))
+		var recovery_station: String = nearest_station if nearest_station != "" else fallback_station
+		trip["origin_station"] = recovery_station
+		trip["legs"] = []
+		trip["leg_index"] = 0
+		trip["vehicle_id"] = ""
+		trip["status"] = "waiting"
+		trip["waiting_minutes"] = 0.0
+		trip["planned_revision"] = -1
+		citizen_journeys[passenger_id] = trip
+		_queue_citizen(recovery_station, passenger_id)
+	for cargo in movement.get_vehicle_cargo(vehicle_id):
+		freight_demand.return_to_waiting(str(cargo.get("id", "")))
 
 func _refresh_freight_orders(hour: int) -> void:
 	if not [8, 12, 16, 20].has(hour):
