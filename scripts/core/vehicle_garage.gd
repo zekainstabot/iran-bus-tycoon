@@ -69,7 +69,6 @@ func delete_route_and_return_fleet(route_id: String) -> Array[String]:
 	if network == null or not network.routes.has(route_id):
 		return returned
 	var route: Dictionary = network.routes[route_id]
-	var vehicle_ids: Array = route["vehicles"].duplicate()
 	var removed: Array = network.delete_route(route_id)
 	for vehicle_id in removed:
 		var key: String = str(vehicle_id)
