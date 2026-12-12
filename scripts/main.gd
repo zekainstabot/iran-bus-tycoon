@@ -70,7 +70,7 @@ func _draw_blocks() -> void:
 			var rect := Rect2(map_rect.position + Vector2(x * cell_w, y * cell_h) + inset, Vector2(cell_w, cell_h) - inset * 2)
 			if rect.size.x > 12 and rect.size.y > 12:
 				draw_rect(rect, BLOCK_COLOR, true, 7)
-				draw_rect(rect, BLOCK_EDGE, false, 7, 1.0)
+				draw_rect(rect, BLOCK_EDGE, false, 1.0)
 				var inner := rect.grow(-8)
 				if inner.size.x > 8 and inner.size.y > 8:
 					draw_rect(Rect2(inner.position, Vector2(inner.size.x * 0.42, 3)), Color("#b7c8b7"), true)
