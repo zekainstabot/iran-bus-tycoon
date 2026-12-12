@@ -6,7 +6,16 @@ func _initialize() -> void:
 func _run() -> void:
 	var registry_script = load("res://scripts/core/route_registry.gd")
 	var network_script = load("res://scripts/core/transport_network.gd")
-	assert(registry_script != null and network_script != null, "transport core scripts must load")
+	var validator_script = load("res://scripts/core/route_geometry_validator.gd")
+	assert(registry_script != null and network_script != null and validator_script != null, "transport core scripts must load")
+
+	var validator = validator_script.new()
+	var straight_route := PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(40, 40)])
+	assert(validator.validate_route(straight_route, "surface", {}).valid, "normal connected turns must remain valid")
+	var crossing_route := PackedVector2Array([Vector2(0, 0), Vector2(40, 40), Vector2(0, 40), Vector2(40, 0)])
+	assert(not validator.validate_route(crossing_route, "surface", {}).valid, "a route must not cross itself")
+	var overlapping_route := PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(10, 0), Vector2(10, 30)])
+	assert(not validator.validate_route(overlapping_route, "surface", {}).valid, "a route must not retrace its own segments")
 
 	var registry = registry_script.new()
 	registry.configure_letter_pools({
