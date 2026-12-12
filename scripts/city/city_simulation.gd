@@ -195,6 +195,7 @@ func _refresh_citizen_goals(hour: int) -> void:
 		var journey: Array[Dictionary] = journey_planner.find_journey(network, origin_station, destination_station)
 		if journey.is_empty():
 			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": [], "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": ""}
+			_queue_citizen(origin_station, str(citizen_id))
 		else:
 			agent.set_journey(journey)
 			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": journey, "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": ""}
@@ -209,6 +210,13 @@ func _process_citizen_journeys(delta: float) -> void:
 		var trip: Dictionary = citizen_journeys[citizen_id]
 		var agent = citizen_demand.citizens[citizen_id]
 		var legs: Array = trip.get("legs", [])
+		if legs.is_empty() and str(trip.get("status", "")) == "waiting":
+			var retry: Array[Dictionary] = journey_planner.find_journey(network, str(trip.get("origin_station", "")), str(trip.get("destination_station", "")))
+			if not retry.is_empty():
+				legs = retry
+				trip["legs"] = retry
+				trip["leg_index"] = 0
+				agent.set_journey(retry)
 		var leg_index: int = int(trip.get("leg_index", 0))
 		if leg_index >= legs.size():
 			if str(trip.get("status", "")) == "waiting":
@@ -231,9 +239,11 @@ func _process_citizen_journeys(delta: float) -> void:
 				var route: Dictionary = network.routes.get(route_id, {})
 				var mode: String = str(route.get("mode", "walk"))
 				var base_fare: int = int(VEHICLE_CATALOG.get(mode, {}).get("fare_base", 3))
-				var fare := base_fare + int(maxf(1.0, float(route.get("travel_time", 1.0)) * 0.5))
-				money += fare
-				completed_passengers += 1
+				var is_final_leg := leg_index + 1 >= legs.size()
+				if is_final_leg:
+					var fare := base_fare + int(maxf(1.0, float(route.get("travel_time", 1.0)) * 0.5))
+					money += fare
+					completed_passengers += 1
 				trip["vehicle_id"] = ""
 				trip["leg_index"] = leg_index + 1
 				trip["waiting_minutes"] = 0.0
