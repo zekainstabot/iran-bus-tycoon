@@ -7,10 +7,11 @@ func _run() -> void:
 	var script := load("res://scripts/main.gd")
 	assert(script != null, "new main script must load")
 	var game = script.new()
+	root.add_child(game)
+	await process_frame
 	assert(game.money == 5000, "fresh game must start with 5,000 rial")
-	game._update_layout()
 	assert(game.station_points.size() == 2, "fresh map must contain exactly two stations")
-	var size := game.get_viewport_rect().size
+	var size := game.get_viewport().get_visible_rect().size
 	for point in game.station_points:
 		assert(point.x >= 0 and point.x <= size.x, "station must be horizontally visible")
 		assert(point.y >= 0 and point.y <= size.y, "station must be vertically visible")
