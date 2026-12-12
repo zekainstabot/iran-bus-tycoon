@@ -108,15 +108,15 @@ func _draw_header(size: Vector2) -> void:
 	draw_string(ui_font, Vector2(24, 48), "zeka Transport", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, INK)
 	draw_string(ui_font, Vector2(24, 78), "Build and manage your city transport network", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
 	var panel := Rect2(size.x - 190, 22, 166, 62)
-	draw_rect(panel, Color.WHITE, true, 12)
+	draw_rect(panel, Color.WHITE, true)
 	draw_string(ui_font, panel.position + Vector2(14, 23), "CITY FUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MUTED)
 	draw_string(ui_font, panel.position + Vector2(14, 49), _format_money(simulation.money) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
 	var missions_button := Rect2(size.x - 170, 96, 146, 30)
-	draw_rect(missions_button, Color("#ffffff"), true, 8)
+	draw_rect(missions_button, Color("#ffffff"), true)
 	draw_string(ui_font, missions_button.position + Vector2(0, 20), "MISSIONS", HORIZONTAL_ALIGNMENT_CENTER, missions_button.size.x, 11, INK)
 
 func _draw_city_map() -> void:
-	draw_rect(map_rect, MAP_BG, true, 18)
+	draw_rect(map_rect, MAP_BG, true)
 	_draw_blocks()
 	_draw_streets()
 	for route_id in simulation.network.routes:
@@ -157,7 +157,7 @@ func _draw_blocks() -> void:
 			var inset := Vector2(8, 8)
 			var rect := Rect2(map_rect.position + Vector2(x * cell_w, y * cell_h) + inset, Vector2(cell_w, cell_h) - inset * 2)
 			if rect.size.x > 12 and rect.size.y > 12:
-				draw_rect(rect, BLOCK_COLOR, true, 7)
+				draw_rect(rect, BLOCK_COLOR, true)
 				draw_rect(rect, BLOCK_EDGE, false, 1.0)
 				var inner := rect.grow(-8)
 				if inner.size.x > 8 and inner.size.y > 8:
@@ -167,13 +167,13 @@ func _draw_streets() -> void:
 	var road_w := maxf(13.0, map_rect.size.x * 0.025)
 	var y_mid := map_rect.position.y + map_rect.size.y * 0.53
 	var main_road := Rect2(map_rect.position.x + 5, y_mid - road_w * 0.5, map_rect.size.x - 10, road_w)
-	draw_rect(main_road, ROAD_EDGE, true, road_w * 0.5)
-	draw_rect(main_road.grow(-1.5), ROAD_COLOR, true, road_w * 0.5)
+	draw_rect(main_road, ROAD_EDGE, true)
+	draw_rect(main_road.grow(-1.5), ROAD_COLOR, true)
 	for i in range(1, 5):
 		var x := map_rect.position.x + map_rect.size.x * float(i) / 5.0
 		var cross := Rect2(x - road_w * 0.36, map_rect.position.y + 8, road_w * 0.72, map_rect.size.y - 16)
-		draw_rect(cross, ROAD_EDGE, true, road_w * 0.35)
-		draw_rect(cross.grow(-1.5), ROAD_COLOR, true, road_w * 0.35)
+		draw_rect(cross, ROAD_EDGE, true)
+		draw_rect(cross.grow(-1.5), ROAD_COLOR, true)
 	for i in range(1, 13):
 		var x := map_rect.position.x + map_rect.size.x * float(i) / 13.0
 		draw_line(Vector2(x, y_mid), Vector2(x + 5, y_mid), Color("#d7b76c"), 1.5)
@@ -188,21 +188,21 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 	draw_circle(point, inner_radius, Color("#dcebed") if is_selected else Color("#e8f0ef"))
 	# Compact transit-hub building icon: roof, facade, entrance and windows.
 	var building := Rect2(point + Vector2(-13.0, -5.0), Vector2(26.0, 17.0))
-	draw_rect(Rect2(building.position + Vector2(1.0, 2.0), building.size), Color("#203b43"), true, 3.0)
+	draw_rect(Rect2(building.position + Vector2(1.0, 2.0), building.size), Color("#203b43"), true)
 	draw_colored_polygon(PackedVector2Array([
 		point + Vector2(-16.0, -6.0),
 		point + Vector2(0.0, -17.0),
 		point + Vector2(16.0, -6.0)
 	]), Color("#e2a84d") if is_selected else Color("#3d8190"))
-	draw_rect(building, Color("#f8fbf8"), true, 2.0)
-	draw_rect(Rect2(point + Vector2(-3.0, 4.0), Vector2(6.0, 8.0)), Color("#3d8190"), true, 1.0)
-	draw_rect(Rect2(point + Vector2(-10.0, -2.0), Vector2(5.0, 5.0)), Color("#9bcbd2"), true, 1.0)
-	draw_rect(Rect2(point + Vector2(5.0, -2.0), Vector2(5.0, 5.0)), Color("#9bcbd2"), true, 1.0)
+	draw_rect(building, Color("#f8fbf8"), true)
+	draw_rect(Rect2(point + Vector2(-3.0, 4.0), Vector2(6.0, 8.0)), Color("#3d8190"), true)
+	draw_rect(Rect2(point + Vector2(-10.0, -2.0), Vector2(5.0, 5.0)), Color("#9bcbd2"), true)
+	draw_rect(Rect2(point + Vector2(5.0, -2.0), Vector2(5.0, 5.0)), Color("#9bcbd2"), true)
 	var station_number := station_id.replace("station_", "")
 	var label := "STATION " + station_number
 	var label_size := Vector2(110, 30)
 	var label_rect := Rect2(point + Vector2(-label_size.x * 0.5, 34), label_size)
-	draw_rect(label_rect, Color("#ffffff"), true, 8)
+	draw_rect(label_rect, Color("#ffffff"), true)
 	draw_string(ui_font, label_rect.position + Vector2(8, 20), label, HORIZONTAL_ALIGNMENT_CENTER, label_rect.size.x - 16, 11, INK)
 
 func _draw_toolbar(size: Vector2) -> void:
@@ -213,24 +213,24 @@ func _draw_toolbar(size: Vector2) -> void:
 		var mode: String = MODE_ORDER[index]
 		var rect := Rect2(18.0 + index * (button_w + gap), mode_y, button_w, 52.0)
 		var fill: Color = MODE_COLORS[mode] if selected_mode == mode else Color.WHITE
-		draw_rect(rect, fill, true, 10)
+		draw_rect(rect, fill, true)
 		draw_string(ui_font, rect.position + Vector2(0, 32), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color.WHITE if selected_mode == mode else INK)
 	var actions := ["NEW STATION", "GARAGE", "DELETE", "SURFACE", "BRIDGE", "TUNNEL", "UPGRADE"]
 	var action_w := (size.x - 36.0 - 5.0 * 6.0) / 7.0
 	for index in range(actions.size()):
 		var rect := Rect2(18.0 + index * (action_w + 5.0), size.y - 137.0, action_w, 48.0)
 		var active := (index == 0 and new_station_mode) or (index == 1 and garage_open) or (index == 2 and delete_mode) or (index == 3 and route_level == "surface") or (index == 4 and route_level == "bridge") or (index == 5 and route_level == "tunnel") or (index == 6 and selected_station != "")
-		draw_rect(rect, ACCENT if active else Color.WHITE, true, 9)
+		draw_rect(rect, ACCENT if active else Color.WHITE, true)
 		draw_string(ui_font, rect.position + Vector2(0, 29), actions[index], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 9, INK)
 	draw_string(ui_font, Vector2(22, size.y - 65), status_message if status_message != "" else "Choose a vehicle type, then drag from one station to another.", HORIZONTAL_ALIGNMENT_LEFT, size.x - 44, 11, ACCENT if status_message != "" else MUTED)
 
 func _draw_garage() -> void:
 	var panel := _garage_panel_rect()
-	draw_rect(panel, Color("#ffffff"), true, 18)
+	draw_rect(panel, Color("#ffffff"), true)
 	draw_rect(panel, Color("#d5ded8"), false, 1.5)
 	draw_string(ui_font, panel.position + Vector2(18, 30), "GARAGE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 	var buy_rect := Rect2(panel.position + Vector2(18, 48), Vector2(panel.size.x - 36, 44))
-	draw_rect(buy_rect, Color("#e8f1eb"), true, 9)
+	draw_rect(buy_rect, Color("#e8f1eb"), true)
 	draw_string(ui_font, buy_rect.position + Vector2(10, 28), "BUY NEW  -  " + _format_money(MODE_COSTS[selected_mode]) + " RIAL", HORIZONTAL_ALIGNMENT_CENTER, buy_rect.size.x - 20, 13, INK)
 	draw_string(ui_font, panel.position + Vector2(18, 122), "AVAILABLE IN GARAGE  -  TAP A VEHICLE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
 	var free_vehicles: Array[Dictionary] = simulation.get_garage_inventory(selected_mode)
@@ -242,7 +242,7 @@ func _draw_garage() -> void:
 		var vehicle: Dictionary = free_vehicles[index]
 		var rect := Rect2(panel.position.x + 18, free_y + visible_index * 34.0, panel.size.x - 36, 29)
 		var chosen := str(vehicle.get("id", "")) == garage_selected_vehicle
-		draw_rect(rect, Color("#fff1d9") if chosen else Color("#f3f5f2"), true, 7)
+		draw_rect(rect, Color("#fff1d9") if chosen else Color("#f3f5f2"), true)
 		draw_string(ui_font, rect.position + Vector2(10, 20), str(vehicle.get("id", "")) + "  LV." + str(vehicle.get("level", 1)), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 10, INK)
 	if free_vehicles.is_empty():
 		draw_string(ui_font, panel.position + Vector2(20, free_y + 22), "No vehicles in this category yet.", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MUTED)
@@ -258,7 +258,7 @@ func _draw_garage() -> void:
 				break
 			var station_id: String = str(station_ids[index])
 			var rect := Rect2(panel.position.x + 18 + visible_index * (station_w + station_gap), routes_y + 10, station_w, 31)
-			draw_rect(rect, Color("#fff1d9") if station_id == garage_selected_station else Color("#f3f5f2"), true, 7)
+			draw_rect(rect, Color("#fff1d9") if station_id == garage_selected_station else Color("#f3f5f2"), true)
 			draw_string(ui_font, rect.position + Vector2(0, 20), "ST. " + station_id.replace("station_", ""), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 9, INK)
 		routes_y += 52.0
 		draw_string(ui_font, panel.position + Vector2(18, routes_y), "2. CHOOSE A CONNECTED ROUTE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
@@ -274,7 +274,7 @@ func _draw_garage() -> void:
 		var chosen := route_id == garage_selected_route
 		var assigned: int = simulation.get_route_fleet(route_id).size()
 		var capacity: int = int(simulation.network.routes[route_id]["capacity"])
-		draw_rect(rect, Color("#e8f1eb") if chosen else Color("#f3f5f2"), true, 7)
+		draw_rect(rect, Color("#e8f1eb") if chosen else Color("#f3f5f2"), true)
 		draw_string(ui_font, rect.position + Vector2(10, 20), route_id + "     " + str(assigned) + " / " + str(capacity), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 10, INK)
 	if route_ids.is_empty():
 		var message := "Choose a station first." if garage_selected_vehicle != "" and garage_selected_station == "" else "No compatible route connected to this station."
@@ -286,7 +286,7 @@ func _draw_garage() -> void:
 		for index in range(mini(assigned_vehicles.size(), 1)):
 			var vehicle: Dictionary = assigned_vehicles[index]
 			var rect := Rect2(panel.position.x + 18, active_y + 10, panel.size.x - 36, 27)
-			draw_rect(rect, Color("#f8eee9"), true, 7)
+			draw_rect(rect, Color("#f8eee9"), true)
 			draw_string(ui_font, rect.position + Vector2(10, 19), str(vehicle.get("id", "")) + "  RETURN TO GARAGE", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 9, INK)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32, 30), "X", HORIZONTAL_ALIGNMENT_CENTER, -1, 18, MUTED)
 
@@ -310,7 +310,7 @@ func _get_garage_route_ids() -> Array[String]:
 
 func _draw_missions() -> void:
 	var panel := _garage_panel_rect()
-	draw_rect(panel, Color("#ffffff"), true, 18)
+	draw_rect(panel, Color("#ffffff"), true)
 	draw_rect(panel, Color("#d5ded8"), false, 1.5)
 	draw_string(ui_font, panel.position + Vector2(18, 30), "CITY CHALLENGES", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 	var missions: Array[Dictionary] = simulation.get_missions()
@@ -318,7 +318,7 @@ func _draw_missions() -> void:
 		var mission: Dictionary = missions[index]
 		var y := panel.position.y + 48.0 + index * 62.0
 		var row := Rect2(panel.position.x + 14, y, panel.size.x - 28, 54)
-		draw_rect(row, Color("#f3f5f2"), true, 7)
+		draw_rect(row, Color("#f3f5f2"), true)
 		draw_string(ui_font, row.position + Vector2(10, 19), str(mission["title"]), HORIZONTAL_ALIGNMENT_LEFT, row.size.x - 120, 11, INK)
 		draw_string(ui_font, row.position + Vector2(10, 38), str(mission["description"]), HORIZONTAL_ALIGNMENT_LEFT, row.size.x - 120, 9, MUTED)
 		var status_text := str(mission["progress"]) + " / " + str(mission["target"])
@@ -358,7 +358,7 @@ func _handle_missions_press(position: Vector2) -> void:
 
 func _draw_delete_confirmation(size: Vector2) -> void:
 	var rect := Rect2(24, size.y - 285, size.x - 48, 62)
-	draw_rect(rect, Color("#ffffff"), true, 12)
+	draw_rect(rect, Color("#ffffff"), true)
 	draw_string(ui_font, rect.position + Vector2(12, 24), "DELETE " + pending_delete_route + "?", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 24, 13, INK)
 	draw_string(ui_font, rect.position + Vector2(12, 48), "Tap left side to confirm  /  right side to cancel", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 24, 10, MUTED)
 
