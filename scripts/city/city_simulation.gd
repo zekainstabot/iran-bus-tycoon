@@ -229,7 +229,7 @@ func _refresh_citizen_goals(hour: int) -> void:
 		if origin_station == destination_station:
 			agent.arrive_at_zone(destination_zone)
 			continue
-		var journey: Array[Dictionary] = journey_planner.find_journey(network, origin_station, destination_station, ["walk", "motorcycle", "taxi", "bus"])
+		var journey: Array[Dictionary] = journey_planner.find_journey(network, origin_station, destination_station, ["walk", "motorcycle", "taxi", "bus"], agent.mode_preferences)
 		if journey.is_empty():
 			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": [], "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": "", "planned_revision": network_revision}
 			_queue_citizen(origin_station, str(citizen_id))
@@ -252,7 +252,7 @@ func _process_citizen_journeys(delta: float) -> void:
 			var previous_index: int = int(trip.get("leg_index", 0))
 			if previous_index < legs.size():
 				replan_origin = str(legs[previous_index].get("from_station", replan_origin))
-			var retry: Array[Dictionary] = journey_planner.find_journey(network, replan_origin, str(trip.get("destination_station", "")), ["walk", "motorcycle", "taxi", "bus"])
+			var retry: Array[Dictionary] = journey_planner.find_journey(network, replan_origin, str(trip.get("destination_station", "")), ["walk", "motorcycle", "taxi", "bus"], agent.mode_preferences)
 			trip["origin_station"] = replan_origin
 			trip["legs"] = retry
 			trip["leg_index"] = 0
@@ -415,7 +415,8 @@ func _seed_hidden_city() -> void:
 			"work_zone": work_zone,
 			"shopping_zones": ["commercial_east"],
 			"leisure_zones": ["leisure_west"],
-			"patience_minutes": 25.0 + float(index % 5) * 3.0
+			"patience_minutes": 25.0 + float(index % 5) * 3.0,
+			"mobility_class": ["budget", "balanced", "premium"][index % 3]
 		}
 		citizen_demand.register_citizen(profile)
 
