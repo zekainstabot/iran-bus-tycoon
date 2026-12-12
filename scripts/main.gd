@@ -21,6 +21,7 @@ const MODE_COLORS := {
 	"truck": Color("#c64f4f")
 }
 const MODE_COSTS := {"walk": 100, "motorcycle": 650, "taxi": 1800, "bus": 6500, "truck": 8200}
+const ROUTE_LINE_WIDTH := 18.0
 
 var simulation
 var map_rect := Rect2()
@@ -101,7 +102,7 @@ func _draw() -> void:
 	if not pending_delete_route.is_empty():
 		_draw_delete_confirmation(size)
 	if drawing_route and drawing_points.size() > 1:
-		draw_polyline(drawing_points, MODE_COLORS[selected_mode], 7.0, true)
+		draw_polyline(drawing_points, MODE_COLORS[selected_mode], ROUTE_LINE_WIDTH, true)
 
 func _draw_header(size: Vector2) -> void:
 	draw_string(ui_font, Vector2(24, 48), "zeka Transport", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, INK)
@@ -127,7 +128,7 @@ func _draw_city_map() -> void:
 		var color: Color = MODE_COLORS.get(mode, Color.GRAY)
 		if str(route_id) == selected_route_id:
 			color = color.lightened(0.25)
-		draw_polyline(points, color, 8.0 if str(route_id) == selected_route_id else 5.0, true)
+		draw_polyline(points, color, ROUTE_LINE_WIDTH, true)
 		var route_label_point: Vector2 = points[int(points.size() / 2)]
 		draw_string(ui_font, route_label_point + Vector2(4, -10), str(route_id), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, INK)
 		if str(route.get("level", "surface")) == "bridge":
@@ -596,7 +597,7 @@ func _find_route_at(position: Vector2) -> String:
 	for route_id in simulation.network.routes:
 		var points: PackedVector2Array = simulation.network.routes[route_id].get("points", PackedVector2Array())
 		for index in range(points.size() - 1):
-			if _distance_to_segment(position, points[index], points[index + 1]) <= 13.0:
+			if _distance_to_segment(position, points[index], points[index + 1]) <= ROUTE_LINE_WIDTH * 0.5 + 5.0:
 				return str(route_id)
 	return ""
 
