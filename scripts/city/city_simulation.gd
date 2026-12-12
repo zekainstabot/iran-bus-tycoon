@@ -31,6 +31,7 @@ var freight_demand
 var mission_manager
 var stations: Dictionary = {}
 var money: int = 5000
+var last_route_error: String = ""
 var completed_passengers: int = 0
 var cancelled_trips: int = 0
 var delivered_freight: int = 0
@@ -86,27 +87,33 @@ func upgrade_station(station_id: String) -> bool:
 	return true
 
 func create_route(mode: String, station_a: String, station_b: String, points: PackedVector2Array, level: String = "surface") -> String:
+	last_route_error = "Invalid route endpoints or transport category."
 	if not ROUTE_CAPACITY.has(mode) or not stations.has(station_a) or not stations.has(station_b) or station_a == station_b:
 		return ""
 	var complete_points := points.duplicate()
 	if complete_points.size() < 2:
+		last_route_error = "A route needs at least two points."
 		return ""
 	complete_points[0] = stations[station_a]["position"]
 	complete_points[complete_points.size() - 1] = stations[station_b]["position"]
 	var validation: Dictionary = geometry_validator.validate_route(complete_points, level, network.routes)
 	if not bool(validation.get("valid", false)):
+		last_route_error = str(validation.get("reason", "Route geometry is not valid."))
 		return ""
 	var route_id: String = registry.create_route_id(mode)
 	if route_id.is_empty():
+		last_route_error = "No route identifiers are configured for this category."
 		return ""
 	var capacity: int = int(ROUTE_CAPACITY[mode])
 	if not network.add_route(route_id, mode, station_a, station_b, capacity, complete_points, level):
 		registry.release_route_id(mode, route_id)
+		last_route_error = "The route could not be added to the network."
 		return ""
 	var route_record: Dictionary = network.routes[route_id]
 	route_record["travel_time"] = _polyline_length(complete_points) / maxf(1.0, float(VEHICLE_CATALOG[mode].get("speed", 50.0)))
 	route_record["available_seats"] = 0
 	network.routes[route_id] = route_record
+	last_route_error = ""
 	return route_id
 
 func delete_route(route_id: String) -> Array[String]:
