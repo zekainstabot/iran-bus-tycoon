@@ -9,6 +9,8 @@ const GEOMETRY_EPSILON := 0.001
 func validate_route(points: PackedVector2Array, level: String, existing_routes: Dictionary) -> Dictionary:
 	if points.size() < 2:
 		return {"valid": false, "reason": "A route needs at least two points."}
+	if _has_self_intersection(points):
+		return {"valid": false, "reason": "A route cannot cross or overlap itself."}
 	var candidate_length := _polyline_length(points)
 	if candidate_length <= GEOMETRY_EPSILON:
 		return {"valid": false, "reason": "Route length is too short."}
@@ -68,3 +70,39 @@ func _shared_collinear_length(a: PackedVector2Array, b: PackedVector2Array) -> f
 			var overlap := maxf(0.0, minf(al, maxf(p0, p1)) - maxf(0.0, minf(p0, p1)))
 			shared += overlap
 	return shared
+
+
+func _has_self_intersection(points: PackedVector2Array) -> bool:
+	var segment_count := points.size() - 1
+	for i in range(segment_count):
+		var a0: Vector2 = points[i]
+		var a1: Vector2 = points[i + 1]
+		if a0.distance_squared_to(a1) <= GEOMETRY_EPSILON * GEOMETRY_EPSILON:
+			continue
+		for j in range(i + 2, segment_count):
+			# Consecutive segments naturally meet at their shared corner; that is allowed.
+			var b0: Vector2 = points[j]
+			var b1: Vector2 = points[j + 1]
+			if b0.distance_squared_to(b1) <= GEOMETRY_EPSILON * GEOMETRY_EPSILON:
+				continue
+			if _segments_intersect(a0, a1, b0, b1):
+				return true
+	return false
+
+func _segments_intersect(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> bool:
+	var ab := b - a
+	var cd := d - c
+	var denominator := ab.cross(cd)
+	var offset := c - a
+	if absf(denominator) <= GEOMETRY_EPSILON:
+		# Parallel segments intersect only when collinear and their projections overlap.
+		if absf(offset.cross(ab)) > GEOMETRY_EPSILON:
+			return false
+		var axis := ab.normalized()
+		var c_proj := (c - a).dot(axis)
+		var d_proj := (d - a).dot(axis)
+		var overlap := minf(ab.length(), maxf(c_proj, d_proj)) - maxf(0.0, minf(c_proj, d_proj))
+		return overlap >= -GEOMETRY_EPSILON
+	var t := offset.cross(cd) / denominator
+	var u := offset.cross(ab) / denominator
+	return t >= -GEOMETRY_EPSILON and t <= 1.0 + GEOMETRY_EPSILON and u >= -GEOMETRY_EPSILON and u <= 1.0 + GEOMETRY_EPSILON
