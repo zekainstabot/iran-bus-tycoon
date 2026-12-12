@@ -9,7 +9,7 @@ func _init(transport_network = null, vehicle_garage = null) -> void:
 	network = transport_network
 	garage = vehicle_garage
 
-func start_vehicle(vehicle_id: String, speed: float = 90.0, passenger_capacity: int = 1, cargo_capacity: int = 0) -> bool:
+func start_vehicle(vehicle_id: String, speed: float = 90.0, passenger_capacity: int = 1, cargo_capacity: int = 0, start_station: String = "") -> bool:
 	if network == null or garage == null or not network.vehicle_to_route.has(vehicle_id):
 		return false
 	var route_id: String = str(network.vehicle_to_route[vehicle_id])
@@ -17,7 +17,15 @@ func start_vehicle(vehicle_id: String, speed: float = 90.0, passenger_capacity: 
 	var points: PackedVector2Array = route.get("points", PackedVector2Array())
 	if points.size() < 2:
 		return false
-	runtime[vehicle_id] = {"route_id": route_id, "distance": 0.0, "direction": 1.0, "speed": maxf(1.0, speed), "position": points[0], "passenger_capacity": maxi(1, passenger_capacity), "passengers": [], "cargo_capacity": maxi(0, cargo_capacity), "cargo": []}
+	var route_from: String = str(route.get("from", ""))
+	var route_to: String = str(route.get("to", ""))
+	if not start_station.is_empty() and start_station != route_from and start_station != route_to:
+		return false
+	var route_length := _polyline_length(points)
+	var start_distance := route_length if start_station == route_to else 0.0
+	var start_direction := -1.0 if start_station == route_to else 1.0
+	var start_position: Vector2 = points[points.size() - 1] if start_station == route_to else points[0]
+	runtime[vehicle_id] = {"route_id": route_id, "distance": start_distance, "direction": start_direction, "speed": maxf(1.0, speed), "position": start_position, "passenger_capacity": maxi(1, passenger_capacity), "passengers": [], "cargo_capacity": maxi(0, cargo_capacity), "cargo": []}
 	return true
 
 func stop_vehicle(vehicle_id: String) -> void:
