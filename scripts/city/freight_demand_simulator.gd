@@ -53,3 +53,12 @@ func get_active_orders() -> Array[Dictionary]:
 
 func get_order(order_id: String) -> Dictionary:
 	return orders.get(order_id, {}).duplicate(true)
+
+func return_to_waiting(order_id: String) -> bool:
+	if not orders.has(order_id) or str(orders[order_id]["status"]) != "in_transit":
+		return false
+	var order: Dictionary = orders[order_id]
+	order["status"] = "waiting"
+	order["vehicle_id"] = ""
+	orders[order_id] = order
+	return true
