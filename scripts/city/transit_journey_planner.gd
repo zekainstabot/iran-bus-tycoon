@@ -69,15 +69,12 @@ func _route_generalized_cost(route: Dictionary, network) -> float:
 	var capacity: int = max(1, int(route.get("capacity", 1)))
 	var active_count: int = network.get_route_active_count(str(route.get("id", "")))
 	var vehicle_count: int = max(1, network.get_route_vehicle_count(str(route.get("id", ""))))
-	var congestion: float = float(active_count) / float(capacity)
-	var coverage: float = float(active_count) / float(vehicle_count)
-	var wait_cost: float = 1.0 / maxf(0.1, coverage)
-	var congestion_cost: float = 1.0 + congestion * congestion * 4.0
+	var wait_cost: float = 10.0 / float(maxi(1, active_count))
 	var length_cost: float = maxf(0.1, float(route.get("travel_time", 5.0)))
 	var total_seats: int = maxi(1, int(route.get("total_seats", vehicle_count)))
 	var available_seats: int = maxi(0, int(route.get("available_seats", total_seats)))
 	var seat_pressure: float = 1.0 - float(available_seats) / float(total_seats)
-	return length_cost * congestion_cost * (1.0 + seat_pressure * 2.0) + wait_cost
+	return length_cost * (1.0 + seat_pressure * 2.0) + wait_cost
 
 func _lowest_cost_station(stations: Array[String], costs: Dictionary) -> String:
 	var selected: String = stations[0]
