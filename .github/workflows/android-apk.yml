@@ -58,6 +58,7 @@ jobs:
         run: |
           timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_simple_city_map.gd
           timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_transport_core.gd
+          timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_hidden_citizen_ai.gd
 
       - name: Export unsigned debug APK for manifest audit
         if: github.event_name == 'pull_request'
