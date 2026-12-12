@@ -198,7 +198,3 @@ func get_nearest_route_station(vehicle_id: String, stations: Dictionary) -> Stri
 	var to_distance: float = position.distance_to(stations[to_station]["position"])
 	return from_station if from_distance <= to_distance else to_station
 
-func get_vehicle_cargo(vehicle_id: String) -> Array:
-	if not runtime.has(vehicle_id):
-		return []
-	return runtime[vehicle_id].get("cargo", []).duplicate(true)
