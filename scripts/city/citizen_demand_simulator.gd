@@ -8,17 +8,24 @@ var zone_stations: Dictionary = {}
 var zone_types: Dictionary = {}
 var simulation_day: int = 0
 
-func register_zone(zone_id: String, zone_type: String, station_ids: Array[String] = []) -> bool:
+# Accept ordinary GDScript array literals from callers, then normalize their values.
+func register_zone(zone_id: String, zone_type: String, station_ids: Array = []) -> bool:
 	if zone_id.is_empty() or not ["residential", "commercial", "industrial", "leisure", "civic"].has(zone_type):
 		return false
 	zone_types[zone_id] = zone_type
-	zone_stations[zone_id] = station_ids.duplicate()
+	var normalized_station_ids: Array[String] = []
+	for station_id in station_ids:
+		normalized_station_ids.append(str(station_id))
+	zone_stations[zone_id] = normalized_station_ids
 	return true
 
-func update_zone_stations(zone_id: String, station_ids: Array[String]) -> bool:
+func update_zone_stations(zone_id: String, station_ids: Array) -> bool:
 	if not zone_types.has(zone_id):
 		return false
-	zone_stations[zone_id] = station_ids.duplicate()
+	var normalized_station_ids: Array[String] = []
+	for station_id in station_ids:
+		normalized_station_ids.append(str(station_id))
+	zone_stations[zone_id] = normalized_station_ids
 	return true
 
 func register_citizen(profile: Dictionary) -> bool:
