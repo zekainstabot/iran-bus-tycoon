@@ -1,6 +1,5 @@
 extends RefCounted
-## Runtime composition root for route network, fleet, citizen demand and movement.
-## All citizen profiles and land-use data are internal and never exposed to game UI.
+## Integrated city simulation: transport network, garage, passenger journeys and hidden citizen schedules.
 
 const RouteRegistry = preload("res://scripts/core/route_registry.gd")
 const TransportNetwork = preload("res://scripts/core/transport_network.gd")
@@ -12,11 +11,11 @@ const JourneyPlanner = preload("res://scripts/city/transit_journey_planner.gd")
 
 const ROUTE_CAPACITY := {"walk": 20, "motorcycle": 12, "taxi": 10, "bus": 10, "truck": 5}
 const VEHICLE_CATALOG := {
-	"walk": {"cost": 100, "speed": 42.0, "passenger_capacity": 1},
-	"motorcycle": {"cost": 650, "speed": 95.0, "passenger_capacity": 1},
-	"taxi": {"cost": 1800, "speed": 78.0, "passenger_capacity": 4},
-	"bus": {"cost": 6500, "speed": 48.0, "passenger_capacity": 40},
-	"truck": {"cost": 8200, "speed": 42.0, "cargo_capacity": 20}
+	"walk": {"cost": 100, "speed": 42.0, "passenger_capacity": 1, "fare_base": 3},
+	"motorcycle": {"cost": 650, "speed": 95.0, "passenger_capacity": 1, "fare_base": 8},
+	"taxi": {"cost": 1800, "speed": 78.0, "passenger_capacity": 4, "fare_base": 15},
+	"bus": {"cost": 6500, "speed": 48.0, "passenger_capacity": 40, "fare_base": 5},
+	"truck": {"cost": 8200, "speed": 42.0, "cargo_capacity": 20, "fare_base": 0}
 }
 
 var registry
@@ -28,6 +27,8 @@ var citizen_demand
 var journey_planner
 var stations: Dictionary = {}
 var money: int = 5000
+var completed_passengers: int = 0
+var cancelled_trips: int = 0
 var _vehicle_serial: int = 0
 var _simulation_clock_minutes: float = 7.0 * 60.0
 var _last_goal_hour: int = -1
@@ -49,7 +50,7 @@ func _init() -> void:
 func register_station(station_id: String, position: Vector2, population_capacity: int = 20) -> bool:
 	if station_id.is_empty() or stations.has(station_id) or population_capacity < 1:
 		return false
-	stations[station_id] = {"id": station_id, "position": position, "population_capacity": population_capacity, "waiting": {}}
+	stations[station_id] = {"id": station_id, "position": position, "population_capacity": population_capacity, "level": 1, "waiting": []}
 	return true
 
 func set_station_position(station_id: String, position: Vector2) -> void:
@@ -58,8 +59,27 @@ func set_station_position(station_id: String, position: Vector2) -> void:
 		station["position"] = position
 		stations[station_id] = station
 
+func upgrade_station(station_id: String) -> bool:
+	if not stations.has(station_id):
+		return false
+	var station: Dictionary = stations[station_id]
+	var level: int = int(station.get("level", 1))
+	var connected_routes := 0
+	for route_id in network.routes:
+		var route: Dictionary = network.routes[route_id]
+		if route.get("from") == station_id or route.get("to") == station_id:
+			connected_routes += 1
+	var required_passengers := level * 10
+	var required_connections := level + 1
+	if completed_passengers < required_passengers or connected_routes < required_connections:
+		return false
+	station["level"] = level + 1
+	station["population_capacity"] = int(station.get("population_capacity", 20)) + 10
+	stations[station_id] = station
+	return true
+
 func create_route(mode: String, station_a: String, station_b: String, points: PackedVector2Array, level: String = "surface") -> String:
-	if not stations.has(station_a) or not stations.has(station_b) or station_a == station_b:
+	if not ROUTE_CAPACITY.has(mode) or not stations.has(station_a) or not stations.has(station_b) or station_a == station_b:
 		return ""
 	var complete_points := points.duplicate()
 	if complete_points.size() < 2:
@@ -72,13 +92,19 @@ func create_route(mode: String, station_a: String, station_b: String, points: Pa
 	var route_id: String = registry.create_route_id(mode)
 	if route_id.is_empty():
 		return ""
-	var capacity: int = int(ROUTE_CAPACITY.get(mode, 0))
-	if capacity <= 0 or not network.add_route(route_id, mode, station_a, station_b, capacity, complete_points, level):
+	var capacity: int = int(ROUTE_CAPACITY[mode])
+	if not network.add_route(route_id, mode, station_a, station_b, capacity, complete_points, level):
 		registry.release_route_id(mode, route_id)
 		return ""
 	return route_id
 
 func delete_route(route_id: String) -> Array[String]:
+	var vehicle_ids: Array[String] = []
+	if not network.routes.has(route_id):
+		return vehicle_ids
+	for vehicle_id in network.routes[route_id]["vehicles"]:
+		vehicle_ids.append(str(vehicle_id))
+		movement.stop_vehicle(str(vehicle_id))
 	return garage.delete_route_and_return_fleet(route_id)
 
 func purchase_vehicle(mode: String) -> String:
@@ -103,13 +129,16 @@ func assign_vehicle(vehicle_id: String, route_id: String) -> bool:
 		garage.return_to_garage(vehicle_id)
 		return false
 	var spec: Dictionary = garage.get_vehicle(vehicle_id).get("specifications", {})
-	if not movement.start_vehicle(vehicle_id, float(spec.get("speed", 50.0))):
+	if not movement.start_vehicle(vehicle_id, float(spec.get("speed", 50.0)), int(spec.get("passenger_capacity", 1))):
+		network.set_vehicle_active(vehicle_id, false)
 		garage.return_to_garage(vehicle_id)
 		return false
 	return true
 
 func return_vehicle(vehicle_id: String) -> bool:
 	movement.stop_vehicle(vehicle_id)
+	if network.vehicle_to_route.has(vehicle_id):
+		network.set_vehicle_active(vehicle_id, false)
 	return garage.return_to_garage(vehicle_id)
 
 func get_route_ids(mode: String = "") -> Array[String]:
@@ -126,33 +155,140 @@ func get_garage_inventory(mode: String = "") -> Array[Dictionary]:
 func get_route_fleet(route_id: String) -> Array[Dictionary]:
 	return garage.get_route_vehicles(route_id)
 
+func get_vehicle_position(vehicle_id: String) -> Vector2:
+	return movement.get_vehicle_position(vehicle_id)
+
 func update(delta: float) -> void:
 	movement.update(delta)
+	_process_citizen_journeys(delta)
 	_simulation_clock_minutes += delta * 60.0
 	var hour: int = int(floor(_simulation_clock_minutes / 60.0)) % 24
 	if hour != _last_goal_hour:
 		_last_goal_hour = hour
 		_refresh_citizen_goals(hour)
+	if _simulation_clock_minutes >= 24.0 * 60.0:
+		_simulation_clock_minutes = fmod(_simulation_clock_minutes, 24.0 * 60.0)
+		citizen_demand.advance_day()
 
 func get_city_time_hour() -> int:
 	return int(floor(_simulation_clock_minutes / 60.0)) % 24
 
 func _refresh_citizen_goals(hour: int) -> void:
 	for citizen_id in citizen_demand.citizens:
+		if citizen_journeys.has(citizen_id):
+			continue
 		var goal: Dictionary = citizen_demand.get_daily_goal(str(citizen_id), hour)
 		if goal.is_empty():
 			continue
 		var agent = citizen_demand.citizens[citizen_id]
-		var destination_ids: Array = goal.get("destination_station_ids", [])
-		if destination_ids.is_empty():
+		var origin_zone: String = str(agent.current_zone_id)
+		var destination_zone: String = str(goal.get("target_zone_id", ""))
+		var origin_stations: Array = citizen_demand.zone_stations.get(origin_zone, [])
+		var destination_stations: Array = goal.get("destination_station_ids", [])
+		if origin_stations.is_empty() or destination_stations.is_empty():
 			continue
-		var origin_station := "station_1" if str(goal.get("activity", "")).find("work") >= 0 else "station_2"
-		if str(goal.get("activity", "")) == "home":
-			origin_station = "station_2"
-		var destination_station: String = str(destination_ids[0])
+		var origin_station: String = str(origin_stations[0])
+		var destination_station: String = str(destination_stations[0])
+		if origin_station == destination_station:
+			agent.arrive_at_zone(destination_zone)
+			continue
 		var journey: Array[Dictionary] = journey_planner.find_journey(network, origin_station, destination_station)
-		agent.set_journey(journey)
-		citizen_journeys[str(citizen_id)] = {"goal": goal, "legs": journey, "waiting": journey.is_empty()}
+		if journey.is_empty():
+			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": [], "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": ""}
+		else:
+			agent.set_journey(journey)
+			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": journey, "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": ""}
+			_queue_citizen(origin_station, str(citizen_id))
+
+func _process_citizen_journeys(delta: float) -> void:
+	var waiting_delta := delta * 60.0
+	for citizen_id in citizen_journeys.keys():
+		if not citizen_demand.citizens.has(citizen_id):
+			citizen_journeys.erase(citizen_id)
+			continue
+		var trip: Dictionary = citizen_journeys[citizen_id]
+		var agent = citizen_demand.citizens[citizen_id]
+		var legs: Array = trip.get("legs", [])
+		var leg_index: int = int(trip.get("leg_index", 0))
+		if leg_index >= legs.size():
+			if str(trip.get("status", "")) == "waiting":
+				trip["waiting_minutes"] = float(trip.get("waiting_minutes", 0.0)) + waiting_delta
+				if float(trip["waiting_minutes"]) > agent.patience_minutes:
+					agent.apply_waiting_time(float(trip["waiting_minutes"]))
+					cancelled_trips += 1
+					citizen_journeys.erase(citizen_id)
+				else:
+					citizen_journeys[citizen_id] = trip
+			continue
+		var leg: Dictionary = legs[leg_index]
+		var route_id: String = str(leg.get("route_id", ""))
+		var from_station: String = str(leg.get("from_station", ""))
+		var to_station: String = str(leg.get("to_station", ""))
+		var aboard_vehicle: String = str(trip.get("vehicle_id", ""))
+		if not aboard_vehicle.is_empty():
+			if movement.is_at_station(aboard_vehicle, to_station, stations):
+				movement.remove_passenger(aboard_vehicle, str(citizen_id))
+				var route: Dictionary = network.routes.get(route_id, {})
+				var mode: String = str(route.get("mode", "walk"))
+				var base_fare: int = int(VEHICLE_CATALOG.get(mode, {}).get("fare_base", 3))
+				var fare := base_fare + int(maxf(1.0, float(route.get("travel_time", 1.0)) * 0.5))
+				money += fare
+				completed_passengers += 1
+				trip["vehicle_id"] = ""
+				trip["leg_index"] = leg_index + 1
+				trip["waiting_minutes"] = 0.0
+				trip["status"] = "waiting"
+				if int(trip["leg_index"]) >= legs.size():
+					agent.arrive_at_zone(str(trip.get("destination_zone", "")))
+					citizen_journeys.erase(citizen_id)
+				else:
+					_queue_citizen(str(legs[int(trip["leg_index"])]["from_station"]), str(citizen_id))
+					citizen_journeys[citizen_id] = trip
+			else:
+				citizen_journeys[citizen_id] = trip
+			continue
+		var boarded := false
+		for vehicle_id in network.vehicle_to_route.keys():
+			if str(network.vehicle_to_route[vehicle_id]) != route_id:
+				continue
+			if movement.is_at_station(str(vehicle_id), from_station, stations) and movement.try_board(str(vehicle_id), str(citizen_id), to_station):
+				trip["vehicle_id"] = str(vehicle_id)
+				trip["status"] = "riding"
+				_remove_from_queue(from_station, str(citizen_id))
+				boarded = true
+				break
+		if not boarded:
+			trip["waiting_minutes"] = float(trip.get("waiting_minutes", 0.0)) + waiting_delta
+			if float(trip["waiting_minutes"]) > agent.patience_minutes:
+				agent.apply_waiting_time(float(trip["waiting_minutes"]))
+				_remove_from_all_queues(str(citizen_id))
+				cancelled_trips += 1
+				citizen_journeys.erase(citizen_id)
+				continue
+		citizen_journeys[citizen_id] = trip
+
+func _queue_citizen(station_id: String, citizen_id: String) -> void:
+	if not stations.has(station_id):
+		return
+	var station: Dictionary = stations[station_id]
+	var waiting: Array = station.get("waiting", [])
+	if waiting.size() < int(station.get("population_capacity", 20)) and not waiting.has(citizen_id):
+		waiting.append(citizen_id)
+	station["waiting"] = waiting
+	stations[station_id] = station
+
+func _remove_from_queue(station_id: String, citizen_id: String) -> void:
+	if not stations.has(station_id):
+		return
+	var station: Dictionary = stations[station_id]
+	var waiting: Array = station.get("waiting", [])
+	waiting.erase(citizen_id)
+	station["waiting"] = waiting
+	stations[station_id] = station
+
+func _remove_from_all_queues(citizen_id: String) -> void:
+	for station_id in stations:
+		_remove_from_queue(str(station_id), citizen_id)
 
 func _seed_hidden_city() -> void:
 	citizen_demand.register_zone("residential_west", "residential", ["station_1"])
@@ -160,10 +296,13 @@ func _seed_hidden_city() -> void:
 	citizen_demand.register_zone("industrial_east", "industrial", ["station_2"])
 	citizen_demand.register_zone("leisure_west", "leisure", ["station_1"])
 	for index in range(24):
+		var home_zone := "residential_west" if index % 2 == 0 else "commercial_east"
+		var work_zone := "industrial_east" if index % 3 == 0 else "commercial_east"
 		var profile := {
 			"id": "citizen_" + str(index + 1),
-			"home_zone": "residential_west" if index % 2 == 0 else "commercial_east",
-			"work_zone": "industrial_east" if index % 3 == 0 else "commercial_east",
+			"home_zone": home_zone,
+			"current_zone": home_zone,
+			"work_zone": work_zone,
 			"shopping_zones": ["commercial_east"],
 			"leisure_zones": ["leisure_west"],
 			"patience_minutes": 25.0 + float(index % 5) * 3.0
