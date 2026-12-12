@@ -168,3 +168,29 @@ func unload_cargo(vehicle_id: String, order_id: String) -> Dictionary:
 			runtime[vehicle_id] = state
 			return delivered
 	return {}
+
+func get_vehicle_passengers(vehicle_id: String) -> Array:
+	if not runtime.has(vehicle_id):
+		return []
+	return runtime[vehicle_id].get("passengers", []).duplicate(true)
+
+func get_nearest_route_station(vehicle_id: String, stations: Dictionary) -> String:
+	if not runtime.has(vehicle_id) or network == null:
+		return ""
+	var route_id: String = str(runtime[vehicle_id].get("route_id", ""))
+	if not network.routes.has(route_id):
+		return ""
+	var route: Dictionary = network.routes[route_id]
+	var from_station: String = str(route.get("from", ""))
+	var to_station: String = str(route.get("to", ""))
+	if not stations.has(from_station) or not stations.has(to_station):
+		return ""
+	var position: Vector2 = runtime[vehicle_id].get("position", Vector2.ZERO)
+	var from_distance: float = position.distance_to(stations[from_station]["position"])
+	var to_distance: float = position.distance_to(stations[to_station]["position"])
+	return from_station if from_distance <= to_distance else to_station
+
+func get_vehicle_cargo(vehicle_id: String) -> Array:
+	if not runtime.has(vehicle_id):
+		return []
+	return runtime[vehicle_id].get("cargo", []).duplicate(true)
