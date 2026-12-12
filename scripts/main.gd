@@ -271,7 +271,7 @@ func _draw_garage() -> void:
 		var route_id: String = route_ids[index]
 		var rect := Rect2(panel.position.x + 18, routes_y + 12 + visible_index * 34.0, panel.size.x - 36, 29)
 		var chosen := route_id == garage_selected_route
-		var assigned := simulation.get_route_fleet(route_id).size()
+		var assigned: int = simulation.get_route_fleet(route_id).size()
 		var capacity: int = int(simulation.network.routes[route_id]["capacity"])
 		draw_rect(rect, Color("#e8f1eb") if chosen else Color("#f3f5f2"), true, 7)
 		draw_string(ui_font, rect.position + Vector2(10, 20), route_id + "     " + str(assigned) + " / " + str(capacity), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 10, INK)
@@ -290,8 +290,8 @@ func _draw_garage() -> void:
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32, 30), "X", HORIZONTAL_ALIGNMENT_CENTER, -1, 18, MUTED)
 
 func _garage_max_scroll() -> int:
-	var free_count := simulation.get_garage_inventory(selected_mode).size()
-	var route_count := simulation.get_route_ids(selected_mode).size()
+	var free_count: int = simulation.get_garage_inventory(selected_mode).size()
+	var route_count: int = simulation.get_route_ids(selected_mode).size()
 	var station_count := station_points.size()
 	return maxi(0, maxi(free_count - 3, maxi(route_count - 3, station_count - 5)))
 
@@ -373,7 +373,7 @@ func _input(event: InputEvent) -> void:
 			_finish_route(event.position)
 	elif event is InputEventScreenDrag:
 		if garage_open and _garage_panel_rect().has_point(event.position):
-			var drag_distance := event.position.y - _garage_last_drag_y
+			var drag_distance: float = event.position.y - _garage_last_drag_y
 			if absf(drag_distance) >= 24.0:
 				garage_scroll_offset = clampi(garage_scroll_offset + (1 if drag_distance < 0 else -1), 0, _garage_max_scroll())
 				_garage_last_drag_y = event.position.y
@@ -497,7 +497,7 @@ func _handle_garage_press(position: Vector2) -> void:
 		return
 	var buy_rect := Rect2(panel.position + Vector2(18, 48), Vector2(panel.size.x - 36, 44))
 	if buy_rect.has_point(position):
-		var new_vehicle := simulation.purchase_vehicle(selected_mode)
+		var new_vehicle: String = simulation.purchase_vehicle(selected_mode)
 		if new_vehicle != "":
 			garage_selected_vehicle = new_vehicle
 			garage_selected_station = ""
@@ -573,7 +573,7 @@ func _create_station_at(position: Vector2) -> void:
 	for station_id in station_points:
 		if station_points[station_id].distance_to(position) < 70.0:
 			return
-	var index := simulation.stations.size() + 1
+	var index: int = simulation.stations.size() + 1
 	var station_id := "station_" + str(index)
 	if simulation.register_station(station_id, position, 20):
 		simulation.money -= 500
