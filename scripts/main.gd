@@ -36,6 +36,7 @@ var delete_mode := false
 var pending_delete_route := ""
 var new_station_mode := false
 var garage_open := false
+var missions_open := false
 var garage_selected_vehicle := ""
 var garage_selected_station := ""
 var garage_selected_route := ""
@@ -87,6 +88,8 @@ func _draw() -> void:
 	_draw_toolbar(size)
 	if garage_open:
 		_draw_garage()
+	if missions_open:
+		_draw_missions()
 	if not pending_delete_route.is_empty():
 		_draw_delete_confirmation(size)
 	if drawing_route and drawing_points.size() > 1:
@@ -99,6 +102,9 @@ func _draw_header(size: Vector2) -> void:
 	draw_rect(panel, Color.WHITE, true, 12)
 	draw_string(ui_font, panel.position + Vector2(14, 23), "CITY FUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MUTED)
 	draw_string(ui_font, panel.position + Vector2(14, 49), _format_money(simulation.money) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
+	var missions_button := Rect2(size.x - 170, 96, 146, 30)
+	draw_rect(missions_button, Color("#ffffff"), true, 8)
+	draw_string(ui_font, missions_button.position + Vector2(0, 20), "MISSIONS", HORIZONTAL_ALIGNMENT_CENTER, missions_button.size.x, 11, INK)
 
 func _draw_city_map() -> void:
 	draw_rect(map_rect, MAP_BG, true, 18)
@@ -187,7 +193,7 @@ func _draw_toolbar(size: Vector2) -> void:
 	var action_w := (size.x - 36.0 - 5.0 * 6.0) / 7.0
 	for index in range(actions.size()):
 		var rect := Rect2(18.0 + index * (action_w + 5.0), size.y - 137.0, action_w, 48.0)
-		var active := (index == 0 and new_station_mode) or (index == 1 and garage_open) or (index == 2 and delete_mode) or (index == 3 and route_level == "surface") or (index == 4 and route_level == "bridge") or (index == 5 and route_level == "tunnel")
+		var active := (index == 0 and new_station_mode) or (index == 1 and garage_open) or (index == 2 and delete_mode) or (index == 3 and route_level == "surface") or (index == 4 and route_level == "bridge") or (index == 5 and route_level == "tunnel") or (index == 6 and selected_station != "")
 		draw_rect(rect, ACCENT if active else Color.WHITE, true, 9)
 		draw_string(ui_font, rect.position + Vector2(0, 29), actions[index], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 9, INK)
 	draw_string(ui_font, Vector2(22, size.y - 65), "Choose a vehicle type, then drag from one station to another.", HORIZONTAL_ALIGNMENT_LEFT, size.x - 44, 11, MUTED)
@@ -261,6 +267,54 @@ func _get_garage_route_ids() -> Array[String]:
 		result.append(route_id)
 	return result
 
+func _draw_missions() -> void:
+	var panel := _garage_panel_rect()
+	draw_rect(panel, Color("#ffffff"), true, 18)
+	draw_rect(panel, Color("#d5ded8"), false, 1.5)
+	draw_string(ui_font, panel.position + Vector2(18, 30), "CITY CHALLENGES", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+	var missions: Array[Dictionary] = simulation.get_missions()
+	for index in range(missions.size()):
+		var mission: Dictionary = missions[index]
+		var y := panel.position.y + 48.0 + index * 62.0
+		var row := Rect2(panel.position.x + 14, y, panel.size.x - 28, 54)
+		draw_rect(row, Color("#f3f5f2"), true, 7)
+		draw_string(ui_font, row.position + Vector2(10, 19), str(mission["title"]), HORIZONTAL_ALIGNMENT_LEFT, row.size.x - 120, 11, INK)
+		draw_string(ui_font, row.position + Vector2(10, 38), str(mission["description"]), HORIZONTAL_ALIGNMENT_LEFT, row.size.x - 120, 9, MUTED)
+		var status_text := str(mission["progress"]) + " / " + str(mission["target"])
+		if str(mission["status"]) == "completed":
+			status_text = "CLAIM " + str(mission["reward"])
+		elif str(mission["status"]) == "claimed":
+			status_text = "CLAIMED"
+		draw_string(ui_font, row.position + Vector2(row.size.x - 108, 30), status_text, HORIZONTAL_ALIGNMENT_CENTER, 98, 10, ACCENT if str(mission["status"]) == "completed" else MUTED)
+	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32, 30), "X", HORIZONTAL_ALIGNMENT_CENTER, -1, 18, MUTED)
+
+func _handle_header_press(position: Vector2) -> bool:
+	var size := get_viewport_rect().size
+	var missions_button := Rect2(size.x - 170, 96, 146, 30)
+	if missions_button.has_point(position):
+		missions_open = not missions_open
+		garage_open = false
+		new_station_mode = false
+		delete_mode = false
+		queue_redraw()
+		return true
+	return false
+
+func _handle_missions_press(position: Vector2) -> void:
+	var panel := _garage_panel_rect()
+	if not panel.has_point(position) or (position.x > panel.end.x - 48 and position.y < panel.position.y + 48):
+		missions_open = false
+		queue_redraw()
+		return
+	var missions: Array[Dictionary] = simulation.get_missions()
+	for index in range(missions.size()):
+		var mission: Dictionary = missions[index]
+		var row := Rect2(panel.position.x + 14, panel.position.y + 48.0 + index * 62.0, panel.size.x - 28, 54)
+		if row.has_point(position) and str(mission["status"]) == "completed":
+			simulation.claim_mission(str(mission["id"]))
+			queue_redraw()
+			return
+
 func _draw_delete_confirmation(size: Vector2) -> void:
 	var rect := Rect2(24, size.y - 285, size.x - 48, 62)
 	draw_rect(rect, Color("#ffffff"), true, 12)
@@ -299,6 +353,11 @@ func _handle_press(position: Vector2) -> void:
 		pending_delete_route = ""
 		queue_redraw()
 		return
+	if _handle_header_press(position):
+		return
+	if missions_open:
+		_handle_missions_press(position)
+		return
 	if _handle_toolbar_press(position):
 		return
 	if garage_open:
@@ -336,6 +395,7 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 		if index >= 0 and index < MODE_ORDER.size():
 			selected_mode = MODE_ORDER[index]
 			garage_selected_vehicle = ""
+			garage_selected_station = ""
 			garage_selected_route = ""
 			queue_redraw()
 			return true
@@ -350,6 +410,7 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 				delete_mode = false
 			1:
 				garage_open = not garage_open
+				missions_open = false
 				new_station_mode = false
 				delete_mode = false
 			2:
