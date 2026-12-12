@@ -104,8 +104,8 @@ func _draw() -> void:
 		draw_polyline(drawing_points, MODE_COLORS[selected_mode], 7.0, true)
 
 func _draw_header(size: Vector2) -> void:
-	draw_string(ui_font, Vector2(24, 48), "CITY TRANSIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, INK)
-	draw_string(ui_font, Vector2(24, 78), "Build your own transport network", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
+	draw_string(ui_font, Vector2(24, 48), "zeka Transport", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, INK)
+	draw_string(ui_font, Vector2(24, 78), "Build and manage your city transport network", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
 	var panel := Rect2(size.x - 190, 22, 166, 62)
 	draw_rect(panel, Color.WHITE, true, 12)
 	draw_string(ui_font, panel.position + Vector2(14, 23), "CITY FUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MUTED)
@@ -562,13 +562,12 @@ func _create_station_at(position: Vector2) -> void:
 	var station_id := "station_" + str(index)
 	if simulation.register_station(station_id, position, 20):
 		simulation.money -= 500
-		status_message = "New multipurpose station built."
-		status_timer = 3.0
-	else:
-		status_message = "Station could not be placed."
-		status_timer = 3.0
 		station_points[station_id] = position
 		selected_station = station_id
+		status_message = "New multipurpose station built."
+	else:
+		status_message = "Station could not be placed."
+	status_timer = 3.0
 	new_station_mode = false
 	queue_redraw()
 
