@@ -4,6 +4,7 @@ extends RefCounted
 var citizen_id: String
 var home_zone_id: String
 var work_zone_id: String
+var current_zone_id: String
 var shopping_zone_ids: Array[String] = []
 var leisure_zone_ids: Array[String] = []
 var routine: Array[Dictionary] = []
@@ -17,6 +18,7 @@ func configure(profile: Dictionary) -> bool:
 	citizen_id = str(profile.get("id", ""))
 	home_zone_id = str(profile.get("home_zone", ""))
 	work_zone_id = str(profile.get("work_zone", ""))
+	current_zone_id = str(profile.get("current_zone", home_zone_id))
 	if citizen_id.is_empty() or home_zone_id.is_empty():
 		return false
 	shopping_zone_ids.clear()
@@ -58,6 +60,10 @@ func get_goal_for_time(hour: int, day_index: int) -> Dictionary:
 
 func set_journey(legs: Array[Dictionary]) -> void:
 	current_journey = legs.duplicate(true)
+
+func arrive_at_zone(zone_id: String) -> void:
+	current_zone_id = zone_id
+	current_journey.clear()
 
 func clear_journey() -> void:
 	current_journey.clear()
