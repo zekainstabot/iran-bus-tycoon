@@ -7,7 +7,8 @@ const DEFINITIONS := [
 	{"id": "passengers_10", "title": "A useful network", "description": "Deliver 10 passengers to their destinations.", "metric": "passengers", "target": 10, "reward": 700},
 	{"id": "network_3", "title": "Build more connections", "description": "Create 3 independent routes.", "metric": "routes", "target": 3, "reward": 600},
 	{"id": "freight_3", "title": "Freight operator", "description": "Complete 3 freight deliveries.", "metric": "freight", "target": 3, "reward": 900},
-	{"id": "station_upgrade", "title": "Improve a station", "description": "Upgrade one multipurpose station.", "metric": "upgrades", "target": 1, "reward": 800}
+	{"id": "station_upgrade", "title": "Improve a station", "description": "Upgrade one multipurpose station.", "metric": "upgrades", "target": 1, "reward": 800},
+	{"id": "satisfied_city", "title": "A city on the move", "description": "Keep average citizen satisfaction at 70 percent.", "metric": "satisfaction", "target": 70, "reward": 750}
 ]
 
 var records: Dictionary = {}
