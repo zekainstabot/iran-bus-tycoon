@@ -29,6 +29,8 @@ func find_journey(network, start_station: String, destination_station: String, a
 				continue
 			if network.get_route_active_count(str(route_id)) <= 0:
 				continue
+			if int(route.get("available_seats", 1)) <= 0:
+				continue
 			var from_station: String = str(route.get("from", ""))
 			var to_station: String = str(route.get("to", ""))
 			var next_station: String = ""
@@ -71,8 +73,11 @@ func _route_generalized_cost(route: Dictionary, network) -> float:
 	var coverage: float = float(active_count) / float(vehicle_count)
 	var wait_cost: float = 1.0 / maxf(0.1, coverage)
 	var congestion_cost: float = 1.0 + congestion * congestion * 4.0
-	var length_cost: float = maxf(1.0, float(route.get("travel_time", 5.0)))
-	return length_cost * congestion_cost + wait_cost
+	var length_cost: float = maxf(0.1, float(route.get("travel_time", 5.0)))
+	var total_seats: int = maxi(1, int(route.get("total_seats", vehicle_count)))
+	var available_seats: int = maxi(0, int(route.get("available_seats", total_seats)))
+	var seat_pressure: float = 1.0 - float(available_seats) / float(total_seats)
+	return length_cost * congestion_cost * (1.0 + seat_pressure * 2.0) + wait_cost
 
 func _lowest_cost_station(stations: Array[String], costs: Dictionary) -> String:
 	var selected: String = stations[0]
