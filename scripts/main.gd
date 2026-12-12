@@ -352,13 +352,16 @@ func _garage_panel_rect() -> Rect2:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			_garage_last_drag_y = event.position.y
 			_handle_press(event.position)
 		else:
 			_finish_route(event.position)
 	elif event is InputEventScreenDrag:
 		if garage_open and _garage_panel_rect().has_point(event.position):
-			if absf(event.relative.y) > 10.0:
-				garage_scroll_offset = clampi(garage_scroll_offset + (1 if event.relative.y < 0 else -1), 0, _garage_max_scroll())
+			var drag_distance := event.position.y - _garage_last_drag_y
+			if absf(drag_distance) >= 24.0:
+				garage_scroll_offset = clampi(garage_scroll_offset + (1 if drag_distance < 0 else -1), 0, _garage_max_scroll())
+				_garage_last_drag_y = event.position.y
 				queue_redraw()
 		else:
 			_update_route_drawing(event.position)
@@ -433,6 +436,7 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 			garage_selected_vehicle = ""
 			garage_selected_station = ""
 			garage_selected_route = ""
+			garage_scroll_offset = 0
 			queue_redraw()
 			return true
 	var action_y := size.y - 137.0
