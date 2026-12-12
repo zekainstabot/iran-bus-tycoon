@@ -230,7 +230,7 @@ func _refresh_citizen_goals(hour: int) -> void:
 			_queue_citizen(origin_station, str(citizen_id))
 		else:
 			agent.set_journey(journey)
-			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": journey, "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": ""}
+			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": journey, "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": "", "planned_revision": network_revision}
 			_queue_citizen(origin_station, str(citizen_id))
 
 func _process_citizen_journeys(delta: float) -> void:
