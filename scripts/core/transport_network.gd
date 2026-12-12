@@ -8,7 +8,7 @@ var vehicle_to_route: Dictionary = {}
 func _init(registry = null) -> void:
 	route_registry = registry
 
-func add_route(route_id: String, mode: String, station_a: String, station_b: String, capacity: int, points: PackedVector2Array = PackedVector2Array()) -> bool:
+func add_route(route_id: String, mode: String, station_a: String, station_b: String, capacity: int, points: PackedVector2Array = PackedVector2Array(), level: String = "surface") -> bool:
 	if route_id.is_empty() or mode.is_empty() or station_a.is_empty() or station_b.is_empty():
 		return false
 	if station_a == station_b or capacity <= 0 or routes.has(route_id):
@@ -20,6 +20,8 @@ func add_route(route_id: String, mode: String, station_a: String, station_b: Str
 		"to": station_b,
 		"capacity": capacity,
 		"points": points.duplicate(),
+		"level": level,
+		"travel_time": _polyline_length(points) / 60.0,
 		"vehicles": [],
 		"active_vehicles": []
 	}
@@ -92,3 +94,9 @@ func get_route_active_count(route_id: String) -> int:
 	if not routes.has(route_id):
 		return 0
 	return routes[route_id]["active_vehicles"].size()
+
+func _polyline_length(points: PackedVector2Array) -> float:
+	var total := 0.0
+	for index in range(points.size() - 1):
+		total += points[index].distance_to(points[index + 1])
+	return total
