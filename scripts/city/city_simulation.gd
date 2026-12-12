@@ -198,7 +198,7 @@ func _refresh_citizen_goals(hour: int) -> void:
 		if origin_station == destination_station:
 			agent.arrive_at_zone(destination_zone)
 			continue
-		var journey: Array[Dictionary] = journey_planner.find_journey(network, origin_station, destination_station)
+		var journey: Array[Dictionary] = journey_planner.find_journey(network, origin_station, destination_station, ["walk", "motorcycle", "taxi", "bus"])
 		if journey.is_empty():
 			citizen_journeys[citizen_id] = {"goal": goal, "origin_station": origin_station, "destination_station": destination_station, "destination_zone": destination_zone, "legs": [], "leg_index": 0, "waiting_minutes": 0.0, "status": "waiting", "vehicle_id": ""}
 			_queue_citizen(origin_station, str(citizen_id))
@@ -217,7 +217,7 @@ func _process_citizen_journeys(delta: float) -> void:
 		var agent = citizen_demand.citizens[citizen_id]
 		var legs: Array = trip.get("legs", [])
 		if legs.is_empty() and str(trip.get("status", "")) == "waiting":
-			var retry: Array[Dictionary] = journey_planner.find_journey(network, str(trip.get("origin_station", "")), str(trip.get("destination_station", "")))
+			var retry: Array[Dictionary] = journey_planner.find_journey(network, str(trip.get("origin_station", "")), str(trip.get("destination_station", "")), ["walk", "motorcycle", "taxi", "bus"])
 			if not retry.is_empty():
 				legs = retry
 				trip["legs"] = retry
@@ -229,6 +229,7 @@ func _process_citizen_journeys(delta: float) -> void:
 				trip["waiting_minutes"] = float(trip.get("waiting_minutes", 0.0)) + waiting_delta
 				if float(trip["waiting_minutes"]) > agent.patience_minutes:
 					agent.apply_waiting_time(float(trip["waiting_minutes"]))
+					_remove_from_all_queues(str(citizen_id))
 					cancelled_trips += 1
 					citizen_journeys.erase(citizen_id)
 				else:
