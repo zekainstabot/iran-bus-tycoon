@@ -371,7 +371,7 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 
 func _handle_garage_press(position: Vector2) -> void:
 	var panel := _garage_panel_rect()
-	if not panel.has_point(position) or position.x > panel.end.x - 48 and position.y < panel.position.y + 48:
+	if not panel.has_point(position) or (position.x > panel.end.x - 48 and position.y < panel.position.y + 48):
 		garage_open = false
 		queue_redraw()
 		return
@@ -380,25 +380,43 @@ func _handle_garage_press(position: Vector2) -> void:
 		var new_vehicle := simulation.purchase_vehicle(selected_mode)
 		if new_vehicle != "":
 			garage_selected_vehicle = new_vehicle
+			garage_selected_station = ""
+			garage_selected_route = ""
 		queue_redraw()
 		return
 	var free_vehicles: Array[Dictionary] = simulation.get_garage_inventory(selected_mode)
 	var free_y := panel.position.y + 135.0
-	for index in range(mini(free_vehicles.size(), 4)):
-		var rect := Rect2(panel.position.x + 18, free_y + index * 38.0, panel.size.x - 36, 32)
+	for index in range(mini(free_vehicles.size(), 3)):
+		var rect := Rect2(panel.position.x + 18, free_y + index * 34.0, panel.size.x - 36, 29)
 		if rect.has_point(position):
 			garage_selected_vehicle = str(free_vehicles[index].get("id", ""))
+			garage_selected_station = ""
+			garage_selected_route = ""
 			queue_redraw()
 			return
-	var routes_y := panel.position.y + 305.0
-	var route_ids: Array[String] = simulation.get_route_ids(selected_mode)
-	for index in range(mini(route_ids.size(), 5)):
-		var rect := Rect2(panel.position.x + 18, routes_y + 12 + index * 39.0, panel.size.x - 36, 33)
+	var routes_y := panel.position.y + 260.0
+	if garage_selected_vehicle != "":
+		var station_ids: Array = station_points.keys()
+		var station_gap := 5.0
+		var station_w := (panel.size.x - 36.0 - station_gap * maxf(0.0, float(mini(station_ids.size(), 5) - 1))) / float(maxi(1, mini(station_ids.size(), 5)))
+		for index in range(mini(station_ids.size(), 5)):
+			var station_id: String = str(station_ids[index])
+			var rect := Rect2(panel.position.x + 18 + index * (station_w + station_gap), routes_y + 10, station_w, 31)
+			if rect.has_point(position):
+				garage_selected_station = station_id
+				garage_selected_route = ""
+				queue_redraw()
+				return
+		routes_y += 52.0
+	var route_ids: Array[String] = _get_garage_route_ids()
+	for index in range(mini(route_ids.size(), 3)):
+		var rect := Rect2(panel.position.x + 18, routes_y + 12 + index * 34.0, panel.size.x - 36, 29)
 		if rect.has_point(position):
 			var route_id: String = route_ids[index]
 			if garage_selected_vehicle != "":
 				if simulation.assign_vehicle(garage_selected_vehicle, route_id):
 					garage_selected_vehicle = ""
+					garage_selected_station = ""
 					garage_selected_route = route_id
 			else:
 				garage_selected_route = route_id
@@ -406,11 +424,11 @@ func _handle_garage_press(position: Vector2) -> void:
 			return
 	if garage_selected_route != "" and simulation.network.routes.has(garage_selected_route):
 		var assigned: Array[Dictionary] = simulation.get_route_fleet(garage_selected_route)
-		var active_y := panel.position.y + panel.size.y - 112.0
-		for index in range(mini(assigned.size(), 2)):
-			var rect := Rect2(panel.position.x + 18, active_y + 12 + index * 34.0, panel.size.x - 36, 29)
+		var active_y := panel.position.y + panel.size.y - 78.0
+		if not assigned.is_empty():
+			var rect := Rect2(panel.position.x + 18, active_y + 10, panel.size.x - 36, 27)
 			if rect.has_point(position):
-				simulation.return_vehicle(str(assigned[index].get("id", "")))
+				simulation.return_vehicle(str(assigned[0].get("id", "")))
 				queue_redraw()
 				return
 
