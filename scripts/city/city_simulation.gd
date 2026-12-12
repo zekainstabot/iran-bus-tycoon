@@ -9,6 +9,7 @@ const VehicleMovement = preload("res://scripts/core/vehicle_movement_simulator.g
 const CitizenDemand = preload("res://scripts/city/citizen_demand_simulator.gd")
 const JourneyPlanner = preload("res://scripts/city/transit_journey_planner.gd")
 const FreightDemand = preload("res://scripts/city/freight_demand_simulator.gd")
+const MissionManager = preload("res://scripts/city/mission_manager.gd")
 
 const ROUTE_CAPACITY := {"walk": 20, "motorcycle": 12, "taxi": 10, "bus": 10, "truck": 5}
 const VEHICLE_CATALOG := {
@@ -27,6 +28,7 @@ var movement
 var citizen_demand
 var journey_planner
 var freight_demand
+var mission_manager
 var stations: Dictionary = {}
 var money: int = 5000
 var completed_passengers: int = 0
@@ -47,6 +49,7 @@ func _init() -> void:
 	citizen_demand = CitizenDemand.new()
 	journey_planner = JourneyPlanner.new()
 	freight_demand = FreightDemand.new()
+	mission_manager = MissionManager.new()
 	register_station("station_1", Vector2.ZERO, 20)
 	register_station("station_2", Vector2.ZERO, 20)
 	_seed_hidden_city()
@@ -169,6 +172,7 @@ func get_vehicle_position(vehicle_id: String) -> Vector2:
 func update(delta: float) -> void:
 	movement.update(delta)
 	_refresh_route_loads()
+	_refresh_missions()
 	_process_citizen_journeys(delta)
 	_process_freight_orders()
 	_simulation_clock_minutes += delta * 60.0
@@ -383,3 +387,25 @@ func _polyline_length(points: PackedVector2Array) -> float:
 	for index in range(points.size() - 1):
 		total += points[index].distance_to(points[index + 1])
 	return total
+
+func get_missions() -> Array[Dictionary]:
+	return mission_manager.get_missions()
+
+func claim_mission(mission_id: String) -> int:
+	var reward: int = mission_manager.claim(mission_id)
+	if reward > 0:
+		money += reward
+	return reward
+
+func _refresh_missions() -> void:
+	var upgrades := 0
+	for station_id in stations:
+		if int(stations[station_id].get("level", 1)) > 1:
+			upgrades += 1
+	mission_manager.refresh({
+		"routes": network.routes.size(),
+		"vehicles": garage.vehicles.size(),
+		"passengers": completed_passengers,
+		"freight": delivered_freight,
+		"upgrades": upgrades
+	})
