@@ -8,6 +8,7 @@ var current_zone_id: String
 var shopping_zone_ids: Array[String] = []
 var leisure_zone_ids: Array[String] = []
 var routine: Array[Dictionary] = []
+var mode_preferences: Dictionary = {}
 var current_goal: Dictionary = {}
 var current_journey: Array[Dictionary] = []
 var patience_minutes: float = 25.0
@@ -28,6 +29,7 @@ func configure(profile: Dictionary) -> bool:
 	for zone_id in profile.get("leisure_zones", []):
 		leisure_zone_ids.append(str(zone_id))
 	routine = profile.get("routine", _default_routine()).duplicate(true)
+	mode_preferences = profile.get("mode_preferences", _default_mode_preferences(str(profile.get("mobility_class", "balanced")))).duplicate(true)
 	patience_minutes = maxf(1.0, float(profile.get("patience_minutes", 25.0)))
 	satisfaction = clampf(float(profile.get("satisfaction", 1.0)), 0.0, 1.0)
 	rng.seed = hash(citizen_id)
@@ -86,3 +88,12 @@ func _default_routine() -> Array[Dictionary]:
 		result.append({"start_hour": 18, "end_hour": 21, "activity": "leisure", "target_zone_ids": leisure_zone_ids})
 	result.append({"start_hour": 21, "end_hour": 7, "activity": "home", "target_zone_id": home_zone_id})
 	return result
+
+func _default_mode_preferences(mobility_class: String) -> Dictionary:
+	match mobility_class:
+		"budget":
+			return {"walk": 0.75, "motorcycle": 1.25, "taxi": 2.0, "bus": 0.7}
+		"premium":
+			return {"walk": 1.5, "motorcycle": 0.95, "taxi": 0.65, "bus": 1.2}
+		_:
+			return {"walk": 1.0, "motorcycle": 0.95, "taxi": 1.25, "bus": 0.85}
