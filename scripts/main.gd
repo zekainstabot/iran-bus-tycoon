@@ -41,6 +41,8 @@ var garage_selected_vehicle := ""
 var garage_selected_station := ""
 var garage_selected_route := ""
 var ui_font: Font
+var status_message := ""
+var status_timer := 0.0
 
 func _ready() -> void:
 	ui_font = ThemeDB.fallback_font
@@ -52,7 +54,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if simulation != null:
 		simulation.update(delta)
-		queue_redraw()
+	if status_timer > 0.0:
+		status_timer = maxf(0.0, status_timer - delta)
+		if status_timer == 0.0:
+			status_message = ""
+	queue_redraw()
 
 func _on_viewport_resized() -> void:
 	_update_layout()
@@ -120,6 +126,8 @@ func _draw_city_map() -> void:
 		if str(route_id) == selected_route_id:
 			color = color.lightened(0.25)
 		draw_polyline(points, color, 8.0 if str(route_id) == selected_route_id else 5.0, true)
+		var route_label_point: Vector2 = points[int(points.size() / 2)]
+		draw_string(ui_font, route_label_point + Vector2(4, -10), str(route_id), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, INK)
 		if str(route.get("level", "surface")) == "bridge":
 			for point_index in range(0, points.size(), 3):
 				draw_circle(points[point_index], 3.0, Color.WHITE)
@@ -196,7 +204,7 @@ func _draw_toolbar(size: Vector2) -> void:
 		var active := (index == 0 and new_station_mode) or (index == 1 and garage_open) or (index == 2 and delete_mode) or (index == 3 and route_level == "surface") or (index == 4 and route_level == "bridge") or (index == 5 and route_level == "tunnel") or (index == 6 and selected_station != "")
 		draw_rect(rect, ACCENT if active else Color.WHITE, true, 9)
 		draw_string(ui_font, rect.position + Vector2(0, 29), actions[index], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 9, INK)
-	draw_string(ui_font, Vector2(22, size.y - 65), "Choose a vehicle type, then drag from one station to another.", HORIZONTAL_ALIGNMENT_LEFT, size.x - 44, 11, MUTED)
+	draw_string(ui_font, Vector2(22, size.y - 65), status_message if status_message != "" else "Choose a vehicle type, then drag from one station to another.", HORIZONTAL_ALIGNMENT_LEFT, size.x - 44, 11, ACCENT if status_message != "" else MUTED)
 
 func _draw_garage() -> void:
 	var panel := _garage_panel_rect()
@@ -345,6 +353,8 @@ func _handle_press(position: Vector2) -> void:
 		var confirm_rect := Rect2(24, get_viewport_rect().size.y - 285, (get_viewport_rect().size.x - 48) * 0.5, 62)
 		if confirm_rect.has_point(position):
 			simulation.delete_route(pending_delete_route)
+			status_message = "Route deleted. Vehicles returned to garage."
+			status_timer = 3.0
 			if selected_route_id == pending_delete_route:
 				selected_route_id = ""
 			pending_delete_route = ""
@@ -425,7 +435,11 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 				route_level = "tunnel"
 			6:
 				if selected_station != "":
-					simulation.upgrade_station(selected_station)
+					if simulation.upgrade_station(selected_station):
+						status_message = "Station capacity upgraded."
+					else:
+						status_message = "Upgrade requirements not met yet."
+					status_timer = 3.0
 		queue_redraw()
 		return true
 	return false
@@ -441,6 +455,11 @@ func _handle_garage_press(position: Vector2) -> void:
 		var new_vehicle := simulation.purchase_vehicle(selected_mode)
 		if new_vehicle != "":
 			garage_selected_vehicle = new_vehicle
+			status_message = "Vehicle purchased and stored in garage."
+			status_timer = 3.0
+		else:
+			status_message = "Not enough city funds."
+			status_timer = 3.0
 			garage_selected_station = ""
 			garage_selected_route = ""
 		queue_redraw()
@@ -503,6 +522,11 @@ func _create_station_at(position: Vector2) -> void:
 	var station_id := "station_" + str(index)
 	if simulation.register_station(station_id, position, 20):
 		simulation.money -= 500
+		status_message = "New multipurpose station built."
+		status_timer = 3.0
+	else:
+		status_message = "Station could not be placed."
+		status_timer = 3.0
 		station_points[station_id] = position
 		selected_station = station_id
 	new_station_mode = false
@@ -548,8 +572,11 @@ func _finish_route(position: Vector2) -> void:
 		var route_id: String = simulation.create_route(selected_mode, drawing_start_station, destination_station, drawing_points, route_level)
 		if route_id != "":
 			selected_route_id = route_id
+			status_message = "Created route " + route_id
 		else:
 			selected_route_id = ""
+			status_message = simulation.last_route_error
+		status_timer = 3.0
 	drawing_start_station = ""
 	drawing_points = PackedVector2Array()
 	queue_redraw()
