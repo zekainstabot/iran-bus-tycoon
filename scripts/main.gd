@@ -69,7 +69,7 @@ func _on_viewport_resized() -> void:
 
 func _update_layout() -> void:
 	var size := get_viewport_rect().size
-	map_rect = Rect2(18.0, 142.0, size.x - 36.0, maxf(260.0, size.y - 382.0))
+	map_rect = Rect2(16.0, 126.0, size.x - 32.0, maxf(300.0, size.y - 354.0))
 	station_points.clear()
 	var count := 2
 	for index in range(count):
@@ -148,35 +148,40 @@ func _draw_city_map() -> void:
 		draw_string(ui_font, Vector2(map_rect.position.x + 18, map_rect.position.y + 52), "Selected " + selected_station.replace("station_", "STATION "), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STATION_BLUE)
 
 func _draw_blocks() -> void:
-	var cols := 5
-	var rows := 7
+	# Fewer, larger city blocks keep the network and stations visually dominant.
+	var cols := 4
+	var rows := 5
 	var cell_w := map_rect.size.x / float(cols)
 	var cell_h := map_rect.size.y / float(rows)
 	for y in range(rows):
 		for x in range(cols):
-			var inset := Vector2(8, 8)
-			var rect := Rect2(map_rect.position + Vector2(x * cell_w, y * cell_h) + inset, Vector2(cell_w, cell_h) - inset * 2)
-			if rect.size.x > 12 and rect.size.y > 12:
+			var left_inset := 10.0 + float((x + y) % 2) * 3.0
+			var top_inset := 10.0 + float((x * 2 + y) % 3) * 2.0
+			var rect := Rect2(
+				map_rect.position + Vector2(x * cell_w + left_inset, y * cell_h + top_inset),
+				Vector2(cell_w - left_inset - 10.0, cell_h - top_inset - 10.0)
+			)
+			if rect.size.x > 18.0 and rect.size.y > 18.0:
 				draw_rect(rect, BLOCK_COLOR, true)
-				draw_rect(rect, BLOCK_EDGE, false, 1.0)
-				var inner := rect.grow(-8)
-				if inner.size.x > 8 and inner.size.y > 8:
-					draw_rect(Rect2(inner.position, Vector2(inner.size.x * 0.42, 3)), Color("#b7c8b7"), true)
+				draw_rect(rect, Color("#c5d1c5"), false, 1.0)
 
 func _draw_streets() -> void:
-	var road_w := maxf(13.0, map_rect.size.x * 0.025)
+	var road_w := maxf(18.0, map_rect.size.x * 0.032)
 	var y_mid := map_rect.position.y + map_rect.size.y * 0.53
-	var main_road := Rect2(map_rect.position.x + 5, y_mid - road_w * 0.5, map_rect.size.x - 10, road_w)
+	# Main avenue is deliberately wider than the quieter cross streets.
+	var main_road := Rect2(map_rect.position.x + 3, y_mid - road_w * 0.5, map_rect.size.x - 6, road_w)
 	draw_rect(main_road, ROAD_EDGE, true)
 	draw_rect(main_road.grow(-1.5), ROAD_COLOR, true)
-	for i in range(1, 5):
-		var x := map_rect.position.x + map_rect.size.x * float(i) / 5.0
-		var cross := Rect2(x - road_w * 0.36, map_rect.position.y + 8, road_w * 0.72, map_rect.size.y - 16)
+	for i in range(1, 4):
+		var x := map_rect.position.x + map_rect.size.x * float(i) / 4.0
+		var cross_w := road_w * 0.78
+		var cross := Rect2(x - cross_w * 0.5, map_rect.position.y + 5, cross_w, map_rect.size.y - 10)
 		draw_rect(cross, ROAD_EDGE, true)
 		draw_rect(cross.grow(-1.5), ROAD_COLOR, true)
-	for i in range(1, 13):
-		var x := map_rect.position.x + map_rect.size.x * float(i) / 13.0
-		draw_line(Vector2(x, y_mid), Vector2(x + 5, y_mid), Color("#d7b76c"), 1.5)
+	# Subtle center markings, restricted to the main avenue.
+	for i in range(1, 10):
+		var x := map_rect.position.x + map_rect.size.x * float(i) / 10.0
+		draw_line(Vector2(x, y_mid), Vector2(x + 7, y_mid), Color("#dfc995"), 1.2)
 
 func _draw_station(station_id: String, point: Vector2) -> void:
 	var is_selected := station_id == selected_station
@@ -200,10 +205,10 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 	draw_rect(Rect2(point + Vector2(5.0, -2.0), Vector2(5.0, 5.0)), Color("#9bcbd2"), true)
 	var station_number := station_id.replace("station_", "")
 	var label := "STATION " + station_number
-	var label_size := Vector2(110, 30)
+	var label_size := Vector2(96, 26)
 	var label_rect := Rect2(point + Vector2(-label_size.x * 0.5, 34), label_size)
 	draw_rect(label_rect, Color("#ffffff"), true)
-	draw_string(ui_font, label_rect.position + Vector2(8, 20), label, HORIZONTAL_ALIGNMENT_CENTER, label_rect.size.x - 16, 11, INK)
+	draw_string(ui_font, label_rect.position + Vector2(4, 18), label, HORIZONTAL_ALIGNMENT_CENTER, label_rect.size.x - 8, 10, INK)
 
 func _draw_toolbar(size: Vector2) -> void:
 	var mode_y := size.y - 205.0
