@@ -44,6 +44,7 @@ func _run() -> void:
 	var game = main_script.new()
 	root.add_child(game)
 	await process_frame
+	game.map_rect = Rect2(16.0, 126.0, 480.0, 700.0)
 	game.garage_selected_vehicle = "walk_test_vehicle"
 	for index in range(3, 9):
 		var station_id := "station_" + str(index)
