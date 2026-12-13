@@ -37,5 +37,25 @@ func _run() -> void:
 	assert(restored.get("upgrades", {}).get("engine", {}).get("level") == 3, "vehicle upgrades must survive route deletion")
 	assert(garage.get_garage_vehicles("bus").size() == 1, "vehicle must remain available in categorized garage")
 	assert(not garage.purchase_vehicle("bad_mode", "plane"), "unknown modes can be prevented by game configuration in future")
+
+	# Garage lists must keep independent scroll positions.
+	var main_script = load("res://scripts/main.gd")
+	assert(main_script != null, "main game UI must load for garage scrolling checks")
+	var game = main_script.new()
+	root.add_child(game)
+	await process_frame
+	game.garage_selected_vehicle = "walk_test_vehicle"
+	for index in range(3, 9):
+		var station_id := "station_" + str(index)
+		assert(game.simulation.register_station(station_id, Vector2(100.0 + index * 20.0, 200.0), 20), "extra station must register")
+		game.station_points[station_id] = Vector2(100.0 + index * 20.0, 200.0)
+	game.garage_vehicle_scroll = 5
+	assert(game._garage_max_scroll("stations") == 3, "station list must calculate its own scroll range")
+	game._scroll_garage("stations", 1)
+	assert(game.garage_station_scroll == 1, "station list must advance independently")
+	assert(game.garage_vehicle_scroll == 5, "station scrolling must not move the vehicle list")
+	var station_scroll_point: Vector2 = game._garage_panel_rect().position + Vector2(30.0, 280.0)
+	assert(game._garage_scroll_section_at(station_scroll_point) == "stations", "touching station rows must select station scrolling")
+	game.queue_free()
 	print("VEHICLE_GARAGE_TEST_OK")
 	quit(0)
