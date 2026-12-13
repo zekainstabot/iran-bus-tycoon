@@ -41,7 +41,10 @@ var missions_open := false
 var garage_selected_vehicle := ""
 var garage_selected_station := ""
 var garage_selected_route := ""
-var garage_scroll_offset := 0
+var garage_vehicle_scroll := 0
+var garage_station_scroll := 0
+var garage_route_scroll := 0
+var _garage_scroll_section := ""
 var _garage_last_drag_y := 0.0
 var ui_font: Font
 var status_message := ""
@@ -241,7 +244,7 @@ func _draw_garage() -> void:
 	var free_vehicles: Array[Dictionary] = simulation.get_garage_inventory(selected_mode)
 	var free_y := panel.position.y + 135.0
 	for visible_index in range(3):
-		var index := garage_scroll_offset + visible_index
+		var index := garage_vehicle_scroll + visible_index
 		if index >= free_vehicles.size():
 			break
 		var vehicle: Dictionary = free_vehicles[index]
@@ -258,7 +261,7 @@ func _draw_garage() -> void:
 		var station_gap := 5.0
 		var station_w := (panel.size.x - 36.0 - station_gap * maxf(0.0, float(mini(station_ids.size(), 5) - 1))) / float(maxi(1, mini(station_ids.size(), 5)))
 		for visible_index in range(5):
-			var index := garage_scroll_offset + visible_index
+			var index := garage_station_scroll + visible_index
 			if index >= station_ids.size():
 				break
 			var station_id: String = str(station_ids[index])
@@ -271,7 +274,7 @@ func _draw_garage() -> void:
 		draw_string(ui_font, panel.position + Vector2(18, routes_y), "ROUTES  -  SELECT TO MANAGE FLEET", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
 	var route_ids: Array[String] = _get_garage_route_ids()
 	for visible_index in range(3):
-		var index := garage_scroll_offset + visible_index
+		var index := garage_route_scroll + visible_index
 		if index >= route_ids.size():
 			break
 		var route_id: String = route_ids[index]
@@ -295,11 +298,39 @@ func _draw_garage() -> void:
 			draw_string(ui_font, rect.position + Vector2(10, 19), str(vehicle.get("id", "")) + "  RETURN TO GARAGE", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 20, 9, INK)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32, 30), "X", HORIZONTAL_ALIGNMENT_CENTER, -1, 18, MUTED)
 
-func _garage_max_scroll() -> int:
-	var free_count: int = simulation.get_garage_inventory(selected_mode).size()
-	var route_count: int = simulation.get_route_ids(selected_mode).size()
-	var station_count := station_points.size()
-	return maxi(0, maxi(free_count - 3, maxi(route_count - 3, station_count - 5)))
+func _garage_max_scroll(section: String) -> int:
+	match section:
+		"vehicles":
+			return maxi(0, simulation.get_garage_inventory(selected_mode).size() - 3)
+		"stations":
+			return maxi(0, station_points.size() - 5)
+		"routes":
+			return maxi(0, _get_garage_route_ids().size() - 3)
+	return 0
+
+func _garage_scroll_section_at(position: Vector2) -> String:
+	var panel := _garage_panel_rect()
+	if not panel.has_point(position):
+		return ""
+	var relative_y: float = position.y - panel.position.y
+	if relative_y >= 125.0 and relative_y < 245.0:
+		return "vehicles"
+	if garage_selected_vehicle != "" and relative_y >= 260.0 and relative_y < 320.0:
+		return "stations"
+	var route_start := 320.0 if garage_selected_vehicle != "" else 260.0
+	if relative_y >= route_start and relative_y < panel.size.y - 48.0:
+		return "routes"
+	return ""
+
+func _scroll_garage(section: String, amount: int) -> void:
+	match section:
+		"vehicles":
+			garage_vehicle_scroll = clampi(garage_vehicle_scroll + amount, 0, _garage_max_scroll(section))
+		"stations":
+			garage_station_scroll = clampi(garage_station_scroll + amount, 0, _garage_max_scroll(section))
+		"routes":
+			garage_route_scroll = clampi(garage_route_scroll + amount, 0, _garage_max_scroll(section))
+	queue_redraw()
 
 func _get_garage_route_ids() -> Array[String]:
 	var result: Array[String] = []
@@ -380,16 +411,14 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if garage_open and _garage_panel_rect().has_point(event.position):
 			var drag_distance: float = event.position.y - _garage_last_drag_y
-			if absf(drag_distance) >= 24.0:
-				garage_scroll_offset = clampi(garage_scroll_offset + (1 if drag_distance < 0 else -1), 0, _garage_max_scroll())
+			if absf(drag_distance) >= 24.0 and _garage_scroll_section != "":
+				_scroll_garage(_garage_scroll_section, 1 if drag_distance < 0 else -1)
 				_garage_last_drag_y = event.position.y
-				queue_redraw()
 		else:
 			_update_route_drawing(event.position)
 	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		if garage_open and _garage_panel_rect().has_point(event.position):
-			garage_scroll_offset = clampi(garage_scroll_offset + (-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1), 0, _garage_max_scroll())
-			queue_redraw()
+			_scroll_garage(_garage_scroll_section_at(event.position), -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_handle_press(event.position)
@@ -421,6 +450,7 @@ func _handle_press(position: Vector2) -> void:
 	if _handle_toolbar_press(position):
 		return
 	if garage_open:
+		_garage_scroll_section = _garage_scroll_section_at(position)
 		_handle_garage_press(position)
 		return
 	if not map_rect.has_point(position):
@@ -457,7 +487,9 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 			garage_selected_vehicle = ""
 			garage_selected_station = ""
 			garage_selected_route = ""
-			garage_scroll_offset = 0
+			garage_vehicle_scroll = 0
+			garage_station_scroll = 0
+			garage_route_scroll = 0
 			queue_redraw()
 			return true
 	var action_y := size.y - 137.0
@@ -508,7 +540,9 @@ func _handle_garage_press(position: Vector2) -> void:
 			garage_selected_vehicle = new_vehicle
 			garage_selected_station = ""
 			garage_selected_route = ""
-			garage_scroll_offset = 0
+			garage_vehicle_scroll = 0
+			garage_station_scroll = 0
+			garage_route_scroll = 0
 			status_message = "Vehicle purchased and stored in garage."
 			status_timer = 3.0
 		else:
@@ -519,7 +553,7 @@ func _handle_garage_press(position: Vector2) -> void:
 	var free_vehicles: Array[Dictionary] = simulation.get_garage_inventory(selected_mode)
 	var free_y := panel.position.y + 135.0
 	for visible_index in range(3):
-		var index := garage_scroll_offset + visible_index
+		var index := garage_vehicle_scroll + visible_index
 		if index >= free_vehicles.size():
 			break
 		var rect := Rect2(panel.position.x + 18, free_y + visible_index * 34.0, panel.size.x - 36, 29)
@@ -535,7 +569,7 @@ func _handle_garage_press(position: Vector2) -> void:
 		var station_gap := 5.0
 		var station_w := (panel.size.x - 36.0 - station_gap * maxf(0.0, float(mini(station_ids.size(), 5) - 1))) / float(maxi(1, mini(station_ids.size(), 5)))
 		for visible_index in range(5):
-			var index := garage_scroll_offset + visible_index
+			var index := garage_station_scroll + visible_index
 			if index >= station_ids.size():
 				break
 			var station_id: String = str(station_ids[index])
@@ -548,7 +582,7 @@ func _handle_garage_press(position: Vector2) -> void:
 		routes_y += 52.0
 	var route_ids: Array[String] = _get_garage_route_ids()
 	for visible_index in range(3):
-		var index := garage_scroll_offset + visible_index
+		var index := garage_route_scroll + visible_index
 		if index >= route_ids.size():
 			break
 		var rect := Rect2(panel.position.x + 18, routes_y + 12 + visible_index * 34.0, panel.size.x - 36, 29)
