@@ -2,15 +2,17 @@ extends Node2D
 
 const CitySimulation = preload("res://scripts/city/city_simulation.gd")
 const STARTING_MONEY := 5000
-const MAP_BG := Color("#e8eee8")
-const BLOCK_COLOR := Color("#d3ddd2")
-const BLOCK_EDGE := Color("#bdcbbb")
-const ROAD_COLOR := Color("#f8f8f2")
-const ROAD_EDGE := Color("#c4cec4")
-const INK := Color("#24343a")
-const MUTED := Color("#71817d")
-const ACCENT := Color("#e2a84d")
-const STATION_BLUE := Color("#3d8190")
+const MAP_BG := Color("#eaf0f2")
+const BLOCK_COLOR := Color("#dce6e3")
+const BLOCK_EDGE := Color("#c7d4d1")
+const ROAD_COLOR := Color("#fbfcfa")
+const ROAD_EDGE := Color("#d1dcda")
+const INK := Color("#1c2b3a")
+const MUTED := Color("#71818d")
+const ACCENT := Color("#f0ad4e")
+const STATION_BLUE := Color("#287f91")
+const NAVY := Color("#172b3b")
+const SOFT_LINE := Color("#e5ebee")
 const MODE_ORDER := ["walk", "motorcycle", "taxi", "bus", "truck"]
 const MODE_LABELS := {"walk": "WALK", "motorcycle": "MOTOR", "taxi": "TAXI", "bus": "BUS", "truck": "TRUCK"}
 const MODE_COLORS := {
@@ -94,10 +96,12 @@ func _update_layout() -> void:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#f4f6f1"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#f3f6f8"))
 	_draw_header(size)
 	_draw_city_map()
 	_draw_toolbar(size)
+	if garage_open or missions_open:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.12, 0.17, 0.34))
 	if garage_open:
 		_draw_garage()
 	if missions_open:
@@ -105,20 +109,27 @@ func _draw() -> void:
 	if not pending_delete_route.is_empty():
 		_draw_delete_confirmation(size)
 	if drawing_route and drawing_points.size() > 1:
+		draw_polyline(drawing_points, Color.WHITE, ROUTE_LINE_WIDTH + 6.0, true)
 		draw_polyline(drawing_points, MODE_COLORS[selected_mode], ROUTE_LINE_WIDTH, true)
 
 func _draw_header(size: Vector2) -> void:
-	draw_string(ui_font, Vector2(24, 48), "zeka Transport", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, INK)
-	draw_string(ui_font, Vector2(24, 78), "Build and manage your city transport network", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
-	var panel := Rect2(size.x - 190, 22, 166, 62)
-	draw_rect(panel, Color.WHITE, true)
-	draw_string(ui_font, panel.position + Vector2(14, 23), "CITY FUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MUTED)
-	draw_string(ui_font, panel.position + Vector2(14, 49), _format_money(simulation.money) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
-	var missions_button := Rect2(size.x - 170, 96, 146, 30)
-	draw_rect(missions_button, Color("#ffffff"), true)
-	draw_string(ui_font, missions_button.position + Vector2(0, 20), "MISSIONS", HORIZONTAL_ALIGNMENT_CENTER, missions_button.size.x, 11, INK)
+	draw_rect(Rect2(0, 0, size.x, 112), NAVY, true)
+	draw_circle(Vector2(31, 39), 17, Color("#28485b"))
+	draw_circle(Vector2(31, 39), 11, STATION_BLUE)
+	draw_circle(Vector2(31, 39), 4, Color.WHITE)
+	draw_string(ui_font, Vector2(58, 43), "zeka Transport", HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color.WHITE)
+	draw_string(ui_font, Vector2(58, 68), "CITY MOBILITY  /  NETWORK BUILDER", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#a9bdc8"))
+	var panel := Rect2(size.x - 190, 16, 170, 58)
+	draw_rect(panel, Color("#263e50"), true)
+	draw_rect(Rect2(panel.position.x, panel.position.y, 4, panel.size.y), ACCENT, true)
+	draw_string(ui_font, panel.position + Vector2(14, 21), "AVAILABLE FUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#a9bdc8"))
+	draw_string(ui_font, panel.position + Vector2(14, 45), _format_money(simulation.money) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
+	var missions_button := Rect2(size.x - 170, 80, 150, 25)
+	draw_rect(missions_button, Color("#28485b"), true)
+	draw_string(ui_font, missions_button.position + Vector2(0, 17), "MISSIONS  >", HORIZONTAL_ALIGNMENT_CENTER, missions_button.size.x, 10, Color.WHITE)
 
 func _draw_city_map() -> void:
+	draw_rect(map_rect.grow(3.0), Color("#dce5e8"), true)
 	draw_rect(map_rect, MAP_BG, true)
 	_draw_blocks()
 	_draw_streets()
@@ -130,10 +141,12 @@ func _draw_city_map() -> void:
 		var mode: String = str(route.get("mode", "walk"))
 		var color: Color = MODE_COLORS.get(mode, Color.GRAY)
 		if str(route_id) == selected_route_id:
-			color = color.lightened(0.25)
+			color = color.lightened(0.18)
+		draw_polyline(points, Color("#ffffff"), ROUTE_LINE_WIDTH + 5.0, true)
 		draw_polyline(points, color, ROUTE_LINE_WIDTH, true)
 		var route_label_point: Vector2 = points[int(points.size() / 2)]
-		draw_string(ui_font, route_label_point + Vector2(4, -10), str(route_id), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, INK)
+		draw_circle(route_label_point, 12.0, Color("#ffffff"))
+		draw_string(ui_font, route_label_point + Vector2(-14, 4), str(route_id), HORIZONTAL_ALIGNMENT_CENTER, 28, 8, INK)
 		if str(route.get("level", "surface")) == "bridge":
 			for point_index in range(0, points.size(), 3):
 				draw_circle(points[point_index], 3.0, Color.WHITE)
@@ -143,12 +156,15 @@ func _draw_city_map() -> void:
 		var vehicle_position: Vector2 = simulation.get_vehicle_position(str(vehicle_id))
 		var route_id: String = simulation.movement.get_route_id(str(vehicle_id))
 		var mode: String = str(simulation.network.routes.get(route_id, {}).get("mode", "walk"))
+		draw_circle(vehicle_position, 10.0, Color.WHITE)
 		draw_circle(vehicle_position, 7.0, MODE_COLORS.get(mode, Color.GRAY))
 	for station_id in station_points:
 		_draw_station(str(station_id), station_points[station_id])
-	draw_string(ui_font, Vector2(map_rect.position.x + 18, map_rect.position.y + 28), "CITY NETWORK", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED)
+	draw_rect(Rect2(map_rect.position + Vector2(12, 12), Vector2(124, 26)), Color("#ffffff"), true)
+	draw_circle(map_rect.position + Vector2(26, 25), 4.0, STATION_BLUE)
+	draw_string(ui_font, map_rect.position + Vector2(38, 29), "CITY NETWORK", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, INK)
 	if selected_station != "":
-		draw_string(ui_font, Vector2(map_rect.position.x + 18, map_rect.position.y + 52), "Selected " + selected_station.replace("station_", "STATION "), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STATION_BLUE)
+		draw_string(ui_font, map_rect.position + Vector2(16, 55), "SELECTED  /  " + selected_station.replace("station_", "STATION "), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, STATION_BLUE)
 
 func _draw_blocks() -> void:
 	# Fewer, larger city blocks keep the network and stations visually dominant.
@@ -165,8 +181,10 @@ func _draw_blocks() -> void:
 				Vector2(cell_w - left_inset - 10.0, cell_h - top_inset - 10.0)
 			)
 			if rect.size.x > 18.0 and rect.size.y > 18.0:
+				draw_rect(rect.grow(2.0), Color("#d2dedb"), true)
 				draw_rect(rect, BLOCK_COLOR, true)
-				draw_rect(rect, Color("#c5d1c5"), false, 1.0)
+				draw_rect(Rect2(rect.position + Vector2(7, 7), Vector2(maxf(8.0, rect.size.x - 14.0), 3.0)), Color("#c6d5d0"), true)
+				draw_rect(Rect2(rect.position + Vector2(7, 14), Vector2(maxf(8.0, rect.size.x * 0.42), 3.0)), Color("#c6d5d0"), true)
 
 func _draw_streets() -> void:
 	var road_w := maxf(18.0, map_rect.size.x * 0.032)
@@ -189,11 +207,12 @@ func _draw_streets() -> void:
 func _draw_station(station_id: String, point: Vector2) -> void:
 	var is_selected := station_id == selected_station
 	# Stations are map locations with a visible footprint, not tiny point markers.
-	var outer_radius := 31.0 if is_selected else 29.0
+	var outer_radius := 32.0 if is_selected else 29.0
 	var inner_radius := 25.0
+	draw_circle(point + Vector2(0, 3), outer_radius + 2.0, Color(0.12, 0.2, 0.24, 0.12))
 	draw_circle(point, outer_radius, Color("#ffffff"))
-	draw_arc(point, outer_radius, 0.0, TAU, 48, ACCENT if is_selected else Color("#9aadb0"), 2.5, true)
-	draw_circle(point, inner_radius, Color("#dcebed") if is_selected else Color("#e8f0ef"))
+	draw_arc(point, outer_radius, 0.0, TAU, 48, ACCENT if is_selected else Color("#a9bdc2"), 2.5, true)
+	draw_circle(point, inner_radius, Color("#dcebed") if is_selected else Color("#edf3f3"))
 	# Compact transit-hub building icon: roof, facade, entrance and windows.
 	var building := Rect2(point + Vector2(-13.0, -5.0), Vector2(26.0, 17.0))
 	draw_rect(Rect2(building.position + Vector2(1.0, 2.0), building.size), Color("#203b43"), true)
@@ -210,33 +229,45 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 	var label := "STATION " + station_number
 	var label_size := Vector2(96, 26)
 	var label_rect := Rect2(point + Vector2(-label_size.x * 0.5, 34), label_size)
+	draw_rect(label_rect.grow(1.0), Color("#d5e0e2"), true)
 	draw_rect(label_rect, Color("#ffffff"), true)
-	draw_string(ui_font, label_rect.position + Vector2(4, 18), label, HORIZONTAL_ALIGNMENT_CENTER, label_rect.size.x - 8, 10, INK)
+	draw_string(ui_font, label_rect.position + Vector2(4, 18), label, HORIZONTAL_ALIGNMENT_CENTER, label_rect.size.x - 8, 9, INK)
 
 func _draw_toolbar(size: Vector2) -> void:
-	var mode_y := size.y - 205.0
-	var gap := 5.0
+	var footer := Rect2(0, size.y - 222.0, size.x, 222.0)
+	draw_rect(footer, Color("#f7f9fa"), true)
+	draw_rect(Rect2(0, footer.position.y, size.x, 1.0), SOFT_LINE, true)
+	draw_string(ui_font, Vector2(20, size.y - 194.0), "TRANSPORT MODE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
+	var mode_y := size.y - 181.0
+	var gap := 6.0
 	var button_w := (size.x - 36.0 - gap * 4.0) / 5.0
 	for index in range(MODE_ORDER.size()):
 		var mode: String = MODE_ORDER[index]
-		var rect := Rect2(18.0 + index * (button_w + gap), mode_y, button_w, 52.0)
-		var fill: Color = MODE_COLORS[mode] if selected_mode == mode else Color.WHITE
-		draw_rect(rect, fill, true)
-		draw_string(ui_font, rect.position + Vector2(0, 32), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color.WHITE if selected_mode == mode else INK)
-	var actions := ["NEW STATION", "GARAGE", "DELETE", "SURFACE", "BRIDGE", "TUNNEL", "UPGRADE"]
+		var rect := Rect2(18.0 + index * (button_w + gap), mode_y, button_w, 48.0)
+		var active := selected_mode == mode
+		draw_rect(rect.grow(1.0), Color("#dfe7ea"), true)
+		draw_rect(rect, Color("#243b4c") if active else Color.WHITE, true)
+		draw_circle(rect.position + Vector2(rect.size.x * 0.5, 14), 5.0, MODE_COLORS[mode])
+		draw_string(ui_font, rect.position + Vector2(0, 38), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, Color.WHITE if active else INK)
+	draw_string(ui_font, Vector2(20, size.y - 119.0), "NETWORK TOOLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
+	var actions := ["STATION", "GARAGE", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
 	var action_w := (size.x - 36.0 - 5.0 * 6.0) / 7.0
 	for index in range(actions.size()):
-		var rect := Rect2(18.0 + index * (action_w + 5.0), size.y - 137.0, action_w, 48.0)
+		var rect := Rect2(18.0 + index * (action_w + 5.0), size.y - 108.0, action_w, 38.0)
 		var active := (index == 0 and new_station_mode) or (index == 1 and garage_open) or (index == 2 and delete_mode) or (index == 3 and route_level == "surface") or (index == 4 and route_level == "bridge") or (index == 5 and route_level == "tunnel") or (index == 6 and selected_station != "")
-		draw_rect(rect, ACCENT if active else Color.WHITE, true)
-		draw_string(ui_font, rect.position + Vector2(0, 29), actions[index], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 9, INK)
-	draw_string(ui_font, Vector2(22, size.y - 65), status_message if status_message != "" else "Choose a vehicle type, then drag from one station to another.", HORIZONTAL_ALIGNMENT_LEFT, size.x - 44, 11, ACCENT if status_message != "" else MUTED)
+		draw_rect(rect.grow(1.0), Color("#e1e8eb"), true)
+		draw_rect(rect, Color("#fcebd4") if active else Color.WHITE, true)
+		draw_string(ui_font, rect.position + Vector2(0, 24), actions[index], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, INK)
+	draw_string(ui_font, Vector2(20, size.y - 48), status_message if status_message != "" else "Select a mode  /  Draw between stations to create a route", HORIZONTAL_ALIGNMENT_LEFT, size.x - 40, 9, ACCENT if status_message != "" else MUTED)
 
 func _draw_garage() -> void:
 	var panel := _garage_panel_rect()
+	draw_rect(panel.grow(5.0), Color(0.08, 0.16, 0.22, 0.16), true)
 	draw_rect(panel, Color("#ffffff"), true)
-	draw_rect(panel, Color("#d5ded8"), false, 1.5)
+	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
+	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5)), STATION_BLUE, true)
 	draw_string(ui_font, panel.position + Vector2(18, 30), "GARAGE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+	draw_string(ui_font, panel.position + Vector2(18, 49), "Manage vehicles and assign them to active routes", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 55, 9, MUTED)
 	var buy_rect := Rect2(panel.position + Vector2(18, 48), Vector2(panel.size.x - 36, 44))
 	draw_rect(buy_rect, Color("#e8f1eb"), true)
 	draw_string(ui_font, buy_rect.position + Vector2(10, 28), "BUY NEW  -  " + _format_money(MODE_COSTS[selected_mode]) + " RIAL", HORIZONTAL_ALIGNMENT_CENTER, buy_rect.size.x - 20, 13, INK)
@@ -346,9 +377,12 @@ func _get_garage_route_ids() -> Array[String]:
 
 func _draw_missions() -> void:
 	var panel := _garage_panel_rect()
+	draw_rect(panel.grow(5.0), Color(0.08, 0.16, 0.22, 0.16), true)
 	draw_rect(panel, Color("#ffffff"), true)
-	draw_rect(panel, Color("#d5ded8"), false, 1.5)
+	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
+	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5)), ACCENT, true)
 	draw_string(ui_font, panel.position + Vector2(18, 30), "CITY CHALLENGES", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+	draw_string(ui_font, panel.position + Vector2(18, 49), "Complete objectives to grow your transport network", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 55, 9, MUTED)
 	var missions: Array[Dictionary] = simulation.get_missions()
 	for index in range(missions.size()):
 		var mission: Dictionary = missions[index]
