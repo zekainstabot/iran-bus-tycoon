@@ -2,7 +2,7 @@ extends RefCounted
 ## Finds a complete multi-route journey to a citizen's actual destination.
 ## Transfer count is not capped; every reachable station can be considered.
 
-func find_journey(network, start_station: String, destination_station: String, allowed_modes: Array[String] = [], mode_preferences: Dictionary = {}) -> Array[Dictionary]:
+func find_journey(network, start_station: String, destination_station: String, allowed_modes: Array = [], mode_preferences: Dictionary = {}) -> Array[Dictionary]:
 	if network == null or start_station.is_empty() or destination_station.is_empty():
 		return []
 	if start_station == destination_station:
