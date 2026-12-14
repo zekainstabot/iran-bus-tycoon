@@ -42,6 +42,7 @@ var garage_open := false
 var route_picker_open := false
 var missions_open := false
 var toll_panel_open := false
+var tools_menu_open := false
 var toll_build_mode := false
 var tolls: Array[Dictionary] = []
 var toll_fee := 25
@@ -131,7 +132,7 @@ func _draw() -> void:
 	_draw_header(size)
 	_draw_city_map()
 	_draw_toolbar(size)
-	if garage_open or missions_open or route_picker_open or toll_panel_open:
+	if garage_open or missions_open or route_picker_open or toll_panel_open or tools_menu_open:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.12, 0.17, 0.34))
 	if route_picker_open:
 		_draw_route_picker()
@@ -141,6 +142,8 @@ func _draw() -> void:
 		_draw_missions()
 	if toll_panel_open:
 		_draw_toll_panel()
+	if tools_menu_open:
+		_draw_build_menu()
 	if not pending_delete_route.is_empty():
 		_draw_delete_confirmation(size)
 	if drawing_route and drawing_points.size() > 1:
@@ -517,39 +520,98 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 		draw_string(ui_font, selected_tag.position + Vector2(0.0, 12.0), "ACTIVE", HORIZONTAL_ALIGNMENT_CENTER, selected_tag.size.x, 8, Color.WHITE)
 
 func _draw_toolbar(size: Vector2) -> void:
-	var footer := Rect2(0, size.y - 222.0, size.x, 222.0)
+	var footer := Rect2(0, size.y - 94.0, size.x, 94.0)
 	draw_rect(footer, Color("#f5f8fa"), true)
 	draw_rect(Rect2(0, footer.position.y, size.x, 1.0), Color("#dce5e9"), true)
-	draw_string(ui_font, Vector2(18, size.y - 195.0), "ROUTE TYPE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
-	var mode_y := size.y - 181.0
-	var route_button := Rect2(18.0, mode_y, (size.x - 45.0) * 0.64, 54.0)
-	_draw_toolbar_card(route_button, Color("#203b4b"), Color("#dce5e9"), 11)
-	_draw_mode_symbol(route_button.position + Vector2(21.0, 17.0), selected_mode, 17.0)
-	draw_string(ui_font, route_button.position + Vector2(38.0, 21.0), "CHOOSE ROUTE", HORIZONTAL_ALIGNMENT_LEFT, route_button.size.x - 75.0, 10, Color.WHITE)
-	var toll_button := Rect2(route_button.end.x + 9.0, mode_y, size.x - route_button.end.x - 27.0, 54.0)
-	_draw_toolbar_card(toll_button, Color("#fff2df") if toll_panel_open else Color("#ffffff"), Color("#d99a43"), 11)
-	draw_circle(toll_button.position + Vector2(19.0, 20.0), 8.0, Color("#d99a43"))
-	draw_circle(toll_button.position + Vector2(19.0, 20.0), 3.0, Color("#ffffff"))
-	draw_string(ui_font, toll_button.position + Vector2(33.0, 24.0), "TOLLS", HORIZONTAL_ALIGNMENT_CENTER, toll_button.size.x - 38.0, 10, INK)
-	var legend_gap := (route_button.size.x - 24.0) / float(MODE_ORDER.size())
-	for index in range(MODE_ORDER.size()):
-		var mode: String = MODE_ORDER[index]
-		var legend_x := route_button.position.x + 12.0 + index * legend_gap
-		_draw_mode_symbol(Vector2(legend_x + legend_gap * 0.5, route_button.position.y + 42.0), mode, 15.0)
-	draw_string(ui_font, Vector2(route_button.end.x - 24.0, route_button.position.y + 21.0), "⌄", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
-	draw_string(ui_font, Vector2(18, size.y - 119.0), "NETWORK TOOLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
-	var actions := ["STATION", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
-	var action_w := (size.x - 36.0 - 5.0 * 5.0) / 6.0
-	for index in range(actions.size()):
-		var rect := Rect2(18.0 + index * (action_w + 5.0), size.y - 108.0, action_w, 38.0)
-		var active := (index == 0 and new_station_mode) or (index == 1 and delete_mode) or (index == 2 and route_level == "surface") or (index == 3 and route_level == "bridge") or (index == 4 and route_level == "tunnel") or (index == 5 and selected_station != "")
-		var accent := Color("#d99a43") if active else Color("#dce5e9")
-		_draw_toolbar_card(rect, Color("#fff2df") if active else Color("#ffffff"), accent, 8)
-		var marker_color := Color("#d99a43") if active else Color("#78909b")
-		draw_circle(rect.position + Vector2(12, rect.size.y * 0.5), 3.0, marker_color)
-		draw_string(ui_font, rect.position + Vector2(19, 24), actions[index], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 20, 7, INK)
-	var hint := status_message if status_message != "" else "Choose a vehicle, then draw a route between stations"
-	draw_string(ui_font, Vector2(18, size.y - 48), hint, HORIZONTAL_ALIGNMENT_LEFT, size.x - 36, 8, ACCENT if status_message != "" else MUTED)
+	var build_rect := Rect2(18.0, size.y - 78.0, size.x - 36.0, 48.0)
+	_draw_toolbar_card(build_rect, Color("#203b4b"), Color("#d99a43"), 12)
+	draw_circle(build_rect.position + Vector2(23.0, 24.0), 11.0, Color("#d99a43"))
+	draw_line(build_rect.position + Vector2(17.0, 24.0), build_rect.position + Vector2(29.0, 24.0), Color.WHITE, 2.0)
+	draw_line(build_rect.position + Vector2(23.0, 18.0), build_rect.position + Vector2(23.0, 30.0), Color.WHITE, 2.0)
+	draw_string(ui_font, build_rect.position + Vector2(45.0, 29.0), "BUILD & NETWORK", HORIZONTAL_ALIGNMENT_LEFT, build_rect.size.x - 75.0, 13, Color.WHITE)
+	draw_string(ui_font, build_rect.position + Vector2(build_rect.size.x - 30.0, 29.0), "⌃" if tools_menu_open else "⌄", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
+	var hint := status_message if status_message != "" else "Create routes, stations, toll gates and network tools"
+	draw_string(ui_font, Vector2(18.0, size.y - 8.0), hint, HORIZONTAL_ALIGNMENT_LEFT, size.x - 36.0, 8, ACCENT if status_message != "" else MUTED)
+
+func _build_menu_panel_rect() -> Rect2:
+	var size := get_viewport_rect().size
+	return Rect2(Vector2(18.0, maxf(120.0, size.y - 94.0 - 300.0)), Vector2(size.x - 36.0, 282.0))
+
+func _draw_build_menu() -> void:
+	var panel := _build_menu_panel_rect()
+	draw_rect(panel.grow(5.0), Color(0.05, 0.12, 0.17, 0.2), true)
+	draw_rect(panel, Color("#ffffff"), true)
+	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
+	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5.0)), Color("#d99a43"), true)
+	draw_string(ui_font, panel.position + Vector2(16.0, 28.0), "BUILD & NETWORK", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, INK)
+	draw_string(ui_font, panel.position + Vector2(panel.size.x - 35.0, 28.0), "X", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 16, MUTED)
+	var labels := ["WALK", "MOTOR", "TAXI", "BUS", "TRUCK", "TOLLS", "STATION", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
+	var gap := 7.0
+	var card_w := (panel.size.x - 32.0 - gap * 2.0) / 3.0
+	for index in range(labels.size()):
+		var row := index / 3
+		var col := index % 3
+		var rect := Rect2(panel.position + Vector2(16.0 + col * (card_w + gap), 43.0 + row * 56.0), Vector2(card_w, 48.0))
+		var active := (index < MODE_ORDER.size() and selected_mode == MODE_ORDER[index]) or (index == 5 and toll_panel_open) or (index == 6 and new_station_mode) or (index == 7 and delete_mode) or (index == 8 and route_level == "surface") or (index == 9 and route_level == "bridge") or (index == 10 and route_level == "tunnel")
+		var accent := MODE_COLORS[MODE_ORDER[index]] if index < MODE_ORDER.size() else Color("#d99a43")
+		_draw_toolbar_card(rect, Color("#fff2df") if active else Color("#f5f7f7"), accent if active else Color("#dce5e9"), 8)
+		if index < MODE_ORDER.size():
+			_draw_mode_symbol(rect.position + Vector2(20.0, 24.0), MODE_ORDER[index], 15.0)
+		else:
+			draw_circle(rect.position + Vector2(20.0, 24.0), 7.0, Color("#d99a43"))
+		draw_string(ui_font, rect.position + Vector2(34.0, 28.0), labels[index], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 39.0, 8, INK)
+
+func _handle_build_menu_press(position: Vector2) -> void:
+	var panel := _build_menu_panel_rect()
+	if not panel.has_point(position) or (position.y < panel.position.y + 38.0 and position.x > panel.end.x - 55.0):
+		tools_menu_open = false
+		queue_redraw()
+		return
+	if position.y < panel.position.y + 38.0:
+		return
+	var gap := 7.0
+	var card_w := (panel.size.x - 32.0 - gap * 2.0) / 3.0
+	var col := clampi(int((position.x - panel.position.x - 16.0) / (card_w + gap)), 0, 2)
+	var row := clampi(int((position.y - panel.position.y - 43.0) / 56.0), 0, 3)
+	var index := row * 3 + col
+	if index < 0 or index >= 12:
+		return
+	tools_menu_open = false
+	route_picker_open = false
+	toll_panel_open = false
+	garage_open = false
+	missions_open = false
+	match index:
+		0, 1, 2, 3, 4:
+			selected_mode = MODE_ORDER[index]
+			status_message = MODE_LABELS[selected_mode] + " route selected. Connect two stations."
+		5:
+			toll_panel_open = true
+		6:
+			new_station_mode = not new_station_mode
+			delete_mode = false
+			status_message = "Tap an empty place on the map to build a station." if new_station_mode else ""
+		7:
+			delete_mode = not delete_mode
+			new_station_mode = false
+			status_message = "Tap a route to erase it." if delete_mode else ""
+		8:
+			route_level = "surface"
+			status_message = "Surface route selected."
+		9:
+			route_level = "bridge"
+			status_message = "Bridge route selected."
+		10:
+			route_level = "tunnel"
+			status_message = "Tunnel route selected."
+		11:
+			if selected_station != "":
+				status_message = "Station capacity upgraded." if simulation.upgrade_station(selected_station) else "Upgrade requirements not met yet."
+			else:
+				status_message = "Select a station first to upgrade it."
+			status_timer = 3.0
+	status_timer = maxf(status_timer, 3.0)
+	queue_redraw()
 
 func _draw_toolbar_card(rect: Rect2, fill: Color, outline: Color, radius: int) -> void:
 	var style := StyleBoxFlat.new()
@@ -966,6 +1028,9 @@ func _handle_press(position: Vector2) -> void:
 	if toll_panel_open:
 		_handle_toll_panel_press(position)
 		return
+	if tools_menu_open:
+		_handle_build_menu_press(position)
+		return
 	if missions_open:
 		_handle_missions_press(position)
 		return
@@ -1002,55 +1067,13 @@ func _handle_press(position: Vector2) -> void:
 
 func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
-	var mode_y := size.y - 181.0
-	var route_button := Rect2(18.0, mode_y, (size.x - 45.0) * 0.64, 54.0)
-	var toll_button := Rect2(route_button.end.x + 9.0, mode_y, size.x - route_button.end.x - 27.0, 54.0)
-	if toll_button.has_point(position):
-		toll_panel_open = not toll_panel_open
+	var build_rect := Rect2(18.0, size.y - 78.0, size.x - 36.0, 48.0)
+	if build_rect.has_point(position):
+		tools_menu_open = not tools_menu_open
 		route_picker_open = false
-		garage_open = false
-		missions_open = false
-		new_station_mode = false
-		delete_mode = false
-		queue_redraw()
-		return true
-	if route_button.has_point(position):
 		toll_panel_open = false
-		route_picker_open = true
 		garage_open = false
 		missions_open = false
-		new_station_mode = false
-		delete_mode = false
-		queue_redraw()
-		return true
-	var action_y := size.y - 108.0
-	if position.y >= action_y and position.y <= action_y + 38.0:
-		var action_w := (size.x - 36.0 - 25.0) / 6.0
-		var index := int(floor((position.x - 18.0) / (action_w + 5.0)))
-		if index < 0 or index >= 6:
-			return false
-		match index:
-			0:
-				new_station_mode = not new_station_mode
-				garage_open = false
-				delete_mode = false
-			1:
-				delete_mode = not delete_mode
-				new_station_mode = false
-				garage_open = false
-			2:
-				route_level = "surface"
-			3:
-				route_level = "bridge"
-			4:
-				route_level = "tunnel"
-			5:
-				if selected_station != "":
-					if simulation.upgrade_station(selected_station):
-						status_message = "Station capacity upgraded."
-					else:
-						status_message = "Upgrade requirements not met yet."
-					status_timer = 3.0
 		queue_redraw()
 		return true
 	return false
