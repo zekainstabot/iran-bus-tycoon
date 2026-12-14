@@ -144,9 +144,8 @@ func _draw_city_map() -> void:
 			color = color.lightened(0.18)
 		draw_polyline(points, Color("#ffffff"), ROUTE_LINE_WIDTH + 5.0, true)
 		draw_polyline(points, color, ROUTE_LINE_WIDTH, true)
-		var route_label_point: Vector2 = points[int(points.size() / 2)]
-		draw_circle(route_label_point, 12.0, Color("#ffffff"))
-		draw_string(ui_font, route_label_point + Vector2(-14, 4), str(route_id), HORIZONTAL_ALIGNMENT_CENTER, 28, 8, INK)
+		var route_label_point: Vector2 = _route_midpoint(points)
+		_draw_route_badge(route_label_point, str(route_id), color, str(route_id) == selected_route_id)
 		if str(route.get("level", "surface")) == "bridge":
 			for point_index in range(0, points.size(), 3):
 				draw_circle(points[point_index], 3.0, Color.WHITE)
@@ -287,6 +286,32 @@ func _draw_streets() -> void:
 				var stripe_x := cross_x - 12.0 + float(stripe) * 8.0
 				draw_rect(Rect2(stripe_x, crossing_y - 3.0, 4.0, 6.0), Color("#f8faf6"), true)
 		draw_circle(Vector2(cross_x, y_mid), 3.0, Color("#b7c8c8"))
+func _route_midpoint(points: PackedVector2Array) -> Vector2:
+	var total_length := 0.0
+	for i in range(1, points.size()):
+		total_length += points[i - 1].distance_to(points[i])
+	var target := total_length * 0.5
+	var traversed := 0.0
+	for i in range(1, points.size()):
+		var segment_length := points[i - 1].distance_to(points[i])
+		if traversed + segment_length >= target:
+			return points[i - 1].lerp(points[i], (target - traversed) / maxf(segment_length, 0.001))
+		traversed += segment_length
+	return points[points.size() / 2]
+
+func _draw_route_badge(point: Vector2, route_id: String, color: Color, is_selected: bool) -> void:
+	var badge_size := Vector2(maxf(42.0, route_id.length() * 7.0 + 22.0), 23.0)
+	var badge_rect := Rect2(point - badge_size * 0.5, badge_size)
+	# Layered capsule badge remains readable without hiding too much of the route.
+	var radius := badge_size.y * 0.5
+	draw_rect(Rect2(badge_rect.position + Vector2(radius, 0.0), Vector2(badge_size.x - radius * 2.0, badge_size.y)), Color("#ffffff"), true)
+	draw_circle(point + Vector2(-badge_size.x * 0.5 + radius, 0.0), radius, Color("#ffffff"))
+	draw_circle(point + Vector2(badge_size.x * 0.5 - radius, 0.0), radius, Color("#ffffff"))
+	draw_rect(Rect2(badge_rect.position + Vector2(5.0, 5.0), Vector2(4.0, badge_size.y - 10.0)), color, true)
+	if is_selected:
+		draw_rect(badge_rect.grow(2.0), ACCENT, false, 2.0)
+	draw_string(ui_font, point + Vector2(-badge_size.x * 0.5 + 13.0, 4.0), route_id, HORIZONTAL_ALIGNMENT_CENTER, badge_size.x - 18.0, 10, INK)
+
 func _draw_vehicle_marker(point: Vector2, mode: String) -> void:
 	var color: Color = MODE_COLORS.get(mode, Color.GRAY)
 	# White halo keeps moving units readable over roads and colored routes.
