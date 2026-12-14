@@ -219,8 +219,7 @@ func _draw_mode_legend() -> void:
 		var row := index / items_per_row
 		var column := index % items_per_row
 		var item_origin := origin + Vector2(float(column) * item_width, float(row) * 19.0)
-		draw_circle(item_origin + Vector2(5.0, 5.0), 3.5, MODE_COLORS[mode])
-		draw_string(ui_font, item_origin + Vector2(13.0, 9.0), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_LEFT, item_width - 15.0, 7, INK)
+		_draw_mode_symbol(item_origin + Vector2(item_width * 0.5, 6.0), mode, 13.0)
 
 func _draw_blocks() -> void:
 	# A compact city fabric: varied building footprints, courtyards and pocket parks.
@@ -370,6 +369,45 @@ func _draw_route_badge(point: Vector2, route_id: String, color: Color, is_select
 		draw_rect(badge_rect.grow(2.0), ACCENT, false, 2.0)
 	draw_string(ui_font, point + Vector2(-badge_size.x * 0.5 + 13.0, 4.0), route_id, HORIZONTAL_ALIGNMENT_CENTER, badge_size.x - 18.0, 10, INK)
 
+func _draw_mode_symbol(point: Vector2, mode: String, icon_size: float = 18.0) -> void:
+	# Vector-drawn transport pictograms avoid emoji/font fallback issues on Android.
+	var scale_factor := icon_size / 20.0
+	draw_set_transform(point, 0.0, Vector2(scale_factor, scale_factor))
+	var color: Color = MODE_COLORS.get(mode, Color.WHITE)
+	if mode == "walk":
+		draw_circle(Vector2(0, -6), 2.5, color)
+		draw_line(Vector2(0, -2), Vector2(0, 5), color, 2.6)
+		draw_line(Vector2(0, 0), Vector2(-5, 3), color, 2.0)
+		draw_line(Vector2(0, 0), Vector2(5, 3), color, 2.0)
+		draw_line(Vector2(0, 5), Vector2(-4, 10), color, 2.0)
+		draw_line(Vector2(0, 5), Vector2(4, 10), color, 2.0)
+	elif mode == "motorcycle":
+		draw_circle(Vector2(-7, 6), 3.2, color)
+		draw_circle(Vector2(7, 6), 3.2, color)
+		draw_line(Vector2(-7, 6), Vector2(-1, -1), color, 2.5)
+		draw_line(Vector2(-1, -1), Vector2(5, 6), color, 2.5)
+		draw_line(Vector2(5, 6), Vector2(-7, 6), color, 2.5)
+		draw_line(Vector2(-1, -1), Vector2(5, -4), color, 2.5)
+		draw_circle(Vector2(0, -5), 2.0, color)
+	elif mode == "taxi":
+		draw_circle(Vector2(-6, 7), 2.5, color)
+		draw_circle(Vector2(6, 7), 2.5, color)
+		draw_colored_polygon(PackedVector2Array([Vector2(-10, 5), Vector2(-7, -2), Vector2(-3, -6), Vector2(5, -6), Vector2(9, -1), Vector2(10, 5)]), color)
+		draw_rect(Rect2(-3, -5, 6, 3), Color("#eaf3f4"), true)
+	elif mode == "bus":
+		draw_circle(Vector2(-6, 7), 2.5, color)
+		draw_circle(Vector2(6, 7), 2.5, color)
+		draw_rect(Rect2(-9, -9, 18, 16), color, true)
+		draw_rect(Rect2(-6, -6, 12, 5), Color("#eaf3f4"), true)
+		draw_line(Vector2(-6, 1), Vector2(6, 1), Color.WHITE, 1.2)
+	else:
+		draw_circle(Vector2(-7, 7), 2.5, color)
+		draw_circle(Vector2(7, 7), 2.5, color)
+		draw_rect(Rect2(-10, -6, 12, 13), color.darkened(0.12), true)
+		draw_rect(Rect2(2, -3, 8, 10), color, true)
+		draw_rect(Rect2(4, -1, 4, 4), Color("#eaf3f4"), true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func _draw_vehicle_marker(point: Vector2, mode: String) -> void:
 	var color: Color = MODE_COLORS.get(mode, Color.GRAY)
 	# White halo keeps moving units readable over roads and colored routes.
@@ -471,14 +509,13 @@ func _draw_toolbar(size: Vector2) -> void:
 	var mode_y := size.y - 181.0
 	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 54.0)
 	_draw_toolbar_card(route_button, Color("#203b4b"), Color("#dce5e9"), 11)
-	draw_circle(route_button.position + Vector2(18.0, 17.0), 6.0, MODE_COLORS[selected_mode])
-	draw_string(ui_font, route_button.position + Vector2(31.0, 21.0), "CHOOSE ROUTE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, route_button.size.x - 75.0, 10, Color.WHITE)
+	_draw_mode_symbol(route_button.position + Vector2(21.0, 17.0), selected_mode, 17.0)
+	draw_string(ui_font, route_button.position + Vector2(38.0, 21.0), "CHOOSE ROUTE", HORIZONTAL_ALIGNMENT_LEFT, route_button.size.x - 75.0, 10, Color.WHITE)
 	var legend_gap := (route_button.size.x - 24.0) / float(MODE_ORDER.size())
 	for index in range(MODE_ORDER.size()):
 		var mode: String = MODE_ORDER[index]
 		var legend_x := route_button.position.x + 12.0 + index * legend_gap
-		draw_circle(Vector2(legend_x + 5.0, route_button.position.y + 42.0), 4.0, MODE_COLORS[mode])
-		draw_string(ui_font, Vector2(legend_x + 12.0, route_button.position.y + 45.0), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_LEFT, legend_gap - 13.0, 7, Color("#e8f0f3"))
+		_draw_mode_symbol(Vector2(legend_x + legend_gap * 0.5, route_button.position.y + 42.0), mode, 15.0)
 	draw_string(ui_font, Vector2(route_button.end.x - 24.0, route_button.position.y + 21.0), "⌄", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
 	draw_string(ui_font, Vector2(18, size.y - 119.0), "NETWORK TOOLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
 	var actions := ["STATION", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
@@ -639,9 +676,7 @@ func _draw_route_picker() -> void:
 		var rect := Rect2(panel.position + Vector2(18.0 + col * (card_w + gap), 72.0 + row * 57.0), Vector2(card_w, 48.0))
 		var active := selected_mode == mode
 		_draw_toolbar_card(rect, Color("#eaf2ed") if active else Color("#f5f7f7"), MODE_COLORS[mode] if active else Color("#dce5e9"), 9)
-		draw_circle(rect.position + Vector2(22.0, 24.0), 8.0, MODE_COLORS[mode])
-		draw_circle(rect.position + Vector2(19.5, 21.5), 2.5, Color(1, 1, 1, 0.8))
-		draw_string(ui_font, rect.position + Vector2(42.0, 29.0), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 52.0, 10, INK)
+		_draw_mode_symbol(rect.position + Vector2(rect.size.x * 0.5, 24.0), mode, 24.0)
 		if active:
 			draw_string(ui_font, rect.end - Vector2(25.0, 17.0), "✓", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 12, MODE_COLORS[mode])
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32.0, 30.0), "X", HORIZONTAL_ALIGNMENT_CENTER, -1, 17, MUTED)
