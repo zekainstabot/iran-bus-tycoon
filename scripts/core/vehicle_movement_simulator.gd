@@ -44,13 +44,19 @@ func update(delta: float) -> void:
 		var total_length := _polyline_length(points)
 		if total_length <= 0.0:
 			continue
-		var distance := float(state.get("distance", 0.0)) + float(state.get("direction", 1.0)) * float(state.get("speed", 90.0)) * delta
-		if distance >= total_length:
-			distance = total_length
-			state["direction"] = -1.0
-		elif distance <= 0.0:
-			distance = 0.0
+		# Fold the full travelled distance across both endpoints instead of
+		# clamping it; this preserves movement even after a long frame hitch.
+		var phase := float(state.get("distance", 0.0))
+		if float(state.get("direction", 1.0)) < 0.0:
+			phase = total_length * 2.0 - phase
+		phase = fposmod(phase + float(state.get("speed", 90.0)) * maxf(0.0, delta), total_length * 2.0)
+		var distance: float
+		if phase < total_length:
+			distance = phase
 			state["direction"] = 1.0
+		else:
+			distance = total_length * 2.0 - phase
+			state["direction"] = -1.0
 		state["distance"] = distance
 		state["position"] = _point_at_distance(points, distance)
 		runtime[vehicle_id] = state
