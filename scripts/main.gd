@@ -140,8 +140,14 @@ func _draw_city_map() -> void:
 			continue
 		var mode: String = str(route.get("mode", "walk"))
 		var color: Color = MODE_COLORS.get(mode, Color.GRAY)
-		if str(route_id) == selected_route_id:
-			color = color.lightened(0.18)
+		var is_selected := str(route_id) == selected_route_id
+		if not selected_route_id.is_empty() and not is_selected:
+			color = color.darkened(0.28)
+		if is_selected:
+			# A soft colored halo makes the active route stand out without changing hit geometry.
+			var halo := Color(color.r, color.g, color.b, 0.22)
+			draw_polyline(points, halo, ROUTE_LINE_WIDTH + 13.0, true)
+			color = color.lightened(0.2)
 		draw_polyline(points, Color("#ffffff"), ROUTE_LINE_WIDTH + 5.0, true)
 		draw_polyline(points, color, ROUTE_LINE_WIDTH, true)
 		var route_label_point: Vector2 = _route_midpoint(points)
