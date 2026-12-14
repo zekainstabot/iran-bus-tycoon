@@ -493,6 +493,8 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 		draw_line(Vector2(point.x - 27.0 + float(bay) * 27.0, point.y + 19.0), Vector2(point.x - 27.0 + float(bay) * 27.0, point.y + 27.0), Color("#b5c5c0"), 1.0)
 	var station_number := station_id.replace("station_", "")
 	var label := "STATION " + station_number
+	# Show a small initial crowd at every station so the network feels alive from the start.
+	_draw_station_people(point, 4)
 	var label_rect := Rect2(point + Vector2(-48.0, 52.0), Vector2(96.0, 24.0))
 	draw_rect(label_rect.grow(1.0), Color("#d5e0e2"), true)
 	draw_rect(label_rect, Color("#ffffff"), true)
@@ -501,6 +503,21 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 		var selected_tag := Rect2(point + Vector2(-34.0, -70.0), Vector2(68.0, 17.0))
 		draw_rect(selected_tag, Color("#287f91"), true)
 		draw_string(ui_font, selected_tag.position + Vector2(0.0, 12.0), "ACTIVE", HORIZONTAL_ALIGNMENT_CENTER, selected_tag.size.x, 8, Color.WHITE)
+
+func _draw_station_people(point: Vector2, people_count: int) -> void:
+	var spacing := 12.0
+	var start_x := -((people_count - 1) * spacing) * 0.5
+	var clothes := [Color("#3b8190"), Color("#d18a45"), Color("#7184b5"), Color("#648d70")]
+	for index in range(people_count):
+		var person := point + Vector2(start_x + float(index) * spacing, 34.0)
+		var color: Color = clothes[index % clothes.size()]
+		draw_circle(person + Vector2(0.0, -6.0), 2.2, Color("#d6a77e"))
+		draw_line(person + Vector2(0.0, -3.0), person + Vector2(0.0, 2.0), color, 2.8)
+		draw_line(person + Vector2(0.0, 0.0), person + Vector2(-2.5, 3.0), color, 1.5)
+		draw_line(person + Vector2(0.0, 0.0), person + Vector2(2.5, 3.0), color, 1.5)
+		draw_line(person + Vector2(0.0, 2.0), person + Vector2(-2.0, 5.0), INK, 1.4)
+		draw_line(person + Vector2(0.0, 2.0), person + Vector2(2.0, 5.0), INK, 1.4)
+
 func _draw_toolbar(size: Vector2) -> void:
 	var footer := Rect2(0, size.y - 222.0, size.x, 222.0)
 	draw_rect(footer, Color("#f5f8fa"), true)
