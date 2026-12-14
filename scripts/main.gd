@@ -98,6 +98,21 @@ func _update_layout() -> void:
 			position = map_rect.position + relative * map_rect.size
 		station_points[station_id] = position
 		simulation.set_station_position(station_id, position)
+	if previous_map_rect.size.x > 0.0 and previous_map_rect.size.y > 0.0:
+		for route_id in simulation.network.routes.keys():
+			var route: Dictionary = simulation.network.routes[route_id]
+			var old_points: PackedVector2Array = route.get("points", PackedVector2Array())
+			if old_points.size() < 2:
+				continue
+			var new_points := PackedVector2Array()
+			for old_point in old_points:
+				var relative := (old_point - previous_map_rect.position) / previous_map_rect.size
+				relative.x = clampf(relative.x, 0.0, 1.0)
+				relative.y = clampf(relative.y, 0.0, 1.0)
+				new_points.append(map_rect.position + relative * map_rect.size)
+			simulation.movement.remap_route_geometry(str(route_id), old_points, new_points)
+			route["points"] = new_points
+			simulation.network.routes[route_id] = route
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
