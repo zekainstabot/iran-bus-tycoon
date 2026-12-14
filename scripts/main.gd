@@ -110,7 +110,12 @@ func _update_layout() -> void:
 				relative.x = clampf(relative.x, 0.0, 1.0)
 				relative.y = clampf(relative.y, 0.0, 1.0)
 				new_points.append(map_rect.position + relative * map_rect.size)
-			simulation.movement.remap_route_geometry(str(route_id), old_points, new_points)
+			var old_length := simulation._polyline_length(old_points)
+			var new_length := simulation._polyline_length(new_points)
+			for vehicle_id in route.get("active_vehicles", []):
+				simulation.movement.remap_route_geometry(str(vehicle_id), old_points, new_points)
+			if old_length > 0.001:
+				route["travel_time"] = float(route.get("travel_time", 0.0)) * new_length / old_length
 			route["points"] = new_points
 			simulation.network.routes[route_id] = route
 
