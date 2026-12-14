@@ -552,8 +552,8 @@ func _draw_build_menu() -> void:
 		var row := index / 3
 		var col := index % 3
 		var rect := Rect2(panel.position + Vector2(16.0 + col * (card_w + gap), 43.0 + row * 56.0), Vector2(card_w, 48.0))
-		var active := (index < MODE_ORDER.size() and selected_mode == MODE_ORDER[index]) or (index == 5 and toll_panel_open) or (index == 6 and new_station_mode) or (index == 7 and delete_mode) or (index == 8 and route_level == "surface") or (index == 9 and route_level == "bridge") or (index == 10 and route_level == "tunnel")
-		var accent := MODE_COLORS[MODE_ORDER[index]] if index < MODE_ORDER.size() else Color("#d99a43")
+		var active: bool = (index < MODE_ORDER.size() and selected_mode == str(MODE_ORDER[index])) or (index == 5 and toll_panel_open) or (index == 6 and new_station_mode) or (index == 7 and delete_mode) or (index == 8 and route_level == "surface") or (index == 9 and route_level == "bridge") or (index == 10 and route_level == "tunnel")
+		var accent: Color = MODE_COLORS.get(str(MODE_ORDER[index]), Color("#d99a43")) if index < MODE_ORDER.size() else Color("#d99a43")
 		_draw_toolbar_card(rect, Color("#fff2df") if active else Color("#f5f7f7"), accent if active else Color("#dce5e9"), 8)
 		if index < MODE_ORDER.size():
 			_draw_mode_symbol(rect.position + Vector2(20.0, 24.0), MODE_ORDER[index], 15.0)
