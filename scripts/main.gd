@@ -156,8 +156,7 @@ func _draw_city_map() -> void:
 		var vehicle_position: Vector2 = simulation.get_vehicle_position(str(vehicle_id))
 		var route_id: String = simulation.movement.get_route_id(str(vehicle_id))
 		var mode: String = str(simulation.network.routes.get(route_id, {}).get("mode", "walk"))
-		draw_circle(vehicle_position, 10.0, Color.WHITE)
-		draw_circle(vehicle_position, 7.0, MODE_COLORS.get(mode, Color.GRAY))
+		_draw_vehicle_marker(vehicle_position, mode)
 	for station_id in station_points:
 		_draw_station(str(station_id), station_points[station_id])
 	draw_rect(Rect2(map_rect.position + Vector2(12, 12), Vector2(124, 26)), Color("#ffffff"), true)
@@ -288,6 +287,44 @@ func _draw_streets() -> void:
 				var stripe_x := cross_x - 12.0 + float(stripe) * 8.0
 				draw_rect(Rect2(stripe_x, crossing_y - 3.0, 4.0, 6.0), Color("#f8faf6"), true)
 		draw_circle(Vector2(cross_x, y_mid), 3.0, Color("#b7c8c8"))
+func _draw_vehicle_marker(point: Vector2, mode: String) -> void:
+	var color: Color = MODE_COLORS.get(mode, Color.GRAY)
+	# White halo keeps moving units readable over roads and colored routes.
+	draw_circle(point + Vector2(0.0, 1.5), 10.5, Color(0.08, 0.16, 0.2, 0.2))
+	draw_circle(point, 10.0, Color.WHITE)
+	if mode == "walk":
+		draw_circle(point + Vector2(0.0, -3.2), 2.4, color)
+		draw_line(point + Vector2(0.0, -0.5), point + Vector2(0.0, 4.5), color, 2.2)
+		draw_line(point + Vector2(0.0, 1.0), point + Vector2(-3.2, 3.8), color, 1.6)
+		draw_line(point + Vector2(0.0, 1.0), point + Vector2(3.2, 3.8), color, 1.6)
+	elif mode == "motorcycle":
+		draw_circle(point + Vector2(-4.0, 2.5), 2.4, INK)
+		draw_circle(point + Vector2(4.0, 2.5), 2.4, INK)
+		draw_line(point + Vector2(-4.0, 2.5), point + Vector2(0.0, -1.0), color, 2.4)
+		draw_line(point + Vector2(0.0, -1.0), point + Vector2(4.0, 2.5), color, 2.4)
+		draw_circle(point + Vector2(0.0, -2.6), 1.8, color)
+	elif mode == "taxi":
+		draw_circle(point + Vector2(-4.0, 3.0), 2.0, INK)
+		draw_circle(point + Vector2(4.0, 3.0), 2.0, INK)
+		draw_colored_polygon(PackedVector2Array([
+			point + Vector2(-7.0, 2.0), point + Vector2(-5.0, -2.0),
+			point + Vector2(-2.5, -4.0), point + Vector2(3.5, -4.0),
+			point + Vector2(6.0, -1.0), point + Vector2(7.0, 2.0)
+		]), color)
+		draw_rect(Rect2(point + Vector2(-2.0, -3.0), Vector2(4.0, 2.0)), Color("#eaf3f4"), true)
+	elif mode == "bus":
+		draw_circle(point + Vector2(-4.0, 4.0), 2.0, INK)
+		draw_circle(point + Vector2(4.0, 4.0), 2.0, INK)
+		draw_rect(Rect2(point + Vector2(-6.0, -5.0), Vector2(12.0, 9.0)), color, true)
+		draw_rect(Rect2(point + Vector2(-4.5, -3.5), Vector2(9.0, 3.0)), Color("#eaf3f4"), true)
+		draw_line(point + Vector2(-3.0, 1.0), point + Vector2(3.0, 1.0), Color.WHITE, 1.0)
+	else:
+		draw_circle(point + Vector2(-4.0, 4.0), 2.0, INK)
+		draw_circle(point + Vector2(5.0, 4.0), 2.0, INK)
+		draw_rect(Rect2(point + Vector2(-7.0, -4.0), Vector2(8.0, 8.0)), color.darkened(0.12), true)
+		draw_rect(Rect2(point + Vector2(1.0, -2.0), Vector2(6.0, 6.0)), color, true)
+		draw_rect(Rect2(point + Vector2(2.0, -1.0), Vector2(3.0, 2.0)), Color("#eaf3f4"), true)
+
 func _draw_station(station_id: String, point: Vector2) -> void:
 	var is_selected := station_id == selected_station
 	# A station now reads as a small transit plaza with a platform and access paths.
