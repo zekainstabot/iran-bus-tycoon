@@ -12,6 +12,7 @@ const FreightDemand = preload("res://scripts/city/freight_demand_simulator.gd")
 const MissionManager = preload("res://scripts/city/mission_manager.gd")
 
 const ROUTE_CAPACITY := {"walk": 20, "motorcycle": 12, "taxi": 10, "bus": 10, "truck": 5}
+const MAX_ACTIVE_VEHICLES := 10
 const VEHICLE_CATALOG := {
 	"walk": {"cost": 100, "speed": 42.0, "passenger_capacity": 1, "fare_base": 3},
 	"motorcycle": {"cost": 650, "speed": 95.0, "passenger_capacity": 1, "fare_base": 8},
@@ -145,7 +146,15 @@ func purchase_vehicle(mode: String) -> String:
 		return ""
 	return vehicle_id
 
+func get_active_vehicle_count() -> int:
+	var total := 0
+	for route_id in network.routes:
+		total += network.get_route_active_count(str(route_id))
+	return total
+
 func assign_vehicle(vehicle_id: String, route_id: String, start_station: String = "") -> bool:
+	if get_active_vehicle_count() >= MAX_ACTIVE_VEHICLES:
+		return false
 	if not network.routes.has(route_id):
 		return false
 	var route_record: Dictionary = network.routes[route_id]
