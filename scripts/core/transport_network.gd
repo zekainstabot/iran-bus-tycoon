@@ -34,8 +34,8 @@ func assign_vehicle(route_id: String, vehicle_id: String) -> bool:
 	if not routes.has(route_id) or vehicle_id.is_empty() or vehicle_to_route.has(vehicle_id):
 		return false
 	var route: Dictionary = routes[route_id]
-	var assigned: Array = route["vehicles"]
-	if assigned.size() >= int(route["capacity"]):
+	var assigned: Array = route.get("vehicles", []).duplicate()
+	if assigned.size() >= int(route.get("capacity", 0)):
 		return false
 	assigned.append(vehicle_id)
 	route["vehicles"] = assigned
