@@ -456,30 +456,44 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 		draw_string(ui_font, selected_tag.position + Vector2(0.0, 12.0), "ACTIVE", HORIZONTAL_ALIGNMENT_CENTER, selected_tag.size.x, 8, Color.WHITE)
 func _draw_toolbar(size: Vector2) -> void:
 	var footer := Rect2(0, size.y - 222.0, size.x, 222.0)
-	draw_rect(footer, Color("#f7f9fa"), true)
-	draw_rect(Rect2(0, footer.position.y, size.x, 1.0), SOFT_LINE, true)
-	draw_string(ui_font, Vector2(20, size.y - 194.0), "TRANSPORT MODE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
+	draw_rect(footer, Color("#f5f8fa"), true)
+	draw_rect(Rect2(0, footer.position.y, size.x, 1.0), Color("#dce5e9"), true)
+	draw_string(ui_font, Vector2(18, size.y - 195.0), "VEHICLES", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
 	var mode_y := size.y - 181.0
-	var gap := 6.0
-	var button_w := (size.x - 36.0 - gap * 4.0) / 5.0
+	var mode_gap := 7.0
+	var button_w := (size.x - 36.0 - mode_gap * 4.0) / 5.0
 	for index in range(MODE_ORDER.size()):
 		var mode: String = MODE_ORDER[index]
-		var rect := Rect2(18.0 + index * (button_w + gap), mode_y, button_w, 48.0)
+		var rect := Rect2(18.0 + index * (button_w + mode_gap), mode_y, button_w, 48.0)
 		var active := selected_mode == mode
-		draw_rect(rect.grow(1.0), Color("#dfe7ea"), true)
-		draw_rect(rect, Color("#243b4c") if active else Color.WHITE, true)
-		draw_circle(rect.position + Vector2(rect.size.x * 0.5, 14), 5.0, MODE_COLORS[mode])
-		draw_string(ui_font, rect.position + Vector2(0, 38), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, Color.WHITE if active else INK)
-	draw_string(ui_font, Vector2(20, size.y - 119.0), "NETWORK TOOLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
+		_draw_toolbar_card(rect, Color("#203b4b") if active else Color("#ffffff"), Color("#203b4b") if active else Color("#dce5e9"), 10)
+		if active:
+			draw_rect(Rect2(rect.position + Vector2(10, 5), Vector2(rect.size.x - 20, 2)), MODE_COLORS[mode], true)
+		draw_circle(rect.position + Vector2(rect.size.x * 0.5, 18), 6.0, MODE_COLORS[mode])
+		draw_circle(rect.position + Vector2(rect.size.x * 0.5 - 1.5, 16.5), 2.0, Color(1, 1, 1, 0.75))
+		draw_string(ui_font, rect.position + Vector2(0, 39), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, Color("#ffffff") if active else INK)
+	draw_string(ui_font, Vector2(18, size.y - 119.0), "NETWORK TOOLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
 	var actions := ["STATION", "GARAGE", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
 	var action_w := (size.x - 36.0 - 5.0 * 6.0) / 7.0
 	for index in range(actions.size()):
 		var rect := Rect2(18.0 + index * (action_w + 5.0), size.y - 108.0, action_w, 38.0)
 		var active := (index == 0 and new_station_mode) or (index == 1 and garage_open) or (index == 2 and delete_mode) or (index == 3 and route_level == "surface") or (index == 4 and route_level == "bridge") or (index == 5 and route_level == "tunnel") or (index == 6 and selected_station != "")
-		draw_rect(rect.grow(1.0), Color("#e1e8eb"), true)
-		draw_rect(rect, Color("#fcebd4") if active else Color.WHITE, true)
-		draw_string(ui_font, rect.position + Vector2(0, 24), actions[index], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, INK)
-	draw_string(ui_font, Vector2(20, size.y - 48), status_message if status_message != "" else "Select a mode  /  Draw between stations to create a route", HORIZONTAL_ALIGNMENT_LEFT, size.x - 40, 9, ACCENT if status_message != "" else MUTED)
+		var accent := Color("#d99a43") if active else Color("#dce5e9")
+		_draw_toolbar_card(rect, Color("#fff2df") if active else Color("#ffffff"), accent, 8)
+		var marker_color := Color("#d99a43") if active else Color("#78909b")
+		draw_circle(rect.position + Vector2(12, rect.size.y * 0.5), 3.0, marker_color)
+		draw_string(ui_font, rect.position + Vector2(19, 24), actions[index], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 20, 7, INK)
+	var hint := status_message if status_message != "" else "Choose a vehicle, then draw a route between stations"
+	draw_string(ui_font, Vector2(18, size.y - 48), hint, HORIZONTAL_ALIGNMENT_LEFT, size.x - 36, 8, ACCENT if status_message != "" else MUTED)
+
+func _draw_toolbar_card(rect: Rect2, fill: Color, outline: Color, radius: int) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = outline
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.anti_aliasing = true
+	style.draw(get_canvas_item(), rect)
 
 func _draw_garage() -> void:
 	var panel := _garage_panel_rect()
@@ -732,11 +746,11 @@ func _handle_press(position: Vector2) -> void:
 
 func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
-	var mode_y := size.y - 205.0
-	var gap := 5.0
-	var button_w := (size.x - 36.0 - gap * 4.0) / 5.0
-	if position.y >= mode_y and position.y <= mode_y + 52.0:
-		var index := int(floor((position.x - 18.0) / (button_w + gap)))
+	var mode_y := size.y - 181.0
+	var mode_gap := 7.0
+	var button_w := (size.x - 36.0 - mode_gap * 4.0) / 5.0
+	if position.y >= mode_y and position.y <= mode_y + 48.0:
+		var index := int(floor((position.x - 18.0) / (button_w + mode_gap)))
 		if index >= 0 and index < MODE_ORDER.size():
 			selected_mode = MODE_ORDER[index]
 			garage_selected_vehicle = ""
@@ -747,10 +761,12 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 			garage_route_scroll = 0
 			queue_redraw()
 			return true
-	var action_y := size.y - 137.0
-	if position.y >= action_y and position.y <= action_y + 48.0:
+	var action_y := size.y - 108.0
+	if position.y >= action_y and position.y <= action_y + 38.0:
 		var action_w := (size.x - 36.0 - 30.0) / 7.0
 		var index := int(floor((position.x - 18.0) / (action_w + 5.0)))
+		if index < 0 or index >= 7:
+			return false
 		match index:
 			0:
 				new_station_mode = not new_station_mode
