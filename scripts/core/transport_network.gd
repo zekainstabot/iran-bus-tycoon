@@ -1,6 +1,8 @@
 extends RefCounted
 ## Owns route topology and one-route-per-vehicle assignment rules.
 
+const MAX_VEHICLES_PER_ROUTE := 10
+
 var route_registry
 var routes: Dictionary = {}
 var vehicle_to_route: Dictionary = {}
@@ -13,12 +15,13 @@ func add_route(route_id: String, mode: String, station_a: String, station_b: Str
 		return false
 	if station_a == station_b or capacity <= 0 or routes.has(route_id):
 		return false
+	var route_capacity: int = mini(capacity, MAX_VEHICLES_PER_ROUTE)
 	routes[route_id] = {
 		"id": route_id,
 		"mode": mode,
 		"from": station_a,
 		"to": station_b,
-		"capacity": capacity,
+		"capacity": route_capacity,
 		"points": points.duplicate(),
 		"level": level,
 		"travel_time": _polyline_length(points) / 60.0,
