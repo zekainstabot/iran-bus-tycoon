@@ -358,6 +358,10 @@ func _draw_vehicle_marker(point: Vector2, mode: String) -> void:
 
 func _draw_station(station_id: String, point: Vector2) -> void:
 	var is_selected := station_id == selected_station
+	if is_selected:
+		# Broad, translucent focus rings separate the active station from nearby city detail.
+		draw_circle(point, 53.0, Color(0.16, 0.48, 0.56, 0.08))
+		draw_arc(point, 53.0, 0.0, TAU, 56, Color("#6caab0"), 2.0, true)
 	# A station now reads as a small transit plaza with a platform and access paths.
 	var plaza := Rect2(point + Vector2(-48.0, -39.0), Vector2(96.0, 78.0))
 	draw_rect(plaza.grow(3.0), Color("#c8d6d3"), true)
@@ -403,6 +407,10 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 	draw_rect(label_rect.grow(1.0), Color("#d5e0e2"), true)
 	draw_rect(label_rect, Color("#ffffff"), true)
 	draw_string(ui_font, label_rect.position + Vector2(4.0, 16.0), label, HORIZONTAL_ALIGNMENT_CENTER, label_rect.size.x - 8.0, 9, INK)
+	if is_selected:
+		var selected_tag := Rect2(point + Vector2(-34.0, -70.0), Vector2(68.0, 17.0))
+		draw_rect(selected_tag, Color("#287f91"), true)
+		draw_string(ui_font, selected_tag.position + Vector2(0.0, 12.0), "ACTIVE", HORIZONTAL_ALIGNMENT_CENTER, selected_tag.size.x, 8, Color.WHITE)
 func _draw_toolbar(size: Vector2) -> void:
 	var footer := Rect2(0, size.y - 222.0, size.x, 222.0)
 	draw_rect(footer, Color("#f7f9fa"), true)
