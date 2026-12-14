@@ -41,6 +41,10 @@ var new_station_mode := false
 var garage_open := false
 var route_picker_open := false
 var missions_open := false
+var toll_panel_open := false
+var toll_build_mode := false
+var tolls: Array[Dictionary] = []
+var toll_fee := 25
 var garage_selected_vehicle := ""
 var garage_selected_station := ""
 var garage_selected_route := ""
@@ -63,6 +67,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if simulation != null:
 		simulation.update(delta)
+		_process_toll_passages()
 	if status_timer > 0.0:
 		status_timer = maxf(0.0, status_timer - delta)
 		if status_timer == 0.0:
@@ -126,7 +131,7 @@ func _draw() -> void:
 	_draw_header(size)
 	_draw_city_map()
 	_draw_toolbar(size)
-	if garage_open or missions_open or route_picker_open:
+	if garage_open or missions_open or route_picker_open or toll_panel_open:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.12, 0.17, 0.34))
 	if route_picker_open:
 		_draw_route_picker()
@@ -134,6 +139,8 @@ func _draw() -> void:
 		_draw_garage()
 	if missions_open:
 		_draw_missions()
+	if toll_panel_open:
+		_draw_toll_panel()
 	if not pending_delete_route.is_empty():
 		_draw_delete_confirmation(size)
 	if drawing_route and drawing_points.size() > 1:
@@ -191,6 +198,11 @@ func _draw_city_map() -> void:
 				draw_circle(points[point_index], 3.0, Color.WHITE)
 		elif str(route.get("level", "surface")) == "tunnel":
 			draw_polyline(points, Color("#ffffff"), 2.0, true)
+	for toll in tolls:
+		var toll_position: Vector2 = toll.get("position", Vector2.ZERO)
+		draw_circle(toll_position, 13.0, Color("#ffffff"))
+		draw_circle(toll_position, 9.0, Color("#d99a43"))
+		draw_line(toll_position + Vector2(-4.0, 0.0), toll_position + Vector2(4.0, 0.0), Color.WHITE, 2.0)
 	for vehicle_id in simulation.movement.runtime:
 		var vehicle_position: Vector2 = simulation.get_vehicle_position(str(vehicle_id))
 		var route_id: String = simulation.movement.get_route_id(str(vehicle_id))
@@ -510,10 +522,15 @@ func _draw_toolbar(size: Vector2) -> void:
 	draw_rect(Rect2(0, footer.position.y, size.x, 1.0), Color("#dce5e9"), true)
 	draw_string(ui_font, Vector2(18, size.y - 195.0), "ROUTE TYPE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
 	var mode_y := size.y - 181.0
-	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 54.0)
+	var route_button := Rect2(18.0, mode_y, (size.x - 45.0) * 0.64, 54.0)
 	_draw_toolbar_card(route_button, Color("#203b4b"), Color("#dce5e9"), 11)
 	_draw_mode_symbol(route_button.position + Vector2(21.0, 17.0), selected_mode, 17.0)
 	draw_string(ui_font, route_button.position + Vector2(38.0, 21.0), "CHOOSE ROUTE", HORIZONTAL_ALIGNMENT_LEFT, route_button.size.x - 75.0, 10, Color.WHITE)
+	var toll_button := Rect2(route_button.end.x + 9.0, mode_y, size.x - route_button.end.x - 27.0, 54.0)
+	_draw_toolbar_card(toll_button, Color("#fff2df") if toll_panel_open else Color("#ffffff"), Color("#d99a43"), 11)
+	draw_circle(toll_button.position + Vector2(19.0, 20.0), 8.0, Color("#d99a43"))
+	draw_circle(toll_button.position + Vector2(19.0, 20.0), 3.0, Color("#ffffff"))
+	draw_string(ui_font, toll_button.position + Vector2(33.0, 24.0), "TOLLS", HORIZONTAL_ALIGNMENT_CENTER, toll_button.size.x - 38.0, 10, INK)
 	var legend_gap := (route_button.size.x - 24.0) / float(MODE_ORDER.size())
 	for index in range(MODE_ORDER.size()):
 		var mode: String = MODE_ORDER[index]
@@ -712,6 +729,124 @@ func _handle_route_picker_press(position: Vector2) -> void:
 			queue_redraw()
 			return
 
+func _draw_toll_panel() -> void:
+	var panel := _garage_panel_rect()
+	draw_rect(panel.grow(5.0), Color(0.08, 0.16, 0.22, 0.16), true)
+	draw_rect(panel, Color("#ffffff"), true)
+	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
+	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5.0)), Color("#d99a43"), true)
+	draw_string(ui_font, panel.position + Vector2(18.0, 31.0), "TOLL MANAGEMENT", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, INK)
+	draw_string(ui_font, panel.position + Vector2(18.0, 52.0), "Build toll gates on routes and collect fees from passing vehicles.", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 62.0, 9, MUTED)
+	var fee_rect := Rect2(panel.position + Vector2(18.0, 70.0), Vector2(panel.size.x - 36.0, 48.0))
+	draw_rect(fee_rect, Color("#fff2df"), true)
+	draw_string(ui_font, fee_rect.position + Vector2(12.0, 19.0), "PASSAGE FEE", HORIZONTAL_ALIGNMENT_LEFT, 120.0, 10, INK)
+	draw_string(ui_font, fee_rect.position + Vector2(fee_rect.size.x - 110.0, 30.0), _format_money(toll_fee) + " RIAL", HORIZONTAL_ALIGNMENT_RIGHT, 95.0, 12, INK)
+	draw_string(ui_font, fee_rect.position + Vector2(135.0, 30.0), "−", HORIZONTAL_ALIGNMENT_CENTER, 24.0, 18, MUTED)
+	draw_string(ui_font, fee_rect.position + Vector2(170.0, 30.0), "+", HORIZONTAL_ALIGNMENT_CENTER, 24.0, 18, MUTED)
+	var build_rect := Rect2(panel.position + Vector2(18.0, 130.0), Vector2(panel.size.x - 36.0, 42.0))
+	draw_rect(build_rect, Color("#e8f1eb"), true)
+	draw_string(ui_font, build_rect.position + Vector2(8.0, 26.0), "BUILD TOLL GATE  -  500 RIAL", HORIZONTAL_ALIGNMENT_CENTER, build_rect.size.x - 16.0, 12, INK)
+	draw_string(ui_font, panel.position + Vector2(18.0, 194.0), "EXISTING TOLL GATES", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11, MUTED)
+	if tolls.is_empty():
+		draw_string(ui_font, panel.position + Vector2(20.0, 224.0), "No toll gates built yet.", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 10, MUTED)
+	else:
+		for i in range(tolls.size()):
+			var toll: Dictionary = tolls[i]
+			var row := Rect2(panel.position + Vector2(18.0, 207.0 + i * 36.0), Vector2(panel.size.x - 36.0, 30.0))
+			draw_rect(row, Color("#f3f5f2"), true)
+			draw_string(ui_font, row.position + Vector2(9.0, 20.0), str(toll.get("route_id", "")) + "   " + _format_money(int(toll.get("fee", 0))) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, row.size.x - 18.0, 10, INK)
+	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32.0, 30.0), "X", HORIZONTAL_ALIGNMENT_CENTER, -1.0, 18, MUTED)
+
+func _handle_toll_panel_press(position: Vector2) -> void:
+	var panel := _garage_panel_rect()
+	if not panel.has_point(position) or (position.x > panel.end.x - 48.0 and position.y < panel.position.y + 48.0):
+		toll_panel_open = false
+		queue_redraw()
+		return
+	var fee_rect := Rect2(panel.position + Vector2(18.0, 70.0), Vector2(panel.size.x - 36.0, 48.0))
+	if fee_rect.has_point(position):
+		if position.x < fee_rect.position.x + 155.0:
+			toll_fee = maxi(5, toll_fee - 5)
+		else:
+			toll_fee = mini(500, toll_fee + 5)
+		queue_redraw()
+		return
+	var build_rect := Rect2(panel.position + Vector2(18.0, 130.0), Vector2(panel.size.x - 36.0, 42.0))
+	if build_rect.has_point(position):
+		if simulation.money < 500:
+			status_message = "Not enough city funds for a toll gate."
+			status_timer = 3.0
+		elif simulation.network.routes.is_empty():
+			status_message = "Build a route before placing a toll gate."
+			status_timer = 3.0
+		else:
+			toll_build_mode = true
+			toll_panel_open = false
+			status_message = "Tap an existing route to place the toll gate."
+			status_timer = 4.0
+		queue_redraw()
+		return
+
+func _place_toll_on_route(position: Vector2) -> void:
+	var route_id := _find_route_at(position)
+	if route_id == "":
+		status_message = "Tap directly on a route to place the toll gate."
+		status_timer = 2.5
+		return
+	if simulation.money < 500:
+		status_message = "Not enough city funds."
+		status_timer = 2.5
+		toll_build_mode = false
+		return
+	var route: Dictionary = simulation.network.routes[route_id]
+	var points: PackedVector2Array = route.get("points", PackedVector2Array())
+	var closest := points[0] if not points.is_empty() else position
+	var best_distance := INF
+	for i in range(points.size() - 1):
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i + 1]
+		var segment := b - a
+		var t := clampf((position - a).dot(segment) / maxf(segment.length_squared(), 0.001), 0.0, 1.0)
+		var candidate := a + segment * t
+		var distance := candidate.distance_to(position)
+		if distance < best_distance:
+			best_distance = distance
+			closest = candidate
+	for existing in tolls:
+		if str(existing.get("route_id", "")) == route_id and Vector2(existing.get("position", Vector2.ZERO)).distance_to(closest) < 38.0:
+			status_message = "A toll gate is already nearby."
+			status_timer = 2.5
+			toll_build_mode = false
+			return
+	tolls.append({"route_id": route_id, "position": closest, "fee": toll_fee, "passed": {}})
+	simulation.money -= 500
+	toll_build_mode = false
+	status_message = "Toll gate built on " + route_id + "."
+	status_timer = 3.0
+	queue_redraw()
+
+func _process_toll_passages() -> void:
+	for toll_index in range(tolls.size()):
+		var toll: Dictionary = tolls[toll_index]
+		var passed: Dictionary = toll.get("passed", {})
+		var toll_position: Vector2 = toll.get("position", Vector2.ZERO)
+		for vehicle_id in simulation.movement.runtime:
+			var vehicle_key := str(vehicle_id)
+			if simulation.movement.get_route_id(vehicle_key) != str(toll.get("route_id", "")):
+				continue
+			var vehicle_position: Vector2 = simulation.get_vehicle_position(vehicle_key)
+			var distance := vehicle_position.distance_to(toll_position)
+			if distance <= 15.0 and not passed.has(vehicle_key):
+				var fee := int(toll.get("fee", 0))
+				simulation.money += fee
+				status_message = "Toll collected: " + _format_money(fee) + " RIAL"
+				status_timer = 1.5
+				passed[vehicle_key] = true
+			elif distance > 36.0 and passed.has(vehicle_key):
+				passed.erase(vehicle_key)
+		toll["passed"] = passed
+		tolls[toll_index] = toll
+
 func _draw_missions() -> void:
 	var panel := _garage_panel_rect()
 	draw_rect(panel.grow(5.0), Color(0.08, 0.16, 0.22, 0.16), true)
@@ -741,6 +876,7 @@ func _handle_header_press(position: Vector2) -> bool:
 	var garage_button := Rect2(size.x - 320.0, 80.0, 140.0, 26.0)
 	if garage_button.has_point(position):
 		garage_open = not garage_open
+		toll_panel_open = false
 		missions_open = false
 		new_station_mode = false
 		delete_mode = false
@@ -749,6 +885,7 @@ func _handle_header_press(position: Vector2) -> bool:
 	var missions_button := Rect2(size.x - 170.0, 80.0, 150.0, 26.0)
 	if missions_button.has_point(position):
 		missions_open = not missions_open
+		toll_panel_open = false
 		garage_open = false
 		new_station_mode = false
 		delete_mode = false
@@ -826,6 +963,9 @@ func _handle_press(position: Vector2) -> void:
 	if route_picker_open:
 		_handle_route_picker_press(position)
 		return
+	if toll_panel_open:
+		_handle_toll_panel_press(position)
+		return
 	if missions_open:
 		_handle_missions_press(position)
 		return
@@ -836,6 +976,9 @@ func _handle_press(position: Vector2) -> void:
 		_handle_garage_press(position)
 		return
 	if not map_rect.has_point(position):
+		return
+	if toll_build_mode:
+		_place_toll_on_route(position)
 		return
 	if new_station_mode:
 		_create_station_at(position)
@@ -860,8 +1003,19 @@ func _handle_press(position: Vector2) -> void:
 func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
 	var mode_y := size.y - 181.0
-	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 54.0)
+	var route_button := Rect2(18.0, mode_y, (size.x - 45.0) * 0.64, 54.0)
+	var toll_button := Rect2(route_button.end.x + 9.0, mode_y, size.x - route_button.end.x - 27.0, 54.0)
+	if toll_button.has_point(position):
+		toll_panel_open = not toll_panel_open
+		route_picker_open = false
+		garage_open = false
+		missions_open = false
+		new_station_mode = false
+		delete_mode = false
+		queue_redraw()
+		return true
 	if route_button.has_point(position):
+		toll_panel_open = false
 		route_picker_open = true
 		garage_open = false
 		missions_open = false
