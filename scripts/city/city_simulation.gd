@@ -272,6 +272,10 @@ func _process_citizen_journeys(delta: float) -> void:
 				agent.set_journey(retry)
 		var leg_index: int = int(trip.get("leg_index", 0))
 		if leg_index >= legs.size():
+			if legs.is_empty():
+				# Keep passengers at their origin until a usable route is built.
+				citizen_journeys[citizen_id] = trip
+				continue
 			if str(trip.get("status", "")) == "waiting":
 				trip["waiting_minutes"] = float(trip.get("waiting_minutes", 0.0)) + waiting_delta
 				if float(trip["waiting_minutes"]) > agent.patience_minutes:
