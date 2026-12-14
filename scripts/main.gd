@@ -469,12 +469,17 @@ func _draw_toolbar(size: Vector2) -> void:
 	draw_rect(Rect2(0, footer.position.y, size.x, 1.0), Color("#dce5e9"), true)
 	draw_string(ui_font, Vector2(18, size.y - 195.0), "ROUTE TYPE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
 	var mode_y := size.y - 181.0
-	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 48.0)
+	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 54.0)
 	_draw_toolbar_card(route_button, Color("#203b4b"), Color("#dce5e9"), 11)
-	draw_circle(route_button.position + Vector2(27.0, 24.0), 8.0, MODE_COLORS[selected_mode])
-	draw_circle(route_button.position + Vector2(24.5, 21.5), 2.5, Color(1, 1, 1, 0.8))
-	draw_string(ui_font, route_button.position + Vector2(48.0, 20.0), "CHOOSE ROUTE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, route_button.size.x - 90.0, 10, Color.WHITE)
-	draw_string(ui_font, Vector2(route_button.end.x - 32.0, route_button.position.y + 30.0), "⌄", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
+	draw_circle(route_button.position + Vector2(18.0, 17.0), 6.0, MODE_COLORS[selected_mode])
+	draw_string(ui_font, route_button.position + Vector2(31.0, 21.0), "CHOOSE ROUTE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, route_button.size.x - 75.0, 10, Color.WHITE)
+	var legend_gap := (route_button.size.x - 24.0) / float(MODE_ORDER.size())
+	for index in range(MODE_ORDER.size()):
+		var mode: String = MODE_ORDER[index]
+		var legend_x := route_button.position.x + 12.0 + index * legend_gap
+		draw_circle(Vector2(legend_x + 5.0, route_button.position.y + 42.0), 4.0, MODE_COLORS[mode])
+		draw_string(ui_font, Vector2(legend_x + 12.0, route_button.position.y + 45.0), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_LEFT, legend_gap - 13.0, 7, Color("#e8f0f3"))
+	draw_string(ui_font, Vector2(route_button.end.x - 24.0, route_button.position.y + 21.0), "⌄", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
 	draw_string(ui_font, Vector2(18, size.y - 119.0), "NETWORK TOOLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
 	var actions := ["STATION", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
 	var action_w := (size.x - 36.0 - 5.0 * 5.0) / 6.0
@@ -817,7 +822,7 @@ func _handle_press(position: Vector2) -> void:
 func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
 	var mode_y := size.y - 181.0
-	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 48.0)
+	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 54.0)
 	if route_button.has_point(position):
 		route_picker_open = true
 		garage_open = false
