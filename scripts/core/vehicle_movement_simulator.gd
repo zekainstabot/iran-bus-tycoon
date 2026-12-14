@@ -55,19 +55,19 @@ func update(delta: float) -> void:
 		state["position"] = _point_at_distance(points, distance)
 		runtime[vehicle_id] = state
 
-func remap_route_geometry(route_id: String, old_points: PackedVector2Array, new_points: PackedVector2Array) -> void:
-	if not runtime.has(route_id) or old_points.size() < 2 or new_points.size() < 2:
+func remap_route_geometry(vehicle_id: String, old_points: PackedVector2Array, new_points: PackedVector2Array) -> void:
+	if not runtime.has(vehicle_id) or old_points.size() < 2 or new_points.size() < 2:
 		return
 	var old_length := _polyline_length(old_points)
 	var new_length := _polyline_length(new_points)
 	if old_length <= 0.001 or new_length <= 0.001:
 		return
-	var state: Dictionary = runtime[route_id]
+	var state: Dictionary = runtime[vehicle_id]
 	var progress := clampf(float(state.get("distance", 0.0)) / old_length, 0.0, 1.0)
 	var new_distance := progress * new_length
 	state["distance"] = new_distance
 	state["position"] = _point_at_distance(new_points, new_distance)
-	runtime[route_id] = state
+	runtime[vehicle_id] = state
 
 func get_route_id(vehicle_id: String) -> String:
 	return str(runtime.get(vehicle_id, {}).get("route_id", ""))
