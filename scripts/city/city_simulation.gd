@@ -56,6 +56,7 @@ func _init() -> void:
 	register_station("station_1", Vector2.ZERO, 20)
 	register_station("station_2", Vector2.ZERO, 20)
 	_seed_hidden_city()
+	_seed_initial_station_population()
 
 func register_station(station_id: String, position: Vector2, population_capacity: int = 20) -> bool:
 	if station_id.is_empty() or stations.has(station_id) or population_capacity < 1:
@@ -428,6 +429,29 @@ func _seed_hidden_city() -> void:
 			"mobility_class": ["budget", "balanced", "premium"][index % 3]
 		}
 		citizen_demand.register_citizen(profile)
+
+
+func _seed_initial_station_population() -> void:
+	# Existing citizen agents become real waiting passengers from the first frame.
+	# Their first trip is between the two starting stations; a route can be added later.
+	for citizen_id in citizen_demand.citizens:
+		var agent = citizen_demand.citizens[citizen_id]
+		var origin_station := "station_1" if str(agent.home_zone_id) == "residential_west" else "station_2"
+		var destination_station := "station_2" if origin_station == "station_1" else "station_1"
+		var destination_zone := "commercial_east" if destination_station == "station_2" else "leisure_west"
+		citizen_journeys[str(citizen_id)] = {
+			"goal": {"activity": "initial_commute"},
+			"origin_station": origin_station,
+			"destination_station": destination_station,
+			"destination_zone": destination_zone,
+			"legs": [],
+			"leg_index": 0,
+			"waiting_minutes": 0.0,
+			"status": "waiting",
+			"vehicle_id": "",
+			"planned_revision": -1
+		}
+		_queue_citizen(origin_station, str(citizen_id))
 
 func _refresh_route_loads() -> void:
 	for route_id in network.routes:
