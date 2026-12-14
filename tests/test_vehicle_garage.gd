@@ -72,6 +72,21 @@ func _run() -> void:
 	sim.movement.remap_route_geometry(resize_vehicle, old_route_points, moved_route_points)
 	var remapped_position: Vector2 = sim.get_vehicle_position(resize_vehicle)
 	assert(remapped_position.distance_to(Vector2(280.0, 260.0)) < 0.1, "active vehicle must preserve route progress after geometry resize")
+	# The entire network, not just an individual route, is limited to ten active vehicles.
+	var fleet_ids: Array[String] = [resize_vehicle]
+	for index in range(9):
+		var fleet_vehicle: String = sim.purchase_vehicle("walk")
+		assert(not fleet_vehicle.is_empty(), "additional fleet vehicle must be purchasable")
+		assert(sim.assign_vehicle(fleet_vehicle, resize_route, "station_1"), "fleet slots 2 through 10 must be assignable")
+		fleet_ids.append(fleet_vehicle)
+	assert(sim.get_active_vehicle_count() == 10, "network must stop at ten active vehicles")
+	var overflow_vehicle: String = sim.purchase_vehicle("walk")
+	assert(not overflow_vehicle.is_empty(), "eleventh vehicle may be owned in garage")
+	assert(not sim.assign_vehicle(overflow_vehicle, resize_route, "station_1"), "eleventh active vehicle must be rejected")
+	assert(sim.get_garage_inventory("walk").size() == 1, "rejected vehicle must remain in garage")
+	assert(sim.return_vehicle(fleet_ids[0]), "returning an active vehicle must free a network slot")
+	assert(sim.assign_vehicle(overflow_vehicle, resize_route, "station_1"), "freed network slot must accept a garage vehicle")
+	assert(sim.get_active_vehicle_count() == 10, "active fleet count must return to ten after reassignment")
 	game.queue_free()
 	print("VEHICLE_GARAGE_TEST_OK")
 	quit(0)
