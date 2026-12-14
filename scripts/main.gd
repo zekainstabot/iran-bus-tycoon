@@ -39,6 +39,7 @@ var delete_mode := false
 var pending_delete_route := ""
 var new_station_mode := false
 var garage_open := false
+var route_picker_open := false
 var missions_open := false
 var garage_selected_vehicle := ""
 var garage_selected_station := ""
@@ -125,8 +126,10 @@ func _draw() -> void:
 	_draw_header(size)
 	_draw_city_map()
 	_draw_toolbar(size)
-	if garage_open or missions_open:
+	if garage_open or missions_open or route_picker_open:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.12, 0.17, 0.34))
+	if route_picker_open:
+		_draw_route_picker()
 	if garage_open:
 		_draw_garage()
 	if missions_open:
@@ -464,20 +467,14 @@ func _draw_toolbar(size: Vector2) -> void:
 	var footer := Rect2(0, size.y - 222.0, size.x, 222.0)
 	draw_rect(footer, Color("#f5f8fa"), true)
 	draw_rect(Rect2(0, footer.position.y, size.x, 1.0), Color("#dce5e9"), true)
-	draw_string(ui_font, Vector2(18, size.y - 195.0), "VEHICLES", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
+	draw_string(ui_font, Vector2(18, size.y - 195.0), "ROUTE TYPE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
 	var mode_y := size.y - 181.0
-	var mode_gap := 7.0
-	var button_w := (size.x - 36.0 - mode_gap * 4.0) / 5.0
-	for index in range(MODE_ORDER.size()):
-		var mode: String = MODE_ORDER[index]
-		var rect := Rect2(18.0 + index * (button_w + mode_gap), mode_y, button_w, 48.0)
-		var active := selected_mode == mode
-		_draw_toolbar_card(rect, Color("#203b4b") if active else Color("#ffffff"), Color("#203b4b") if active else Color("#dce5e9"), 10)
-		if active:
-			draw_rect(Rect2(rect.position + Vector2(10, 5), Vector2(rect.size.x - 20, 2)), MODE_COLORS[mode], true)
-		draw_circle(rect.position + Vector2(rect.size.x * 0.5, 18), 6.0, MODE_COLORS[mode])
-		draw_circle(rect.position + Vector2(rect.size.x * 0.5 - 1.5, 16.5), 2.0, Color(1, 1, 1, 0.75))
-		draw_string(ui_font, rect.position + Vector2(0, 39), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, Color("#ffffff") if active else INK)
+	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 48.0)
+	_draw_toolbar_card(route_button, Color("#203b4b"), Color("#dce5e9"), 11)
+	draw_circle(route_button.position + Vector2(27.0, 24.0), 8.0, MODE_COLORS[selected_mode])
+	draw_circle(route_button.position + Vector2(24.5, 21.5), 2.5, Color(1, 1, 1, 0.8))
+	draw_string(ui_font, route_button.position + Vector2(48.0, 20.0), "CHOOSE ROUTE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, route_button.size.x - 90.0, 10, Color.WHITE)
+	draw_string(ui_font, Vector2(route_button.end.x - 32.0, route_button.position.y + 30.0), "⌄", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
 	draw_string(ui_font, Vector2(18, size.y - 119.0), "NETWORK TOOLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
 	var actions := ["STATION", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
 	var action_w := (size.x - 36.0 - 5.0 * 5.0) / 6.0
@@ -616,6 +613,62 @@ func _get_garage_route_ids() -> Array[String]:
 		result.append(route_id)
 	return result
 
+func _route_picker_panel_rect() -> Rect2:
+	var size := get_viewport_rect().size
+	return Rect2(Vector2(18.0, maxf(150.0, size.y * 0.28)), Vector2(size.x - 36.0, 300.0))
+
+func _draw_route_picker() -> void:
+	var panel := _route_picker_panel_rect()
+	draw_rect(panel.grow(5.0), Color(0.05, 0.12, 0.17, 0.2), true)
+	draw_rect(panel, Color("#ffffff"), true)
+	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
+	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5.0)), ACCENT, true)
+	draw_string(ui_font, panel.position + Vector2(18.0, 32.0), "CHOOSE ROUTE TYPE", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
+	draw_string(ui_font, panel.position + Vector2(18.0, 52.0), "Select a color to start drawing that route", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 55.0, 9, MUTED)
+	var gap := 9.0
+	var card_w := (panel.size.x - 36.0 - gap) * 0.5
+	for index in range(MODE_ORDER.size()):
+		var mode: String = MODE_ORDER[index]
+		var row := index / 2
+		var col := index % 2
+		var rect := Rect2(panel.position + Vector2(18.0 + col * (card_w + gap), 72.0 + row * 57.0), Vector2(card_w, 48.0))
+		var active := selected_mode == mode
+		_draw_toolbar_card(rect, Color("#eaf2ed") if active else Color("#f5f7f7"), MODE_COLORS[mode] if active else Color("#dce5e9"), 9)
+		draw_circle(rect.position + Vector2(22.0, 24.0), 8.0, MODE_COLORS[mode])
+		draw_circle(rect.position + Vector2(19.5, 21.5), 2.5, Color(1, 1, 1, 0.8))
+		draw_string(ui_font, rect.position + Vector2(42.0, 29.0), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 52.0, 10, INK)
+		if active:
+			draw_string(ui_font, rect.end - Vector2(25.0, 17.0), "✓", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 12, MODE_COLORS[mode])
+	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32.0, 30.0), "X", HORIZONTAL_ALIGNMENT_CENTER, -1, 17, MUTED)
+
+func _handle_route_picker_press(position: Vector2) -> void:
+	var panel := _route_picker_panel_rect()
+	if not panel.has_point(position) or (position.x > panel.end.x - 48.0 and position.y < panel.position.y + 48.0):
+		route_picker_open = false
+		queue_redraw()
+		return
+	var gap := 9.0
+	var card_w := (panel.size.x - 36.0 - gap) * 0.5
+	for index in range(MODE_ORDER.size()):
+		var mode: String = MODE_ORDER[index]
+		var row := index / 2
+		var col := index % 2
+		var rect := Rect2(panel.position + Vector2(18.0 + col * (card_w + gap), 72.0 + row * 57.0), Vector2(card_w, 48.0))
+		if rect.has_point(position):
+			selected_mode = mode
+			selected_route_id = ""
+			garage_selected_vehicle = ""
+			garage_selected_station = ""
+			garage_selected_route = ""
+			garage_vehicle_scroll = 0
+			garage_station_scroll = 0
+			garage_route_scroll = 0
+			route_picker_open = false
+			status_message = MODE_LABELS[mode] + " route selected. Draw between stations."
+			status_timer = 2.5
+			queue_redraw()
+			return
+
 func _draw_missions() -> void:
 	var panel := _garage_panel_rect()
 	draw_rect(panel.grow(5.0), Color(0.08, 0.16, 0.22, 0.16), true)
@@ -727,6 +780,9 @@ func _handle_press(position: Vector2) -> void:
 		return
 	if _handle_header_press(position):
 		return
+	if route_picker_open:
+		_handle_route_picker_press(position)
+		return
 	if missions_open:
 		_handle_missions_press(position)
 		return
@@ -761,20 +817,15 @@ func _handle_press(position: Vector2) -> void:
 func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
 	var mode_y := size.y - 181.0
-	var mode_gap := 7.0
-	var button_w := (size.x - 36.0 - mode_gap * 4.0) / 5.0
-	if position.y >= mode_y and position.y <= mode_y + 48.0:
-		var index := int(floor((position.x - 18.0) / (button_w + mode_gap)))
-		if index >= 0 and index < MODE_ORDER.size():
-			selected_mode = MODE_ORDER[index]
-			garage_selected_vehicle = ""
-			garage_selected_station = ""
-			garage_selected_route = ""
-			garage_vehicle_scroll = 0
-			garage_station_scroll = 0
-			garage_route_scroll = 0
-			queue_redraw()
-			return true
+	var route_button := Rect2(18.0, mode_y, size.x - 36.0, 48.0)
+	if route_button.has_point(position):
+		route_picker_open = true
+		garage_open = false
+		missions_open = false
+		new_station_mode = false
+		delete_mode = false
+		queue_redraw()
+		return true
 	var action_y := size.y - 108.0
 	if position.y >= action_y and position.y <= action_y + 38.0:
 		var action_w := (size.x - 36.0 - 25.0) / 6.0
