@@ -57,6 +57,21 @@ func _run() -> void:
 	assert(game.garage_vehicle_scroll == 5, "station scrolling must not move the vehicle list")
 	var station_scroll_point: Vector2 = game._garage_panel_rect().position + Vector2(30.0, 280.0)
 	assert(game._garage_scroll_section_at(station_scroll_point) == "stations", "touching station rows must select station scrolling")
+	# Route geometry and an active vehicle must stay aligned when the viewport changes.
+	var sim = game.simulation
+	sim.set_station_position("station_1", Vector2(40.0, 80.0))
+	sim.set_station_position("station_2", Vector2(240.0, 80.0))
+	var route_points := PackedVector2Array([Vector2(40.0, 80.0), Vector2(140.0, 130.0), Vector2(240.0, 80.0)])
+	var resize_route: String = sim.create_route("walk", "station_1", "station_2", route_points)
+	assert(not resize_route.is_empty(), "route for resize regression must be created")
+	var resize_vehicle: String = sim.purchase_vehicle("walk")
+	assert(not resize_vehicle.is_empty() and sim.assign_vehicle(resize_vehicle, resize_route, "station_1"), "vehicle for resize regression must be active")
+	var old_route_points: PackedVector2Array = sim.network.routes[resize_route]["points"]
+	var moved_route_points := PackedVector2Array([Vector2(80.0, 160.0), Vector2(280.0, 260.0), Vector2(480.0, 160.0)])
+	sim.movement.runtime[resize_vehicle]["distance"] = sim.movement._polyline_length(old_route_points) * 0.5
+	sim.movement.remap_route_geometry(resize_vehicle, old_route_points, moved_route_points)
+	var remapped_position: Vector2 = sim.get_vehicle_position(resize_vehicle)
+	assert(remapped_position.distance_to(Vector2(280.0, 260.0)) < 0.1, "active vehicle must preserve route progress after geometry resize")
 	game.queue_free()
 	print("VEHICLE_GARAGE_TEST_OK")
 	quit(0)
