@@ -92,7 +92,8 @@ func _run() -> void:
 	var cap_registry = registry_script.new()
 	cap_registry.configure_default_letter_pools()
 	var cap_network = network_script.new(cap_registry)
-	assert(cap_network.add_route("A1", "walk", "station_x", "station_y", 10), "ten-slot route must be created")
+	assert(cap_network.add_route("A1", "walk", "station_x", "station_y", 20), "route must be created even when caller requests a larger capacity")
+	assert(cap_network.routes["A1"]["capacity"] == 10, "network core must clamp every route to ten vehicles")
 	for index in range(10):
 		assert(cap_network.assign_vehicle("route_cap_" + str(index), "A1"), "first ten vehicles must fit on one route")
 	assert(not cap_network.assign_vehicle("route_cap_11", "A1"), "eleventh assigned vehicle on one route must be rejected")
