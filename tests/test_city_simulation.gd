@@ -13,7 +13,7 @@ func _run() -> void:
 	var route_id: String = city.create_route("walk", "station_1", "station_2", points)
 	assert(route_id == "A1", "first pedestrian route must receive A1")
 	assert(city.network.routes[route_id].points.size() == 4, "freehand route geometry must be retained")
-	assert(city.network.routes[route_id].capacity == 20, "route capacity must be fixed by category")
+	assert(city.network.routes[route_id].capacity == 10, "route capacity must follow the ten-vehicle category limit")
 	var vehicle_id: String = city.purchase_vehicle("walk")
 	assert(vehicle_id != "", "vehicle purchase must put a vehicle in the garage")
 	assert(city.assign_vehicle(vehicle_id, route_id), "garage vehicle must be assignable to a compatible route")
