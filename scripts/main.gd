@@ -73,6 +73,7 @@ func _on_viewport_resized() -> void:
 	queue_redraw()
 
 func _update_layout() -> void:
+	var previous_map_rect := map_rect
 	var size := get_viewport_rect().size
 	map_rect = Rect2(16.0, 126.0, size.x - 32.0, maxf(300.0, size.y - 354.0))
 	station_points.clear()
@@ -87,12 +88,16 @@ func _update_layout() -> void:
 		if station_points.has(station_id):
 			continue
 		var position: Vector2 = simulation.stations[station_id].get("position", Vector2.ZERO)
-		if position == Vector2.ZERO:
-			position = map_rect.position + Vector2(map_rect.size.x * 0.5, map_rect.size.y * 0.5)
-			station_points[station_id] = position
-			simulation.set_station_position(station_id, position)
+		if position == Vector2.ZERO or previous_map_rect.size.x <= 0.0 or previous_map_rect.size.y <= 0.0:
+			position = map_rect.position + map_rect.size * 0.5
 		else:
-			station_points[station_id] = position
+			# Preserve each custom station's relative map position after rotation or resize.
+			var relative := (position - previous_map_rect.position) / previous_map_rect.size
+			relative.x = clampf(relative.x, 0.06, 0.94)
+			relative.y = clampf(relative.y, 0.08, 0.92)
+			position = map_rect.position + relative * map_rect.size
+		station_points[station_id] = position
+		simulation.set_station_position(station_id, position)
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
