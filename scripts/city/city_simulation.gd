@@ -11,7 +11,7 @@ const JourneyPlanner = preload("res://scripts/city/transit_journey_planner.gd")
 const FreightDemand = preload("res://scripts/city/freight_demand_simulator.gd")
 const MissionManager = preload("res://scripts/city/mission_manager.gd")
 
-const ROUTE_CAPACITY := {"walk": 20, "motorcycle": 12, "taxi": 10, "bus": 10, "truck": 5}
+const ROUTE_CAPACITY := {"walk": 10, "motorcycle": 10, "taxi": 10, "bus": 10, "truck": 5}
 const MAX_ACTIVE_VEHICLES := 10
 const VEHICLE_CATALOG := {
 	"walk": {"cost": 100, "speed": 42.0, "passenger_capacity": 1, "fare_base": 3},
