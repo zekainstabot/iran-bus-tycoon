@@ -82,7 +82,7 @@ func _on_viewport_resized() -> void:
 func _update_layout() -> void:
 	var previous_map_rect := map_rect
 	var size := get_viewport_rect().size
-	map_rect = Rect2(16.0, 126.0, size.x - 32.0, maxf(300.0, size.y - 354.0))
+	map_rect = Rect2(16.0, 126.0, size.x - 32.0, maxf(300.0, size.y - 138.0))
 	station_points.clear()
 	var count := 2
 	for index in range(count):
@@ -226,7 +226,7 @@ func _draw_mode_legend() -> void:
 	var items_per_row := 3
 	var item_width := minf(94.0, (map_rect.size.x - 24.0) / float(items_per_row))
 	var legend_width := item_width * items_per_row
-	var origin := Vector2(map_rect.position.x + 12.0, map_rect.position.y + map_rect.size.y - 48.0)
+	var origin := Vector2(map_rect.position.x + map_rect.size.x - legend_width - 12.0, map_rect.position.y + 16.0)
 	var panel := Rect2(origin - Vector2(4.0, 5.0), Vector2(legend_width + 8.0, 43.0))
 	draw_rect(panel, Color(1.0, 1.0, 1.0, 0.88), true)
 	for index in range(MODE_ORDER.size()):
@@ -520,9 +520,7 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 		draw_string(ui_font, selected_tag.position + Vector2(0.0, 12.0), "ACTIVE", HORIZONTAL_ALIGNMENT_CENTER, selected_tag.size.x, 8, Color.WHITE)
 
 func _draw_toolbar(size: Vector2) -> void:
-	var footer := Rect2(0, size.y - 94.0, size.x, 94.0)
-	draw_rect(footer, Color("#f5f8fa"), true)
-	draw_rect(Rect2(0, footer.position.y, size.x, 1.0), Color("#dce5e9"), true)
+	# The map now extends behind the bottom controls; only the controls themselves cover it.
 	var build_rect := Rect2(18.0, size.y - 78.0, size.x - 36.0, 48.0)
 	_draw_toolbar_card(build_rect, Color("#203b4b"), Color("#d99a43"), 12)
 	draw_circle(build_rect.position + Vector2(23.0, 24.0), 11.0, Color("#d99a43"))
@@ -530,8 +528,10 @@ func _draw_toolbar(size: Vector2) -> void:
 	draw_line(build_rect.position + Vector2(23.0, 18.0), build_rect.position + Vector2(23.0, 30.0), Color.WHITE, 2.0)
 	draw_string(ui_font, build_rect.position + Vector2(45.0, 29.0), "BUILD & NETWORK", HORIZONTAL_ALIGNMENT_LEFT, build_rect.size.x - 75.0, 13, Color.WHITE)
 	draw_string(ui_font, build_rect.position + Vector2(build_rect.size.x - 30.0, 29.0), "⌃" if tools_menu_open else "⌄", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
-	var hint := status_message if status_message != "" else "Create routes, stations, toll gates and network tools"
-	draw_string(ui_font, Vector2(18.0, size.y - 8.0), hint, HORIZONTAL_ALIGNMENT_LEFT, size.x - 36.0, 8, ACCENT if status_message != "" else MUTED)
+	if status_message != "":
+		var hint_rect := Rect2(18.0, size.y - 116.0, size.x - 36.0, 27.0)
+		draw_rect(hint_rect, Color(1.0, 1.0, 1.0, 0.88), true)
+		draw_string(ui_font, hint_rect.position + Vector2(9.0, 18.0), status_message, HORIZONTAL_ALIGNMENT_LEFT, hint_rect.size.x - 18.0, 9, ACCENT)
 
 func _build_menu_panel_rect() -> Rect2:
 	var size := get_viewport_rect().size
