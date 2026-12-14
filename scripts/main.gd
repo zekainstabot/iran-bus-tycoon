@@ -167,24 +167,84 @@ func _draw_city_map() -> void:
 		draw_string(ui_font, map_rect.position + Vector2(16, 55), "SELECTED  /  " + selected_station.replace("station_", "STATION "), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, STATION_BLUE)
 
 func _draw_blocks() -> void:
-	# Fewer, larger city blocks keep the network and stations visually dominant.
+	# A compact city fabric: varied building footprints, courtyards and pocket parks.
 	var cols := 4
 	var rows := 5
 	var cell_w := map_rect.size.x / float(cols)
 	var cell_h := map_rect.size.y / float(rows)
 	for y in range(rows):
 		for x in range(cols):
-			var left_inset := 10.0 + float((x + y) % 2) * 3.0
-			var top_inset := 10.0 + float((x * 2 + y) % 3) * 2.0
-			var rect := Rect2(
-				map_rect.position + Vector2(x * cell_w + left_inset, y * cell_h + top_inset),
-				Vector2(cell_w - left_inset - 10.0, cell_h - top_inset - 10.0)
+			var inset_x := 9.0 + float((x + y) % 3) * 2.0
+			var inset_y := 9.0 + float((x * 2 + y) % 3) * 2.0
+			var block := Rect2(
+				map_rect.position + Vector2(x * cell_w + inset_x, y * cell_h + inset_y),
+				Vector2(cell_w - inset_x - 9.0, cell_h - inset_y - 9.0)
 			)
-			if rect.size.x > 18.0 and rect.size.y > 18.0:
-				draw_rect(rect.grow(2.0), Color("#d2dedb"), true)
-				draw_rect(rect, BLOCK_COLOR, true)
-				draw_rect(Rect2(rect.position + Vector2(7, 7), Vector2(maxf(8.0, rect.size.x - 14.0), 3.0)), Color("#c6d5d0"), true)
-				draw_rect(Rect2(rect.position + Vector2(7, 14), Vector2(maxf(8.0, rect.size.x * 0.42), 3.0)), Color("#c6d5d0"), true)
+			if block.size.x < 30.0 or block.size.y < 30.0:
+				continue
+			draw_rect(block.grow(2.0), Color("#d1dcda"), true)
+			var park_block := (x * 3 + y * 5) % 7 == 0
+			if park_block:
+				_draw_pocket_park(block, x, y)
+			else:
+				draw_rect(block, Color("#e8eeea"), true)
+				var pad := 8.0
+				var gap := 6.0
+				var inner_w := (block.size.x - pad * 2.0 - gap) * 0.5
+				var inner_h := (block.size.y - pad * 2.0 - gap) * 0.5
+				var variant := (x + y * 2) % 4
+				var footprints := [
+					Rect2(block.position + Vector2(pad, pad), Vector2(inner_w, inner_h * 0.82)),
+					Rect2(block.position + Vector2(pad + inner_w + gap, pad), Vector2(inner_w, inner_h)),
+					Rect2(block.position + Vector2(pad, pad + inner_h + gap), Vector2(inner_w * 0.86, inner_h)),
+					Rect2(block.position + Vector2(pad + inner_w + gap, pad + inner_h + gap), Vector2(inner_w, inner_h * 0.88))
+				]
+				for i in range(footprints.size()):
+					var footprint: Rect2 = footprints[i]
+					if variant == 1 and i == 2:
+						footprint.size.x *= 0.72
+					elif variant == 2 and i == 0:
+						footprint.size.y *= 0.7
+					_draw_city_building(footprint, (x * 7 + y * 3 + i) % 4)
+				# Small planted courtyard breaks up the repeated block pattern.
+				var courtyard := Rect2(block.position + Vector2(block.size.x * 0.42, block.size.y * 0.42), Vector2(block.size.x * 0.16, block.size.y * 0.16))
+				draw_rect(courtyard, Color("#d4e5d9"), true)
+				_draw_tree(courtyard.position + courtyard.size * 0.5, 5.0)
+
+func _draw_city_building(rect: Rect2, style: int) -> void:
+	if rect.size.x < 12.0 or rect.size.y < 12.0:
+		return
+	var walls := [Color("#d5e0dc"), Color("#d9e2e4"), Color("#e3ded2"), Color("#d2dedf")]
+	var roofs := [Color("#c1d0cc"), Color("#c3d2d7"), Color("#d3c9b8"), Color("#bdcfd0")]
+	draw_rect(Rect2(rect.position + Vector2(2.0, 3.0), rect.size), Color("#bfcfca"), true)
+	draw_rect(rect, walls[style], true)
+	draw_rect(Rect2(rect.position + Vector2(2.0, 2.0), Vector2(rect.size.x - 4.0, maxf(4.0, rect.size.y * 0.18))), roofs[style], true)
+	# Roof equipment and a clean facade edge make each footprint read as a building.
+	draw_rect(Rect2(rect.position + Vector2(rect.size.x * 0.12, rect.size.y * 0.28), Vector2(rect.size.x * 0.28, 3.0)), Color("#b7c8c4"), true)
+	if rect.size.x > 30.0:
+		draw_rect(Rect2(rect.position + Vector2(rect.size.x * 0.62, rect.size.y * 0.28), Vector2(rect.size.x * 0.22, 3.0)), Color("#b7c8c4"), true)
+	var window_color := Color("#a9c8c9")
+	var window_y := rect.position.y + rect.size.y * 0.55
+	for window_index in range(2):
+		var window_x := rect.position.x + rect.size.x * (0.24 + window_index * 0.42)
+		draw_rect(Rect2(Vector2(window_x, window_y), Vector2(maxf(3.0, rect.size.x * 0.12), maxf(3.0, rect.size.y * 0.12))), window_color, true)
+
+func _draw_pocket_park(rect: Rect2, x: int, y: int) -> void:
+	draw_rect(rect, Color("#d9e9dc"), true)
+	draw_rect(Rect2(rect.position + Vector2(7.0, 7.0), rect.size - Vector2(14.0, 14.0)), Color("#cfe2d4"), true)
+	var path_color := Color("#f3f1e8")
+	var path := Rect2(rect.position + Vector2(rect.size.x * 0.43, 7.0), Vector2(maxf(5.0, rect.size.x * 0.13), rect.size.y - 14.0))
+	draw_rect(path, path_color, true)
+	draw_rect(Rect2(rect.position + Vector2(7.0, rect.size.y * 0.43), Vector2(rect.size.x - 14.0, maxf(5.0, rect.size.y * 0.13))), path_color, true)
+	for tree_index in range(4):
+		var tx := rect.position.x + rect.size.x * (0.2 + float(tree_index % 2) * 0.6)
+		var ty := rect.position.y + rect.size.y * (0.2 + float(tree_index / 2) * 0.6)
+		_draw_tree(Vector2(tx, ty), 5.0 + float((x + y + tree_index) % 3))
+
+func _draw_tree(point: Vector2, radius: float) -> void:
+	draw_circle(point + Vector2(1.0, 2.0), radius + 1.0, Color("#b8cdbd"))
+	draw_circle(point, radius, Color("#7fa98d"))
+	draw_circle(point + Vector2(-radius * 0.25, -radius * 0.2), radius * 0.48, Color("#a4c4a8"))
 
 func _draw_streets() -> void:
 	var road_w := maxf(18.0, map_rect.size.x * 0.032)
