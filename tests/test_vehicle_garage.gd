@@ -87,6 +87,16 @@ func _run() -> void:
 	assert(sim.return_vehicle(fleet_ids[0]), "returning an active vehicle must free a network slot")
 	assert(sim.assign_vehicle(overflow_vehicle, resize_route, "station_1"), "freed network slot must accept a garage vehicle")
 	assert(sim.get_active_vehicle_count() == 10, "active fleet count must return to ten after reassignment")
+	assert(sim.network.routes[resize_route]["capacity"] == 10, "pedestrian routes must also be capped at ten vehicles")
+	# Enforce the route-level limit independently of the network-wide active limit.
+	var cap_registry = registry_script.new()
+	cap_registry.configure_default_letter_pools()
+	var cap_network = network_script.new(cap_registry)
+	assert(cap_network.add_route("A1", "walk", "station_x", "station_y", 10), "ten-slot route must be created")
+	for index in range(10):
+		assert(cap_network.assign_vehicle("route_cap_" + str(index), "A1"), "first ten vehicles must fit on one route")
+	assert(not cap_network.assign_vehicle("route_cap_11", "A1"), "eleventh assigned vehicle on one route must be rejected")
+	assert(cap_network.get_route_vehicle_count("A1") == 10, "route assignment count must never exceed ten")
 	game.queue_free()
 	print("VEHICLE_GARAGE_TEST_OK")
 	quit(0)
