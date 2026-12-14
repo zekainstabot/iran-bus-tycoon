@@ -110,8 +110,8 @@ func _update_layout() -> void:
 				relative.x = clampf(relative.x, 0.0, 1.0)
 				relative.y = clampf(relative.y, 0.0, 1.0)
 				new_points.append(map_rect.position + relative * map_rect.size)
-			var old_length := simulation._polyline_length(old_points)
-			var new_length := simulation._polyline_length(new_points)
+			var old_length: float = simulation._polyline_length(old_points)
+			var new_length: float = simulation._polyline_length(new_points)
 			for vehicle_id in route.get("active_vehicles", []):
 				simulation.movement.remap_route_geometry(str(vehicle_id), old_points, new_points)
 			if old_length > 0.001:
@@ -303,7 +303,7 @@ func _draw_streets() -> void:
 	draw_rect(avenue, asphalt_color, true)
 	draw_rect(avenue.grow(-2.0), Color("#d4dfe0"), true)
 	for side in [-1.0, 1.0]:
-		var verge_y := y_mid + side * (road_w * 0.5 + 2.5)
+		var verge_y: float = y_mid + float(side) * (road_w * 0.5 + 2.5)
 		for i in range(8):
 			var px := map_rect.position.x + map_rect.size.x * (float(i) + 0.5) / 8.0
 			_draw_tree(Vector2(px, verge_y), 3.0)
@@ -330,7 +330,7 @@ func _draw_streets() -> void:
 			draw_line(Vector2(px, y_mid), Vector2(px + 8.0, y_mid), Color("#f4edda"), 1.4)
 	for cross_x in cross_centers:
 		for side in [-1.0, 1.0]:
-			var crossing_y := y_mid + side * (road_w * 0.5 + 2.0)
+			var crossing_y: float = y_mid + float(side) * (road_w * 0.5 + 2.0)
 			for stripe in range(4):
 				var stripe_x := cross_x - 12.0 + float(stripe) * 8.0
 				draw_rect(Rect2(stripe_x, crossing_y - 3.0, 4.0, 6.0), Color("#f8faf6"), true)
