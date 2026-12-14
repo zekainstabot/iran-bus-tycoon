@@ -149,9 +149,15 @@ func _draw_header(size: Vector2) -> void:
 	draw_rect(Rect2(panel.position.x, panel.position.y, 4, panel.size.y), ACCENT, true)
 	draw_string(ui_font, panel.position + Vector2(14, 21), "AVAILABLE FUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#a9bdc8"))
 	draw_string(ui_font, panel.position + Vector2(14, 45), _format_money(simulation.money) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
-	var missions_button := Rect2(size.x - 170, 80, 150, 25)
+	var garage_button := Rect2(size.x - 320.0, 80.0, 140.0, 26.0)
+	draw_rect(garage_button.grow(1.0), Color("#3d5969"), true)
+	draw_rect(garage_button, Color("#f4bd69") if garage_open else Color("#28485b"), true)
+	draw_rect(Rect2(garage_button.position + Vector2(10.0, 8.0), Vector2(16.0, 11.0)), Color("#ffffff"), true)
+	draw_rect(Rect2(garage_button.position + Vector2(8.0, 5.0), Vector2(20.0, 4.0)), Color("#d9e7e8"), true)
+	draw_string(ui_font, garage_button.position + Vector2(35.0, 18.0), "GARAGE", HORIZONTAL_ALIGNMENT_LEFT, garage_button.size.x - 40.0, 10, Color("#203b4b") if garage_open else Color.WHITE)
+	var missions_button := Rect2(size.x - 170.0, 80.0, 150.0, 26.0)
 	draw_rect(missions_button, Color("#28485b"), true)
-	draw_string(ui_font, missions_button.position + Vector2(0, 17), "MISSIONS  >", HORIZONTAL_ALIGNMENT_CENTER, missions_button.size.x, 10, Color.WHITE)
+	draw_string(ui_font, missions_button.position + Vector2(0, 18), "MISSIONS  >", HORIZONTAL_ALIGNMENT_CENTER, missions_button.size.x, 10, Color.WHITE)
 
 func _draw_city_map() -> void:
 	draw_rect(map_rect.grow(3.0), Color("#dce5e8"), true)
@@ -473,11 +479,11 @@ func _draw_toolbar(size: Vector2) -> void:
 		draw_circle(rect.position + Vector2(rect.size.x * 0.5 - 1.5, 16.5), 2.0, Color(1, 1, 1, 0.75))
 		draw_string(ui_font, rect.position + Vector2(0, 39), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 8, Color("#ffffff") if active else INK)
 	draw_string(ui_font, Vector2(18, size.y - 119.0), "NETWORK TOOLS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MUTED)
-	var actions := ["STATION", "GARAGE", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
-	var action_w := (size.x - 36.0 - 5.0 * 6.0) / 7.0
+	var actions := ["STATION", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
+	var action_w := (size.x - 36.0 - 5.0 * 5.0) / 6.0
 	for index in range(actions.size()):
 		var rect := Rect2(18.0 + index * (action_w + 5.0), size.y - 108.0, action_w, 38.0)
-		var active := (index == 0 and new_station_mode) or (index == 1 and garage_open) or (index == 2 and delete_mode) or (index == 3 and route_level == "surface") or (index == 4 and route_level == "bridge") or (index == 5 and route_level == "tunnel") or (index == 6 and selected_station != "")
+		var active := (index == 0 and new_station_mode) or (index == 1 and delete_mode) or (index == 2 and route_level == "surface") or (index == 3 and route_level == "bridge") or (index == 4 and route_level == "tunnel") or (index == 5 and selected_station != "")
 		var accent := Color("#d99a43") if active else Color("#dce5e9")
 		_draw_toolbar_card(rect, Color("#fff2df") if active else Color("#ffffff"), accent, 8)
 		var marker_color := Color("#d99a43") if active else Color("#78909b")
@@ -636,7 +642,15 @@ func _draw_missions() -> void:
 
 func _handle_header_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
-	var missions_button := Rect2(size.x - 170, 96, 146, 30)
+	var garage_button := Rect2(size.x - 320.0, 80.0, 140.0, 26.0)
+	if garage_button.has_point(position):
+		garage_open = not garage_open
+		missions_open = false
+		new_station_mode = false
+		delete_mode = false
+		queue_redraw()
+		return true
+	var missions_button := Rect2(size.x - 170.0, 80.0, 150.0, 26.0)
 	if missions_button.has_point(position):
 		missions_open = not missions_open
 		garage_open = false
@@ -763,9 +777,9 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 			return true
 	var action_y := size.y - 108.0
 	if position.y >= action_y and position.y <= action_y + 38.0:
-		var action_w := (size.x - 36.0 - 30.0) / 7.0
+		var action_w := (size.x - 36.0 - 25.0) / 6.0
 		var index := int(floor((position.x - 18.0) / (action_w + 5.0)))
-		if index < 0 or index >= 7:
+		if index < 0 or index >= 6:
 			return false
 		match index:
 			0:
@@ -773,21 +787,16 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 				garage_open = false
 				delete_mode = false
 			1:
-				garage_open = not garage_open
-				missions_open = false
-				new_station_mode = false
-				delete_mode = false
-			2:
 				delete_mode = not delete_mode
 				new_station_mode = false
 				garage_open = false
-			3:
+			2:
 				route_level = "surface"
-			4:
+			3:
 				route_level = "bridge"
-			5:
+			4:
 				route_level = "tunnel"
-			6:
+			5:
 				if selected_station != "":
 					if simulation.upgrade_station(selected_station):
 						status_message = "Station capacity upgraded."
