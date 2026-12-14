@@ -169,6 +169,24 @@ func _draw_city_map() -> void:
 	draw_string(ui_font, map_rect.position + Vector2(38, 29), "CITY NETWORK", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, INK)
 	if selected_station != "":
 		draw_string(ui_font, map_rect.position + Vector2(16, 55), "SELECTED  /  " + selected_station.replace("station_", "STATION "), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, STATION_BLUE)
+	_draw_mode_legend()
+
+
+func _draw_mode_legend() -> void:
+	# Two compact rows keep the five route colors discoverable on narrow phone screens.
+	var items_per_row := 3
+	var item_width := minf(94.0, (map_rect.size.x - 24.0) / float(items_per_row))
+	var legend_width := item_width * items_per_row
+	var origin := Vector2(map_rect.position.x + 12.0, map_rect.position.y + map_rect.size.y - 48.0)
+	var panel := Rect2(origin - Vector2(4.0, 5.0), Vector2(legend_width + 8.0, 43.0))
+	draw_rect(panel, Color(1.0, 1.0, 1.0, 0.88), true)
+	for index in range(MODE_ORDER.size()):
+		var mode: String = MODE_ORDER[index]
+		var row := index / items_per_row
+		var column := index % items_per_row
+		var item_origin := origin + Vector2(float(column) * item_width, float(row) * 19.0)
+		draw_circle(item_origin + Vector2(5.0, 5.0), 3.5, MODE_COLORS[mode])
+		draw_string(ui_font, item_origin + Vector2(13.0, 9.0), MODE_LABELS[mode], HORIZONTAL_ALIGNMENT_LEFT, item_width - 15.0, 7, INK)
 
 func _draw_blocks() -> void:
 	# A compact city fabric: varied building footprints, courtyards and pocket parks.
