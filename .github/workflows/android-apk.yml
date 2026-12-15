@@ -57,6 +57,7 @@ jobs:
         timeout-minutes: 3
         run: |
           timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_simple_city_map.gd
+          timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_build_button.gd
           timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_transport_core.gd
           timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_hidden_citizen_ai.gd
           timeout --signal=TERM --kill-after=10s 2m godot --headless --path . --script res://tests/test_vehicle_garage.gd
