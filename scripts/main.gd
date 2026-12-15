@@ -531,7 +531,7 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 
 func _draw_toolbar(size: Vector2) -> void:
 	# Keep the build control clear of the screen edge and make its icon easy to hit/read.
-	var build_center := Vector2(size.x - 62.0, size.y - 64.0)
+	var build_center := Vector2(size.x - 68.0, 176.0)
 	var build_radius := 48.0
 	draw_circle(build_center + Vector2(0.0, 4.0), build_radius + 4.0, Color(0.02, 0.08, 0.12, 0.36))
 	draw_circle(build_center, build_radius, Color("#f0ad4e"))
@@ -1161,7 +1161,7 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
 	var build_center := Vector2(size.x - 62.0, size.y - 64.0)
 	# Use a generous rectangular touch target, including the BUILD caption.
-	var build_hit_rect := Rect2(build_center - Vector2(62.0, 62.0), Vector2(124.0, 132.0))
+	var build_hit_rect := Rect2(Vector2(size.x - 156.0, 112.0), Vector2(156.0, 144.0))
 	if build_hit_rect.has_point(position):
 		tools_menu_open = not tools_menu_open
 		route_picker_open = false
