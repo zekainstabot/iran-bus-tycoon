@@ -1063,34 +1063,41 @@ func _garage_panel_rect() -> Rect2:
 	return Rect2(map_rect.position + Vector2(12, 44), Vector2(map_rect.size.x - 24, map_rect.size.y - 88))
 
 func _input(event: InputEvent) -> void:
+	# InputEvent positions are viewport-space. Convert them to this Node2D's
+	# canvas coordinates so touch targets match the positions used by _draw().
 	if event is InputEventScreenTouch:
+		var touch_position := get_global_transform_with_canvas().affine_inverse() * event.position
 		if event.pressed:
-			_garage_last_drag_y = event.position.y
-			_handle_press(event.position)
+			_garage_last_drag_y = touch_position.y
+			_handle_press(touch_position)
 		else:
-			_finish_route(event.position)
+			_finish_route(touch_position)
 	elif event is InputEventScreenDrag:
-		if garage_open and _garage_panel_rect().has_point(event.position):
-			var drag_distance: float = event.position.y - _garage_last_drag_y
+		var drag_position := get_global_transform_with_canvas().affine_inverse() * event.position
+		if garage_open and _garage_panel_rect().has_point(drag_position):
+			var drag_distance: float = drag_position.y - _garage_last_drag_y
 			if absf(drag_distance) >= 24.0 and _garage_scroll_section != "":
 				_scroll_garage(_garage_scroll_section, 1 if drag_distance < 0 else -1)
-				_garage_last_drag_y = event.position.y
+				_garage_last_drag_y = drag_position.y
 		else:
-			if station_press_active and event.position.distance_to(station_press_position) > 12.0:
+			if station_press_active and drag_position.distance_to(station_press_position) > 12.0:
 				_begin_station_route_draw()
-			_update_route_drawing(event.position)
+			_update_route_drawing(drag_position)
 	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		if garage_open and _garage_panel_rect().has_point(event.position):
-			_scroll_garage(_garage_scroll_section_at(event.position), -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		var wheel_position := get_global_transform_with_canvas().affine_inverse() * event.position
+		if garage_open and _garage_panel_rect().has_point(wheel_position):
+			_scroll_garage(_garage_scroll_section_at(wheel_position), -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var mouse_position := get_global_transform_with_canvas().affine_inverse() * event.position
 		if event.pressed:
-			_handle_press(event.position)
+			_handle_press(mouse_position)
 		else:
-			_finish_route(event.position)
+			_finish_route(mouse_position)
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		if station_press_active and event.position.distance_to(station_press_position) > 12.0:
+		var motion_position := get_global_transform_with_canvas().affine_inverse() * event.position
+		if station_press_active and motion_position.distance_to(station_press_position) > 12.0:
 			_begin_station_route_draw()
-		_update_route_drawing(event.position)
+		_update_route_drawing(motion_position)
 
 func _handle_press(position: Vector2) -> void:
 	if pending_delete_route != "":
@@ -1164,6 +1171,8 @@ func _handle_toolbar_press(position: Vector2) -> bool:
 	var build_hit_rect := Rect2(Vector2(size.x - 156.0, 112.0), Vector2(156.0, 144.0))
 	if build_hit_rect.has_point(position):
 		tools_menu_open = not tools_menu_open
+		status_message = "Build menu opened." if tools_menu_open else "Build menu closed."
+		status_timer = 2.0
 		route_picker_open = false
 		toll_panel_open = false
 		garage_open = false
