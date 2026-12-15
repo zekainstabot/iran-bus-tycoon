@@ -530,16 +530,17 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 		draw_string(ui_font, selected_tag.position + Vector2(0.0, 12.0), "ACTIVE", HORIZONTAL_ALIGNMENT_CENTER, selected_tag.size.x, 8, Color.WHITE)
 
 func _draw_toolbar(size: Vector2) -> void:
-	# The map now extends behind the bottom controls; only the controls themselves cover it.
-	var build_center := Vector2(size.x - 54.0, size.y - 58.0)
-	var build_radius := 42.0
+	# Keep the build control clear of the screen edge and make its icon easy to hit/read.
+	var build_center := Vector2(size.x - 62.0, size.y - 64.0)
+	var build_radius := 48.0
 	draw_circle(build_center + Vector2(0.0, 4.0), build_radius + 4.0, Color(0.02, 0.08, 0.12, 0.36))
 	draw_circle(build_center, build_radius, Color("#f0ad4e"))
 	draw_circle(build_center, build_radius - 5.0, Color("#247d91"))
 	draw_arc(build_center, build_radius - 2.0, 0.0, TAU, 56, Color("#fff0c8"), 3.0, true)
-	draw_line(build_center + Vector2(-10.0, 0.0), build_center + Vector2(10.0, 0.0), Color.WHITE, 3.0)
-	draw_line(build_center + Vector2(0.0, -10.0), build_center + Vector2(0.0, 10.0), Color.WHITE, 3.0)
-	draw_string(ui_font, build_center + Vector2(-34.0, 60.0), "BUILD", HORIZONTAL_ALIGNMENT_CENTER, 68.0, 11, Color.WHITE)
+	# Larger, high-contrast plus icon.
+	draw_line(build_center + Vector2(-15.0, 0.0), build_center + Vector2(15.0, 0.0), Color.WHITE, 5.0)
+	draw_line(build_center + Vector2(0.0, -15.0), build_center + Vector2(0.0, 15.0), Color.WHITE, 5.0)
+	draw_string(ui_font, build_center + Vector2(-34.0, 67.0), "BUILD", HORIZONTAL_ALIGNMENT_CENTER, 68.0, 12, Color.WHITE)
 	if status_message != "":
 		var hint_rect := Rect2(18.0, size.y - 116.0, size.x - 36.0, 27.0)
 		draw_rect(hint_rect, Color(1.0, 1.0, 1.0, 0.88), true)
@@ -1108,6 +1109,9 @@ func _handle_press(position: Vector2) -> void:
 		return
 	if _handle_header_press(position):
 		return
+	# The primary Build control must remain reachable even while a station/modal panel is open.
+	if _handle_toolbar_press(position):
+		return
 	if station_panel_open:
 		_handle_station_panel_press(position)
 		return
@@ -1122,8 +1126,6 @@ func _handle_press(position: Vector2) -> void:
 		return
 	if missions_open:
 		_handle_missions_press(position)
-		return
-	if _handle_toolbar_press(position):
 		return
 	if garage_open:
 		_garage_scroll_section = _garage_scroll_section_at(position)
@@ -1157,13 +1159,18 @@ func _handle_press(position: Vector2) -> void:
 
 func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
-	var build_center := Vector2(size.x - 54.0, size.y - 58.0)
-	if position.distance_to(build_center) <= 46.0:
+	var build_center := Vector2(size.x - 62.0, size.y - 64.0)
+	# Use a generous rectangular touch target, including the BUILD caption.
+	var build_hit_rect := Rect2(build_center - Vector2(62.0, 62.0), Vector2(124.0, 132.0))
+	if build_hit_rect.has_point(position):
 		tools_menu_open = not tools_menu_open
 		route_picker_open = false
 		toll_panel_open = false
 		garage_open = false
 		missions_open = false
+		station_panel_open = false
+		new_station_mode = false
+		delete_mode = false
 		queue_redraw()
 		return true
 	return false
