@@ -676,7 +676,7 @@ func _handle_station_panel_press(position: Vector2) -> void:
 		return
 	var upgrade_rect := Rect2(panel.position + Vector2(16.0, 76.0), Vector2(panel.size.x - 32.0, 48.0))
 	if upgrade_rect.has_point(position):
-		var upgraded := simulation.upgrade_station(selected_station)
+		var upgraded: bool = simulation.upgrade_station(selected_station)
 		status_message = "Station upgraded. Capacity increased." if upgraded else "Upgrade locked: complete more trips and connect more routes."
 		status_timer = 3.0
 		queue_redraw()
