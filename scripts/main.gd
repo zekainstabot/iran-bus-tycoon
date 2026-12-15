@@ -831,10 +831,8 @@ func _route_picker_panel_rect() -> Rect2:
 
 func _draw_route_picker() -> void:
 	var panel := _route_picker_panel_rect()
-	draw_rect(panel.grow(5.0), Color(0.05, 0.12, 0.17, 0.2), true)
-	draw_rect(panel, Color("#ffffff"), true)
-	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
-	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5.0)), ACCENT, true)
+	_draw_toolbar_card(panel, Color("#203b4b"), Color("#547386"), 18)
+	draw_rect(Rect2(panel.position + Vector2(10.0, 8.0), Vector2(panel.size.x - 20.0, 4.0)), ACCENT, true)
 	draw_string(ui_font, panel.position + Vector2(18.0, 32.0), "CHOOSE ROUTE TYPE", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
 	draw_string(ui_font, panel.position + Vector2(18.0, 52.0), "Select a color to start drawing that route", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 55.0, 9, MUTED)
 	var gap := 9.0
@@ -845,7 +843,7 @@ func _draw_route_picker() -> void:
 		var col := index % 2
 		var rect := Rect2(panel.position + Vector2(18.0 + col * (card_w + gap), 72.0 + row * 57.0), Vector2(card_w, 48.0))
 		var active := selected_mode == mode
-		_draw_toolbar_card(rect, Color("#eaf2ed") if active else Color("#f5f7f7"), MODE_COLORS[mode] if active else Color("#dce5e9"), 9)
+		_draw_toolbar_card(rect, Color("#31566a") if not active else MODE_COLORS[mode].darkened(0.12), MODE_COLORS[mode], 12)
 		_draw_mode_symbol(rect.position + Vector2(rect.size.x * 0.5, 24.0), mode, 24.0)
 		if active:
 			draw_string(ui_font, rect.end - Vector2(25.0, 17.0), "✓", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 12, MODE_COLORS[mode])
@@ -881,21 +879,19 @@ func _handle_route_picker_press(position: Vector2) -> void:
 
 func _draw_toll_panel() -> void:
 	var panel := _garage_panel_rect()
-	draw_rect(panel.grow(5.0), Color(0.08, 0.16, 0.22, 0.16), true)
-	draw_rect(panel, Color("#ffffff"), true)
-	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
-	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5.0)), Color("#d99a43"), true)
+	_draw_toolbar_card(panel, Color("#203b4b"), Color("#547386"), 18)
+	draw_rect(Rect2(panel.position + Vector2(10.0, 8.0), Vector2(panel.size.x - 20.0, 4.0)), Color("#f0ad4e"), true)
 	draw_string(ui_font, panel.position + Vector2(18.0, 31.0), "TOLL MANAGEMENT", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, INK)
 	draw_string(ui_font, panel.position + Vector2(18.0, 52.0), "Build toll gates on routes and collect fees from passing vehicles.", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 62.0, 9, MUTED)
 	var fee_rect := Rect2(panel.position + Vector2(18.0, 70.0), Vector2(panel.size.x - 36.0, 48.0))
-	draw_rect(fee_rect, Color("#fff2df"), true)
-	draw_string(ui_font, fee_rect.position + Vector2(12.0, 19.0), "PASSAGE FEE", HORIZONTAL_ALIGNMENT_LEFT, 120.0, 10, INK)
-	draw_string(ui_font, fee_rect.position + Vector2(fee_rect.size.x - 110.0, 30.0), _format_money(toll_fee) + " RIAL", HORIZONTAL_ALIGNMENT_RIGHT, 95.0, 12, INK)
+	_draw_toolbar_card(fee_rect, Color("#31566a"), Color("#547386"), 10)
+	draw_string(ui_font, fee_rect.position + Vector2(12.0, 19.0), "PASSAGE FEE", HORIZONTAL_ALIGNMENT_LEFT, 120.0, 10, Color.WHITE)
+	draw_string(ui_font, fee_rect.position + Vector2(fee_rect.size.x - 110.0, 30.0), _format_money(toll_fee) + " RIAL", HORIZONTAL_ALIGNMENT_RIGHT, 95.0, 12, Color.WHITE)
 	draw_string(ui_font, fee_rect.position + Vector2(135.0, 30.0), "−", HORIZONTAL_ALIGNMENT_CENTER, 24.0, 18, MUTED)
 	draw_string(ui_font, fee_rect.position + Vector2(170.0, 30.0), "+", HORIZONTAL_ALIGNMENT_CENTER, 24.0, 18, MUTED)
 	var build_rect := Rect2(panel.position + Vector2(18.0, 130.0), Vector2(panel.size.x - 36.0, 42.0))
-	draw_rect(build_rect, Color("#e8f1eb"), true)
-	draw_string(ui_font, build_rect.position + Vector2(8.0, 26.0), "BUILD TOLL GATE  -  500 RIAL", HORIZONTAL_ALIGNMENT_CENTER, build_rect.size.x - 16.0, 12, INK)
+	_draw_toolbar_card(build_rect, Color("#3b9a65"), Color("#8ed6a9"), 11)
+	draw_string(ui_font, build_rect.position + Vector2(8.0, 26.0), "BUILD TOLL GATE  -  500 RIAL", HORIZONTAL_ALIGNMENT_CENTER, build_rect.size.x - 16.0, 12, Color.WHITE)
 	draw_string(ui_font, panel.position + Vector2(18.0, 194.0), "EXISTING TOLL GATES", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11, MUTED)
 	if tolls.is_empty():
 		draw_string(ui_font, panel.position + Vector2(20.0, 224.0), "No toll gates built yet.", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 10, MUTED)
@@ -903,8 +899,8 @@ func _draw_toll_panel() -> void:
 		for i in range(tolls.size()):
 			var toll: Dictionary = tolls[i]
 			var row := Rect2(panel.position + Vector2(18.0, 207.0 + i * 36.0), Vector2(panel.size.x - 36.0, 30.0))
-			draw_rect(row, Color("#f3f5f2"), true)
-			draw_string(ui_font, row.position + Vector2(9.0, 20.0), str(toll.get("route_id", "")) + "   " + _format_money(int(toll.get("fee", 0))) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, row.size.x - 18.0, 10, INK)
+			_draw_toolbar_card(row, Color("#31566a"), Color("#547386"), 9)
+			draw_string(ui_font, row.position + Vector2(9.0, 20.0), str(toll.get("route_id", "")) + "   " + _format_money(int(toll.get("fee", 0))) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, row.size.x - 18.0, 10, Color.WHITE)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32.0, 30.0), "X", HORIZONTAL_ALIGNMENT_CENTER, -1.0, 18, MUTED)
 
 func _handle_toll_panel_press(position: Vector2) -> void:
