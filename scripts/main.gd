@@ -532,14 +532,14 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 
 func _draw_toolbar(size: Vector2) -> void:
 	# The map now extends behind the bottom controls; only the controls themselves cover it.
-	var build_center := Vector2(size.x - 43.0, size.y - 48.0)
-	var build_radius := 31.0
+	var build_center := Vector2(size.x - 54.0, size.y - 58.0)
+	var build_radius := 42.0
 	draw_circle(build_center + Vector2(0.0, 2.0), build_radius + 2.0, Color(0.05, 0.12, 0.17, 0.22))
 	draw_circle(build_center, build_radius, Color("#203b4b"))
 	draw_arc(build_center, build_radius, 0.0, TAU, 56, Color("#d99a43"), 3.0, true)
 	draw_line(build_center + Vector2(-10.0, 0.0), build_center + Vector2(10.0, 0.0), Color.WHITE, 3.0)
 	draw_line(build_center + Vector2(0.0, -10.0), build_center + Vector2(0.0, 10.0), Color.WHITE, 3.0)
-	draw_string(ui_font, build_center + Vector2(-25.0, 48.0), "BUILD", HORIZONTAL_ALIGNMENT_CENTER, 50.0, 9, INK)
+	draw_string(ui_font, build_center + Vector2(-30.0, 58.0), "BUILD", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 10, INK)
 	if status_message != "":
 		var hint_rect := Rect2(18.0, size.y - 116.0, size.x - 36.0, 27.0)
 		draw_rect(hint_rect, Color(1.0, 1.0, 1.0, 0.88), true)
@@ -635,8 +635,16 @@ func _draw_toolbar_card(rect: Rect2, fill: Color, outline: Color, radius: int) -
 	style.draw(get_canvas_item(), rect)
 
 func _station_panel_rect() -> Rect2:
-	var size := get_viewport_rect().size
-	return Rect2(Vector2(18.0, maxf(135.0, size.y - 330.0)), Vector2(size.x - 36.0, 270.0))
+	var panel_size := Vector2(minf(280.0, map_rect.size.x - 24.0), 240.0)
+	var station_position: Vector2 = station_points.get(selected_station, map_rect.position + map_rect.size * 0.5)
+	var gap := 14.0
+	var x := station_position.x + gap
+	if x + panel_size.x > map_rect.end.x - 8.0:
+		x = station_position.x - panel_size.x - gap
+	x = clampf(x, map_rect.position.x + 8.0, map_rect.end.x - panel_size.x - 8.0)
+	var y := station_position.y - panel_size.y * 0.5
+	y = clampf(y, map_rect.position.y + 8.0, map_rect.end.y - panel_size.y - 8.0)
+	return Rect2(Vector2(x, y), panel_size)
 
 func _draw_station_panel() -> void:
 	var panel := _station_panel_rect()
@@ -1151,8 +1159,8 @@ func _handle_press(position: Vector2) -> void:
 
 func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
-	var build_center := Vector2(size.x - 43.0, size.y - 48.0)
-	if position.distance_to(build_center) <= 35.0:
+	var build_center := Vector2(size.x - 54.0, size.y - 58.0)
+	if position.distance_to(build_center) <= 46.0:
 		tools_menu_open = not tools_menu_open
 		route_picker_open = false
 		toll_panel_open = false
