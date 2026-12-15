@@ -62,46 +62,14 @@ var station_press_candidate := ""
 var station_press_position := Vector2.ZERO
 var station_press_elapsed := 0.0
 var station_press_active := false
-var build_button: Button
+var build_button_press_active := false
 
 func _ready() -> void:
 	ui_font = ThemeDB.fallback_font
 	simulation = CitySimulation.new()
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	_update_layout()
-	_create_build_button()
 	queue_redraw()
-
-func _create_build_button() -> void:
-	# Use a native Control button for Android touch input. The artwork remains
-	# custom-drawn, but hit testing is handled by Godot's GUI system.
-	var build_layer := CanvasLayer.new()
-	build_layer.name = "BuildButtonLayer"
-	build_layer.layer = 10
-	add_child(build_layer)
-	var overlay := Control.new()
-	overlay.name = "BuildButtonOverlay"
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	build_layer.add_child(overlay)
-	build_button = Button.new()
-	build_button.name = "BuildButton"
-	build_button.anchor_left = 1.0
-	build_button.anchor_right = 1.0
-	build_button.offset_left = -124.0
-	build_button.offset_top = 120.0
-	build_button.offset_right = -12.0
-	build_button.offset_bottom = 232.0
-	build_button.custom_minimum_size = Vector2(112.0, 112.0)
-	build_button.flat = true
-	build_button.focus_mode = Control.FOCUS_NONE
-	build_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	build_button.tooltip_text = "Open build and network menu"
-	build_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	build_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-	build_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-	build_button.pressed.connect(_on_build_button_pressed)
-	overlay.add_child(build_button)
 
 func _on_build_button_pressed() -> void:
 	tools_menu_open = not tools_menu_open
@@ -117,8 +85,22 @@ func _on_build_button_pressed() -> void:
 	queue_redraw()
 
 func _build_button_hit_rect() -> Rect2:
-	var size := get_viewport_rect().size
-	return Rect2(Vector2(size.x - 124.0, 120.0), Vector2(112.0, 112.0))
+	# The Build artwork is drawn in this Node2D's local canvas coordinates.
+	# Keep hit testing in the same coordinate space as _draw_toolbar().
+	var center := Vector2(get_viewport_rect().size.x - 68.0, 176.0)
+	return Rect2(center - Vector2(56.0, 56.0), Vector2(112.0, 112.0))
+
+func _handle_build_button_pointer(position: Vector2, pressed: bool) -> bool:
+	# Consume both halves of a pointer gesture once it starts on Build. This
+	# prevents the release from leaking into map/station handling.
+	if not pressed and build_button_press_active:
+		build_button_press_active = false
+		return true
+	if pressed and _build_button_hit_rect().has_point(position):
+		build_button_press_active = true
+		_on_build_button_pressed()
+		return true
+	return false
 
 func _process(delta: float) -> void:
 	if simulation != null:
@@ -1113,10 +1095,14 @@ func _garage_panel_rect() -> Rect2:
 	return Rect2(map_rect.position + Vector2(12, 44), Vector2(map_rect.size.x - 24, map_rect.size.y - 88))
 
 func _input(event: InputEvent) -> void:
-	# InputEvent positions are viewport-space. Convert them to this Node2D's
-	# canvas coordinates so touch targets match the positions used by _draw().
+	# All game controls use this Node2D's local canvas coordinates. Build is
+	# deliberately handled here too (rather than mixing GUI and _input paths),
+	# so Android touch and desktop mouse follow one deterministic route.
 	if event is InputEventScreenTouch:
 		var touch_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+		if _handle_build_button_pointer(touch_position, event.pressed):
+			get_viewport().set_input_as_handled()
+			return
 		if event.pressed:
 			_garage_last_drag_y = touch_position.y
 			_handle_press(touch_position)
@@ -1139,6 +1125,9 @@ func _input(event: InputEvent) -> void:
 			_scroll_garage(_garage_scroll_section_at(wheel_position), -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var mouse_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+		if _handle_build_button_pointer(mouse_position, event.pressed):
+			get_viewport().set_input_as_handled()
+			return
 		if event.pressed:
 			_handle_press(mouse_position)
 		else:
@@ -1150,9 +1139,6 @@ func _input(event: InputEvent) -> void:
 		_update_route_drawing(motion_position)
 
 func _handle_press(position: Vector2) -> void:
-	# Let the native GUI Button receive this touch; do not also treat it as a map tap.
-	if _build_button_hit_rect().has_point(position):
-		return
 	if pending_delete_route != "":
 		var confirm_rect := Rect2(24, get_viewport_rect().size.y - 285, (get_viewport_rect().size.x - 48) * 0.5, 62)
 		if confirm_rect.has_point(position):
