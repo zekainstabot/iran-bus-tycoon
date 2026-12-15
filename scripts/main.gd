@@ -1263,7 +1263,7 @@ func _create_station_at(position: Vector2) -> void:
 
 func _find_station_at(position: Vector2) -> String:
 	for station_id in station_points:
-		if station_points[station_id].distance_to(position) <= 32.0:
+		if station_points[station_id].distance_to(position) <= 52.0:
 			return str(station_id)
 	return ""
 
