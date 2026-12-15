@@ -1066,14 +1066,14 @@ func _input(event: InputEvent) -> void:
 	# InputEvent positions are viewport-space. Convert them to this Node2D's
 	# canvas coordinates so touch targets match the positions used by _draw().
 	if event is InputEventScreenTouch:
-		var touch_position := get_global_transform_with_canvas().affine_inverse() * event.position
+		var touch_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if event.pressed:
 			_garage_last_drag_y = touch_position.y
 			_handle_press(touch_position)
 		else:
 			_finish_route(touch_position)
 	elif event is InputEventScreenDrag:
-		var drag_position := get_global_transform_with_canvas().affine_inverse() * event.position
+		var drag_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if garage_open and _garage_panel_rect().has_point(drag_position):
 			var drag_distance: float = drag_position.y - _garage_last_drag_y
 			if absf(drag_distance) >= 24.0 and _garage_scroll_section != "":
@@ -1084,17 +1084,17 @@ func _input(event: InputEvent) -> void:
 				_begin_station_route_draw()
 			_update_route_drawing(drag_position)
 	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		var wheel_position := get_global_transform_with_canvas().affine_inverse() * event.position
+		var wheel_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if garage_open and _garage_panel_rect().has_point(wheel_position):
 			_scroll_garage(_garage_scroll_section_at(wheel_position), -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		var mouse_position := get_global_transform_with_canvas().affine_inverse() * event.position
+		var mouse_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if event.pressed:
 			_handle_press(mouse_position)
 		else:
 			_finish_route(mouse_position)
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		var motion_position := get_global_transform_with_canvas().affine_inverse() * event.position
+		var motion_position: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if station_press_active and motion_position.distance_to(station_press_position) > 12.0:
 			_begin_station_route_draw()
 		_update_route_drawing(motion_position)
