@@ -57,6 +57,11 @@ var _garage_last_drag_y := 0.0
 var ui_font: Font
 var status_message := ""
 var status_timer := 0.0
+var station_panel_open := false
+var station_press_candidate := ""
+var station_press_position := Vector2.ZERO
+var station_press_elapsed := 0.0
+var station_press_active := false
 
 func _ready() -> void:
 	ui_font = ThemeDB.fallback_font
@@ -69,6 +74,10 @@ func _process(delta: float) -> void:
 	if simulation != null:
 		simulation.update(delta)
 		_process_toll_passages()
+	if station_press_active and not drawing_route:
+		station_press_elapsed += delta
+		if station_press_elapsed >= 0.32 and station_press_candidate != "":
+			_begin_station_route_draw()
 	if status_timer > 0.0:
 		status_timer = maxf(0.0, status_timer - delta)
 		if status_timer == 0.0:
@@ -132,7 +141,7 @@ func _draw() -> void:
 	_draw_header(size)
 	_draw_city_map()
 	_draw_toolbar(size)
-	if garage_open or missions_open or route_picker_open or toll_panel_open or tools_menu_open:
+	if garage_open or missions_open or route_picker_open or toll_panel_open or tools_menu_open or station_panel_open:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.12, 0.17, 0.34))
 	if route_picker_open:
 		_draw_route_picker()
@@ -144,6 +153,8 @@ func _draw() -> void:
 		_draw_toll_panel()
 	if tools_menu_open:
 		_draw_build_menu()
+	if station_panel_open:
+		_draw_station_panel()
 	if not pending_delete_route.is_empty():
 		_draw_delete_confirmation(size)
 	if drawing_route and drawing_points.size() > 1:
@@ -521,13 +532,14 @@ func _draw_station(station_id: String, point: Vector2) -> void:
 
 func _draw_toolbar(size: Vector2) -> void:
 	# The map now extends behind the bottom controls; only the controls themselves cover it.
-	var build_rect := Rect2(18.0, size.y - 78.0, size.x - 36.0, 48.0)
-	_draw_toolbar_card(build_rect, Color("#203b4b"), Color("#d99a43"), 12)
-	draw_circle(build_rect.position + Vector2(23.0, 24.0), 11.0, Color("#d99a43"))
-	draw_line(build_rect.position + Vector2(17.0, 24.0), build_rect.position + Vector2(29.0, 24.0), Color.WHITE, 2.0)
-	draw_line(build_rect.position + Vector2(23.0, 18.0), build_rect.position + Vector2(23.0, 30.0), Color.WHITE, 2.0)
-	draw_string(ui_font, build_rect.position + Vector2(45.0, 29.0), "BUILD & NETWORK", HORIZONTAL_ALIGNMENT_LEFT, build_rect.size.x - 75.0, 13, Color.WHITE)
-	draw_string(ui_font, build_rect.position + Vector2(build_rect.size.x - 30.0, 29.0), "⌃" if tools_menu_open else "⌄", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 15, Color.WHITE)
+	var build_center := Vector2(size.x - 43.0, size.y - 48.0)
+	var build_radius := 31.0
+	draw_circle(build_center + Vector2(0.0, 2.0), build_radius + 2.0, Color(0.05, 0.12, 0.17, 0.22))
+	draw_circle(build_center, build_radius, Color("#203b4b"))
+	draw_arc(build_center, build_radius, 0.0, TAU, 56, Color("#d99a43"), 3.0, true)
+	draw_line(build_center + Vector2(-10.0, 0.0), build_center + Vector2(10.0, 0.0), Color.WHITE, 3.0)
+	draw_line(build_center + Vector2(0.0, -10.0), build_center + Vector2(0.0, 10.0), Color.WHITE, 3.0)
+	draw_string(ui_font, build_center + Vector2(-25.0, 48.0), "BUILD", HORIZONTAL_ALIGNMENT_CENTER, 50.0, 9, INK)
 	if status_message != "":
 		var hint_rect := Rect2(18.0, size.y - 116.0, size.x - 36.0, 27.0)
 		draw_rect(hint_rect, Color(1.0, 1.0, 1.0, 0.88), true)
@@ -621,6 +633,70 @@ func _draw_toolbar_card(rect: Rect2, fill: Color, outline: Color, radius: int) -
 	style.set_corner_radius_all(radius)
 	style.anti_aliasing = true
 	style.draw(get_canvas_item(), rect)
+
+func _station_panel_rect() -> Rect2:
+	var size := get_viewport_rect().size
+	return Rect2(Vector2(18.0, maxf(135.0, size.y - 330.0)), Vector2(size.x - 36.0, 270.0))
+
+func _draw_station_panel() -> void:
+	var panel := _station_panel_rect()
+	var station: Dictionary = simulation.stations.get(selected_station, {})
+	if station.is_empty():
+		return
+	draw_rect(panel.grow(5.0), Color(0.05, 0.12, 0.17, 0.22), true)
+	draw_rect(panel, Color("#ffffff"), true)
+	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
+	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5.0)), STATION_BLUE, true)
+	draw_string(ui_font, panel.position + Vector2(18.0, 31.0), "STATION " + selected_station.replace("station_", ""), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, INK)
+	draw_string(ui_font, panel.position + Vector2(18.0, 54.0), "LEVEL " + str(station.get("level", 1)) + "   /   CAPACITY " + str(station.get("population_capacity", 20)) + "   /   WAITING " + str(station.get("waiting", []).size()), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 60.0, 10, MUTED)
+	draw_string(ui_font, panel.position + Vector2(panel.size.x - 30.0, 31.0), "X", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 17, MUTED)
+	var upgrade_rect := Rect2(panel.position + Vector2(16.0, 76.0), Vector2(panel.size.x - 32.0, 48.0))
+	_draw_toolbar_card(upgrade_rect, Color("#edf4f0"), Color("#8ab6a0"), 9)
+	draw_string(ui_font, upgrade_rect.position + Vector2(12.0, 20.0), "UPGRADE STATION", HORIZONTAL_ALIGNMENT_LEFT, upgrade_rect.size.x - 24.0, 11, INK)
+	draw_string(ui_font, upgrade_rect.position + Vector2(12.0, 37.0), "Requires " + str(int(station.get("level", 1)) * 10) + " completed trips and " + str(int(station.get("level", 1)) + 1) + " connected routes", HORIZONTAL_ALIGNMENT_LEFT, upgrade_rect.size.x - 24.0, 8, MUTED)
+	var vehicle_rect := Rect2(panel.position + Vector2(16.0, 136.0), Vector2(panel.size.x - 32.0, 48.0))
+	_draw_toolbar_card(vehicle_rect, Color("#fff2df"), ACCENT, 9)
+	draw_string(ui_font, vehicle_rect.position + Vector2(12.0, 20.0), "ADD " + MODE_LABELS[selected_mode] + " VEHICLE  /  " + _format_money(MODE_COSTS[selected_mode]) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, vehicle_rect.size.x - 24.0, 10, INK)
+	draw_string(ui_font, vehicle_rect.position + Vector2(12.0, 37.0), "Buys and assigns it to a matching route from this station, if available.", HORIZONTAL_ALIGNMENT_LEFT, vehicle_rect.size.x - 24.0, 8, MUTED)
+	draw_string(ui_font, panel.position + Vector2(18.0, 211.0), "CONNECTED ROUTES: " + str(_station_route_count(selected_station)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 10, STATION_BLUE)
+
+func _station_route_count(station_id: String) -> int:
+	var total := 0
+	for route_id in simulation.network.routes:
+		var route: Dictionary = simulation.network.routes[route_id]
+		if str(route.get("from", "")) == station_id or str(route.get("to", "")) == station_id:
+			total += 1
+	return total
+
+func _handle_station_panel_press(position: Vector2) -> void:
+	var panel := _station_panel_rect()
+	if not panel.has_point(position) or (position.y < panel.position.y + 48.0 and position.x > panel.end.x - 55.0):
+		station_panel_open = false
+		queue_redraw()
+		return
+	var upgrade_rect := Rect2(panel.position + Vector2(16.0, 76.0), Vector2(panel.size.x - 32.0, 48.0))
+	if upgrade_rect.has_point(position):
+		var upgraded := simulation.upgrade_station(selected_station)
+		status_message = "Station upgraded. Capacity increased." if upgraded else "Upgrade locked: complete more trips and connect more routes."
+		status_timer = 3.0
+		queue_redraw()
+		return
+	var vehicle_rect := Rect2(panel.position + Vector2(16.0, 136.0), Vector2(panel.size.x - 32.0, 48.0))
+	if vehicle_rect.has_point(position):
+		var vehicle_id: String = simulation.purchase_vehicle(selected_mode)
+		if vehicle_id == "":
+			status_message = "Not enough funds to buy this vehicle."
+		else:
+			var assigned := false
+			for route_id in simulation.get_route_ids(selected_mode):
+				var route: Dictionary = simulation.network.routes[route_id]
+				if str(route.get("from", "")) == selected_station or str(route.get("to", "")) == selected_station:
+					assigned = simulation.assign_vehicle(vehicle_id, route_id, selected_station)
+					if assigned:
+						break
+			status_message = "Vehicle added to station route." if assigned else "Vehicle purchased and stored in garage: no free matching route."
+		status_timer = 3.0
+		queue_redraw()
 
 func _draw_garage() -> void:
 	var panel := _garage_panel_rect()
@@ -993,6 +1069,8 @@ func _input(event: InputEvent) -> void:
 				_scroll_garage(_garage_scroll_section, 1 if drag_distance < 0 else -1)
 				_garage_last_drag_y = event.position.y
 		else:
+			if station_press_active and event.position.distance_to(station_press_position) > 12.0:
+				_begin_station_route_draw()
 			_update_route_drawing(event.position)
 	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		if garage_open and _garage_panel_rect().has_point(event.position):
@@ -1003,6 +1081,8 @@ func _input(event: InputEvent) -> void:
 		else:
 			_finish_route(event.position)
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if station_press_active and event.position.distance_to(station_press_position) > 12.0:
+			_begin_station_route_draw()
 		_update_route_drawing(event.position)
 
 func _handle_press(position: Vector2) -> void:
@@ -1021,6 +1101,9 @@ func _handle_press(position: Vector2) -> void:
 		queue_redraw()
 		return
 	if _handle_header_press(position):
+		return
+	if station_panel_open:
+		_handle_station_panel_press(position)
 		return
 	if route_picker_open:
 		_handle_route_picker_press(position)
@@ -1053,10 +1136,11 @@ func _handle_press(position: Vector2) -> void:
 		return
 	var station_id := _find_station_at(position)
 	if station_id != "":
+		station_press_candidate = station_id
+		station_press_position = position
+		station_press_elapsed = 0.0
+		station_press_active = true
 		selected_station = station_id
-		drawing_route = true
-		drawing_start_station = station_id
-		drawing_points = PackedVector2Array([station_points[station_id]])
 		queue_redraw()
 		return
 	selected_route_id = _find_route_at(position)
@@ -1067,8 +1151,8 @@ func _handle_press(position: Vector2) -> void:
 
 func _handle_toolbar_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
-	var build_rect := Rect2(18.0, size.y - 78.0, size.x - 36.0, 48.0)
-	if build_rect.has_point(position):
+	var build_center := Vector2(size.x - 43.0, size.y - 48.0)
+	if position.distance_to(build_center) <= 35.0:
 		tools_menu_open = not tools_menu_open
 		route_picker_open = false
 		toll_panel_open = false
@@ -1199,6 +1283,16 @@ func _distance_to_segment(point: Vector2, start: Vector2, finish: Vector2) -> fl
 	var t := clampf((point - start).dot(segment) / length_squared, 0.0, 1.0)
 	return point.distance_to(start + segment * t)
 
+func _begin_station_route_draw() -> void:
+	if station_press_candidate == "" or not station_points.has(station_press_candidate):
+		return
+	station_press_active = false
+	drawing_route = true
+	drawing_start_station = station_press_candidate
+	drawing_points = PackedVector2Array([station_points[drawing_start_station]])
+	station_panel_open = false
+	queue_redraw()
+
 func _update_route_drawing(position: Vector2) -> void:
 	if not drawing_route or not map_rect.has_point(position):
 		return
@@ -1208,6 +1302,13 @@ func _update_route_drawing(position: Vector2) -> void:
 
 func _finish_route(position: Vector2) -> void:
 	if not drawing_route:
+		if station_press_active and station_press_candidate != "":
+			station_panel_open = true
+			selected_station = station_press_candidate
+		station_press_active = false
+		station_press_candidate = ""
+		station_press_elapsed = 0.0
+		queue_redraw()
 		return
 	drawing_route = false
 	var destination_station := _find_station_at(position)
