@@ -174,13 +174,12 @@ func _draw_header(size: Vector2) -> void:
 	draw_string(ui_font, panel.position + Vector2(14, 21), "AVAILABLE FUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#a9bdc8"))
 	draw_string(ui_font, panel.position + Vector2(14, 45), _format_money(simulation.money) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
 	var garage_button := Rect2(size.x - 320.0, 80.0, 140.0, 26.0)
-	draw_rect(garage_button.grow(1.0), Color("#3d5969"), true)
-	draw_rect(garage_button, Color("#f4bd69") if garage_open else Color("#28485b"), true)
+	_draw_toolbar_card(garage_button, Color("#f4bd69") if garage_open else Color("#31566a"), Color("#6f9aaa"), 13)
 	draw_rect(Rect2(garage_button.position + Vector2(10.0, 8.0), Vector2(16.0, 11.0)), Color("#ffffff"), true)
 	draw_rect(Rect2(garage_button.position + Vector2(8.0, 5.0), Vector2(20.0, 4.0)), Color("#d9e7e8"), true)
 	draw_string(ui_font, garage_button.position + Vector2(35.0, 18.0), "GARAGE", HORIZONTAL_ALIGNMENT_LEFT, garage_button.size.x - 40.0, 10, Color("#203b4b") if garage_open else Color.WHITE)
 	var missions_button := Rect2(size.x - 170.0, 80.0, 150.0, 26.0)
-	draw_rect(missions_button, Color("#28485b"), true)
+	_draw_toolbar_card(missions_button, Color("#31566a"), Color("#6f9aaa"), 13)
 	draw_string(ui_font, missions_button.position + Vector2(0, 18), "MISSIONS  >", HORIZONTAL_ALIGNMENT_CENTER, missions_button.size.x, 10, Color.WHITE)
 
 func _draw_city_map() -> void:
@@ -534,12 +533,13 @@ func _draw_toolbar(size: Vector2) -> void:
 	# The map now extends behind the bottom controls; only the controls themselves cover it.
 	var build_center := Vector2(size.x - 54.0, size.y - 58.0)
 	var build_radius := 42.0
-	draw_circle(build_center + Vector2(0.0, 2.0), build_radius + 2.0, Color(0.05, 0.12, 0.17, 0.22))
-	draw_circle(build_center, build_radius, Color("#203b4b"))
-	draw_arc(build_center, build_radius, 0.0, TAU, 56, Color("#d99a43"), 3.0, true)
+	draw_circle(build_center + Vector2(0.0, 4.0), build_radius + 4.0, Color(0.02, 0.08, 0.12, 0.36))
+	draw_circle(build_center, build_radius, Color("#f0ad4e"))
+	draw_circle(build_center, build_radius - 5.0, Color("#247d91"))
+	draw_arc(build_center, build_radius - 2.0, 0.0, TAU, 56, Color("#fff0c8"), 3.0, true)
 	draw_line(build_center + Vector2(-10.0, 0.0), build_center + Vector2(10.0, 0.0), Color.WHITE, 3.0)
 	draw_line(build_center + Vector2(0.0, -10.0), build_center + Vector2(0.0, 10.0), Color.WHITE, 3.0)
-	draw_string(ui_font, build_center + Vector2(-30.0, 58.0), "BUILD", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 10, INK)
+	draw_string(ui_font, build_center + Vector2(-34.0, 60.0), "BUILD", HORIZONTAL_ALIGNMENT_CENTER, 68.0, 11, Color.WHITE)
 	if status_message != "":
 		var hint_rect := Rect2(18.0, size.y - 116.0, size.x - 36.0, 27.0)
 		draw_rect(hint_rect, Color(1.0, 1.0, 1.0, 0.88), true)
@@ -551,10 +551,8 @@ func _build_menu_panel_rect() -> Rect2:
 
 func _draw_build_menu() -> void:
 	var panel := _build_menu_panel_rect()
-	draw_rect(panel.grow(5.0), Color(0.05, 0.12, 0.17, 0.2), true)
-	draw_rect(panel, Color("#ffffff"), true)
-	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
-	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5.0)), Color("#d99a43"), true)
+	_draw_toolbar_card(panel, Color("#203b4b"), Color("#547386"), 18)
+	draw_rect(Rect2(panel.position + Vector2(10.0, 8.0), Vector2(panel.size.x - 20.0, 4.0)), Color("#f0ad4e"), true)
 	draw_string(ui_font, panel.position + Vector2(16.0, 28.0), "BUILD & NETWORK", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, INK)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 35.0, 28.0), "X", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 16, MUTED)
 	var labels := ["WALK", "MOTOR", "TAXI", "BUS", "TRUCK", "TOLLS", "STATION", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
@@ -626,13 +624,23 @@ func _handle_build_menu_press(position: Vector2) -> void:
 	queue_redraw()
 
 func _draw_toolbar_card(rect: Rect2, fill: Color, outline: Color, radius: int) -> void:
+	# Reusable game-style button with soft depth, rounded edges and a glossy highlight.
+	var shadow := StyleBoxFlat.new()
+	shadow.bg_color = Color("#132b38")
+	shadow.set_corner_radius_all(radius)
+	shadow.shadow_color = Color(0.03, 0.10, 0.15, 0.28)
+	shadow.shadow_size = 5
+	shadow.shadow_offset = Vector2(0, 3)
+	shadow.anti_aliasing = true
+	shadow.draw(get_canvas_item(), rect)
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = outline
-	style.set_border_width_all(1)
+	style.set_border_width_all(2)
 	style.set_corner_radius_all(radius)
 	style.anti_aliasing = true
-	style.draw(get_canvas_item(), rect)
+	style.draw(get_canvas_item(), rect.grow(-1.0))
+	draw_line(rect.position + Vector2(radius, 2.0), rect.position + Vector2(rect.size.x - radius, 2.0), Color(1, 1, 1, 0.48), 1.5)
 
 func _station_panel_rect() -> Rect2:
 	var panel_size := Vector2(minf(280.0, map_rect.size.x - 24.0), 240.0)
@@ -651,20 +659,18 @@ func _draw_station_panel() -> void:
 	var station: Dictionary = simulation.stations.get(selected_station, {})
 	if station.is_empty():
 		return
-	draw_rect(panel.grow(5.0), Color(0.05, 0.12, 0.17, 0.22), true)
-	draw_rect(panel, Color("#ffffff"), true)
-	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
-	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5.0)), STATION_BLUE, true)
+	_draw_toolbar_card(panel, Color("#203b4b"), Color("#547386"), 18)
+	draw_rect(Rect2(panel.position + Vector2(10.0, 8.0), Vector2(panel.size.x - 20.0, 4.0)), STATION_BLUE, true)
 	draw_string(ui_font, panel.position + Vector2(18.0, 31.0), "STATION " + selected_station.replace("station_", ""), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, INK)
 	draw_string(ui_font, panel.position + Vector2(18.0, 54.0), "LEVEL " + str(station.get("level", 1)) + "   /   CAPACITY " + str(station.get("population_capacity", 20)) + "   /   WAITING " + str(station.get("waiting", []).size()), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 60.0, 10, MUTED)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 30.0, 31.0), "X", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 17, MUTED)
 	var upgrade_rect := Rect2(panel.position + Vector2(16.0, 76.0), Vector2(panel.size.x - 32.0, 48.0))
-	_draw_toolbar_card(upgrade_rect, Color("#edf4f0"), Color("#8ab6a0"), 9)
-	draw_string(ui_font, upgrade_rect.position + Vector2(12.0, 20.0), "UPGRADE STATION", HORIZONTAL_ALIGNMENT_LEFT, upgrade_rect.size.x - 24.0, 11, INK)
+	_draw_toolbar_card(upgrade_rect, Color("#3b9a65"), Color("#8ed6a9"), 13)
+	draw_string(ui_font, upgrade_rect.position + Vector2(12.0, 20.0), "UPGRADE STATION", HORIZONTAL_ALIGNMENT_LEFT, upgrade_rect.size.x - 24.0, 12, Color.WHITE)
 	draw_string(ui_font, upgrade_rect.position + Vector2(12.0, 37.0), "Requires " + str(int(station.get("level", 1)) * 10) + " completed trips and " + str(int(station.get("level", 1)) + 1) + " connected routes", HORIZONTAL_ALIGNMENT_LEFT, upgrade_rect.size.x - 24.0, 8, MUTED)
 	var vehicle_rect := Rect2(panel.position + Vector2(16.0, 136.0), Vector2(panel.size.x - 32.0, 48.0))
-	_draw_toolbar_card(vehicle_rect, Color("#fff2df"), ACCENT, 9)
-	draw_string(ui_font, vehicle_rect.position + Vector2(12.0, 20.0), "ADD " + MODE_LABELS[selected_mode] + " VEHICLE  /  " + _format_money(MODE_COSTS[selected_mode]) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, vehicle_rect.size.x - 24.0, 10, INK)
+	_draw_toolbar_card(vehicle_rect, Color("#d88b32"), Color("#ffd18b"), 13)
+	draw_string(ui_font, vehicle_rect.position + Vector2(12.0, 20.0), "ADD " + MODE_LABELS[selected_mode] + " VEHICLE  /  " + _format_money(MODE_COSTS[selected_mode]) + " RIAL", HORIZONTAL_ALIGNMENT_LEFT, vehicle_rect.size.x - 24.0, 10, Color.WHITE)
 	draw_string(ui_font, vehicle_rect.position + Vector2(12.0, 37.0), "Buys and assigns it to a matching route from this station, if available.", HORIZONTAL_ALIGNMENT_LEFT, vehicle_rect.size.x - 24.0, 8, MUTED)
 	draw_string(ui_font, panel.position + Vector2(18.0, 211.0), "CONNECTED ROUTES: " + str(_station_route_count(selected_station)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 10, STATION_BLUE)
 
@@ -708,10 +714,8 @@ func _handle_station_panel_press(position: Vector2) -> void:
 
 func _draw_garage() -> void:
 	var panel := _garage_panel_rect()
-	draw_rect(panel.grow(5.0), Color(0.08, 0.16, 0.22, 0.16), true)
-	draw_rect(panel, Color("#ffffff"), true)
-	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
-	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5)), STATION_BLUE, true)
+	_draw_toolbar_card(panel, Color("#203b4b"), Color("#547386"), 18)
+	draw_rect(Rect2(panel.position + Vector2(10.0, 8.0), Vector2(panel.size.x - 20.0, 4.0)), STATION_BLUE, true)
 	draw_string(ui_font, panel.position + Vector2(18, 30), "GARAGE  /  " + MODE_LABELS[selected_mode], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 	draw_string(ui_font, panel.position + Vector2(18, 49), "Manage vehicles and assign them to active routes", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 55, 9, MUTED)
 	var buy_rect := Rect2(panel.position + Vector2(18, 48), Vector2(panel.size.x - 36, 44))
@@ -995,10 +999,8 @@ func _process_toll_passages() -> void:
 
 func _draw_missions() -> void:
 	var panel := _garage_panel_rect()
-	draw_rect(panel.grow(5.0), Color(0.08, 0.16, 0.22, 0.16), true)
-	draw_rect(panel, Color("#ffffff"), true)
-	draw_rect(panel, Color("#d5e0e5"), false, 1.5)
-	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5)), ACCENT, true)
+	_draw_toolbar_card(panel, Color("#203b4b"), Color("#547386"), 18)
+	draw_rect(Rect2(panel.position + Vector2(10.0, 8.0), Vector2(panel.size.x - 20.0, 4.0)), ACCENT, true)
 	draw_string(ui_font, panel.position + Vector2(18, 30), "CITY CHALLENGES", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 	draw_string(ui_font, panel.position + Vector2(18, 49), "Complete objectives to grow your transport network", HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 55, 9, MUTED)
 	var missions: Array[Dictionary] = simulation.get_missions()
