@@ -62,13 +62,63 @@ var station_press_candidate := ""
 var station_press_position := Vector2.ZERO
 var station_press_elapsed := 0.0
 var station_press_active := false
+var build_button: Button
 
 func _ready() -> void:
 	ui_font = ThemeDB.fallback_font
 	simulation = CitySimulation.new()
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	_update_layout()
+	_create_build_button()
 	queue_redraw()
+
+func _create_build_button() -> void:
+	# Use a native Control button for Android touch input. The artwork remains
+	# custom-drawn, but hit testing is handled by Godot's GUI system.
+	var build_layer := CanvasLayer.new()
+	build_layer.name = "BuildButtonLayer"
+	build_layer.layer = 10
+	add_child(build_layer)
+	var overlay := Control.new()
+	overlay.name = "BuildButtonOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	build_layer.add_child(overlay)
+	build_button = Button.new()
+	build_button.name = "BuildButton"
+	build_button.anchor_left = 1.0
+	build_button.anchor_right = 1.0
+	build_button.offset_left = -124.0
+	build_button.offset_top = 120.0
+	build_button.offset_right = -12.0
+	build_button.offset_bottom = 232.0
+	build_button.custom_minimum_size = Vector2(112.0, 112.0)
+	build_button.flat = true
+	build_button.focus_mode = Control.FOCUS_NONE
+	build_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	build_button.tooltip_text = "Open build and network menu"
+	build_button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	build_button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	build_button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	build_button.pressed.connect(_on_build_button_pressed)
+	overlay.add_child(build_button)
+
+func _on_build_button_pressed() -> void:
+	tools_menu_open = not tools_menu_open
+	status_message = "Build menu opened." if tools_menu_open else "Build menu closed."
+	status_timer = 2.0
+	route_picker_open = false
+	toll_panel_open = false
+	garage_open = false
+	missions_open = false
+	station_panel_open = false
+	new_station_mode = false
+	delete_mode = false
+	queue_redraw()
+
+func _build_button_hit_rect() -> Rect2:
+	var size := get_viewport_rect().size
+	return Rect2(Vector2(size.x - 124.0, 120.0), Vector2(112.0, 112.0))
 
 func _process(delta: float) -> void:
 	if simulation != null:
@@ -1100,6 +1150,9 @@ func _input(event: InputEvent) -> void:
 		_update_route_drawing(motion_position)
 
 func _handle_press(position: Vector2) -> void:
+	# Let the native GUI Button receive this touch; do not also treat it as a map tap.
+	if _build_button_hit_rect().has_point(position):
+		return
 	if pending_delete_route != "":
 		var confirm_rect := Rect2(24, get_viewport_rect().size.y - 285, (get_viewport_rect().size.x - 48) * 0.5, 62)
 		if confirm_rect.has_point(position):
@@ -1115,9 +1168,6 @@ func _handle_press(position: Vector2) -> void:
 		queue_redraw()
 		return
 	if _handle_header_press(position):
-		return
-	# The primary Build control must remain reachable even while a station/modal panel is open.
-	if _handle_toolbar_press(position):
 		return
 	if station_panel_open:
 		_handle_station_panel_press(position)
