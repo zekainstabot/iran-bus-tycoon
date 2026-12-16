@@ -347,8 +347,7 @@ func _draw_pocket_park(rect: Rect2, x: int, y: int) -> void:
 	var path_color := Color("#f3f1e8")
 	var path := Rect2(rect.position + Vector2(rect.size.x * 0.43, 7.0), Vector2(maxf(5.0, rect.size.x * 0.13), rect.size.y - 14.0))
 	draw_rect(path, path_color, true)
-	draw_rect(Rect2(rect.position + Vector2(7.0, rect.size.y * 0.43), Vector2(rect.size.x - 14.0, maxf(5.0, rect.size.y * 0.13))), path_color, true)
-	for tree_index in range(4):
+	draw_rect(Rect2(rect.position + Vector2(7.0, rect.size.y * 0.43), Vector2(rect.size.x - 14.0, maxf(5.0, rect.size.y * 0.13))), path_color, true)	for tree_index in range(4):
 		var tx := rect.position.x + rect.size.x * (0.2 + float(tree_index % 2) * 0.6)
 		var ty := rect.position.y + rect.size.y * (0.2 + float(tree_index / 2) * 0.6)
 		_draw_tree(Vector2(tx, ty), 5.0 + float((x + y + tree_index) % 3))
@@ -580,7 +579,10 @@ func _draw_toolbar(size: Vector2) -> void:
 
 func _build_menu_panel_rect() -> Rect2:
 	var size := get_viewport_rect().size
-	return Rect2(Vector2(18.0, maxf(120.0, size.y - 94.0 - 300.0)), Vector2(size.x - 36.0, 282.0))
+	# A taller panel gives the build actions more breathing room on phones.
+	var panel_height := minf(356.0, maxf(260.0, size.y - 140.0))
+	var panel_top := maxf(112.0, size.y - 112.0 - panel_height)
+	return Rect2(Vector2(18.0, panel_top), Vector2(size.x - 36.0, panel_height))
 
 func _draw_build_menu() -> void:
 	var panel := _build_menu_panel_rect()
@@ -589,12 +591,14 @@ func _draw_build_menu() -> void:
 	draw_string(ui_font, panel.position + Vector2(16.0, 28.0), "BUILD & NETWORK", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, INK)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 35.0, 28.0), "X", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 16, MUTED)
 	var labels := ["WALK", "MOTOR", "TAXI", "BUS", "TRUCK", "TOLLS", "STATION", "ERASE", "ROAD", "BRIDGE", "TUNNEL", "UPGRADE"]
-	var gap := 7.0
+	var gap := 9.0
 	var card_w := (panel.size.x - 32.0 - gap * 2.0) / 3.0
+	var card_h := minf(62.0, (panel.size.y - 78.0 - 27.0) / 4.0)
+	var row_step := card_h + 9.0
 	for index in range(labels.size()):
 		var row := index / 3
 		var col := index % 3
-		var rect := Rect2(panel.position + Vector2(16.0 + col * (card_w + gap), 43.0 + row * 56.0), Vector2(card_w, 48.0))
+		var rect := Rect2(panel.position + Vector2(16.0 + col * (card_w + gap), 52.0 + row * row_step), Vector2(card_w, card_h))
 		var active: bool = (index < MODE_ORDER.size() and selected_mode == str(MODE_ORDER[index])) or (index == 5 and toll_panel_open) or (index == 6 and new_station_mode) or (index == 7 and delete_mode) or (index == 8 and route_level == "surface") or (index == 9 and route_level == "bridge") or (index == 10 and route_level == "tunnel")
 		var accent: Color = MODE_COLORS.get(str(MODE_ORDER[index]), Color("#d99a43")) if index < MODE_ORDER.size() else Color("#d99a43")
 		_draw_toolbar_card(rect, Color("#fff2df") if active else Color("#f5f7f7"), accent if active else Color("#dce5e9"), 8)
@@ -612,10 +616,12 @@ func _handle_build_menu_press(position: Vector2) -> void:
 		return
 	if position.y < panel.position.y + 38.0:
 		return
-	var gap := 7.0
+	var gap := 9.0
 	var card_w := (panel.size.x - 32.0 - gap * 2.0) / 3.0
+	var card_h := minf(62.0, (panel.size.y - 78.0 - 27.0) / 4.0)
+	var row_step := card_h + 9.0
 	var col := clampi(int((position.x - panel.position.x - 16.0) / (card_w + gap)), 0, 2)
-	var row := clampi(int((position.y - panel.position.y - 43.0) / 56.0), 0, 3)
+	var row := clampi(int((position.y - panel.position.y - 52.0) / row_step), 0, 3)
 	var index := row * 3 + col
 	if index < 0 or index >= 12:
 		return
@@ -697,8 +703,7 @@ func _draw_station_panel() -> void:
 	draw_string(ui_font, panel.position + Vector2(18.0, 31.0), "STATION " + selected_station.replace("station_", ""), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, INK)
 	draw_string(ui_font, panel.position + Vector2(18.0, 54.0), "LEVEL " + str(station.get("level", 1)) + "   /   CAPACITY " + str(station.get("population_capacity", 20)) + "   /   WAITING " + str(station.get("waiting", []).size()), HORIZONTAL_ALIGNMENT_LEFT, panel.size.x - 60.0, 10, MUTED)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 30.0, 31.0), "X", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 17, MUTED)
-	var upgrade_rect := Rect2(panel.position + Vector2(16.0, 76.0), Vector2(panel.size.x - 32.0, 48.0))
-	_draw_toolbar_card(upgrade_rect, Color("#3b9a65"), Color("#8ed6a9"), 13)
+	var upgrade_rect := Rect2(panel.position + Vector2(16.0, 76.0), Vector2(panel.size.x - 32.0, 48.0))	_draw_toolbar_card(upgrade_rect, Color("#3b9a65"), Color("#8ed6a9"), 13)
 	draw_string(ui_font, upgrade_rect.position + Vector2(12.0, 20.0), "UPGRADE STATION", HORIZONTAL_ALIGNMENT_LEFT, upgrade_rect.size.x - 24.0, 12, Color.WHITE)
 	draw_string(ui_font, upgrade_rect.position + Vector2(12.0, 37.0), "Requires " + str(int(station.get("level", 1)) * 10) + " completed trips and " + str(int(station.get("level", 1)) + 1) + " connected routes", HORIZONTAL_ALIGNMENT_LEFT, upgrade_rect.size.x - 24.0, 8, MUTED)
 	var vehicle_rect := Rect2(panel.position + Vector2(16.0, 136.0), Vector2(panel.size.x - 32.0, 48.0))
@@ -1047,7 +1052,6 @@ func _draw_missions() -> void:
 			status_text = "CLAIMED"
 		draw_string(ui_font, row.position + Vector2(row.size.x - 108, 30), status_text, HORIZONTAL_ALIGNMENT_CENTER, 98, 10, ACCENT if str(mission["status"]) == "completed" else MUTED)
 	draw_string(ui_font, panel.position + Vector2(panel.size.x - 32, 30), "X", HORIZONTAL_ALIGNMENT_CENTER, -1, 18, MUTED)
-
 func _handle_header_press(position: Vector2) -> bool:
 	var size := get_viewport_rect().size
 	var garage_button := Rect2(size.x - 320.0, 80.0, 140.0, 26.0)
