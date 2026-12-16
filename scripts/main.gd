@@ -347,7 +347,8 @@ func _draw_pocket_park(rect: Rect2, x: int, y: int) -> void:
 	var path_color := Color("#f3f1e8")
 	var path := Rect2(rect.position + Vector2(rect.size.x * 0.43, 7.0), Vector2(maxf(5.0, rect.size.x * 0.13), rect.size.y - 14.0))
 	draw_rect(path, path_color, true)
-	draw_rect(Rect2(rect.position + Vector2(7.0, rect.size.y * 0.43), Vector2(rect.size.x - 14.0, maxf(5.0, rect.size.y * 0.13))), path_color, true)	for tree_index in range(4):
+	draw_rect(Rect2(rect.position + Vector2(7.0, rect.size.y * 0.43), Vector2(rect.size.x - 14.0, maxf(5.0, rect.size.y * 0.13))), path_color, true)
+	for tree_index in range(4):
 		var tx := rect.position.x + rect.size.x * (0.2 + float(tree_index % 2) * 0.6)
 		var ty := rect.position.y + rect.size.y * (0.2 + float(tree_index / 2) * 0.6)
 		_draw_tree(Vector2(tx, ty), 5.0 + float((x + y + tree_index) % 3))
